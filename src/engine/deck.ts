@@ -28,6 +28,8 @@ export type AiPart = 'vocals' | 'drums' | 'bass' | 'other'
 /** What a cut for a drop is taken from: the whole track or one AI stem. */
 export type ClipPart = 'full' | AiPart
 const AI_PARTS: AiPart[] = ['vocals', 'drums', 'bass', 'other']
+/** Seconds the original sound and the stems cross over when the stems arrive under a playing track. */
+const STEM_SWAP = 0.08
 
 export type SourceKind = 'none' | 'local' | 'youtube' | 'spotify'
 export type EqBand = 'low' | 'mid' | 'high'
@@ -619,7 +621,11 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     }
   }
 
-  private startSource(offset: number): void {
+  private gates: GainNode[] = [] // one after each source, for the hand-over from the original sound to the stems
+  private leaving: AudioBufferSourceNode[] = [] // the original sound, fading out under the stems
+
+  /** `swapAt`: the sources come in then, faded up over what is already sounding (see takeStems). */
+  private startSource(offset: number, swapAt?: number): void {
     if (!this.buffer) return
     const ctx = mixer.ctx
     const loop = this.state.loop
@@ -632,13 +638,23 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         n.loopStart = loop.in
         n.loopEnd = loop.out
       }
-      n.connect(to)
+      const gate = ctx.createGain()
+      if (swapAt !== undefined) {
+        gate.gain.value = 0
+        gate.gain.setValueAtTime(0, swapAt)
+        gate.gain.linearRampToValueAtTime(1, swapAt + STEM_SWAP)
+      }
+      n.connect(gate).connect(to)
+      this.gates.push(gate)
       return n
     }
+    this.gates = []
     const stems = this.stemBuffers
     const node = stems ? make(stems.vocals, this.aiIn.vocals) : make(this.buffer, this.srcBus)
     this.extra = stems ? AI_PARTS.slice(1).map((part) => make(stems[part], this.aiIn[part])) : []
-    const when = ctx.currentTime + (stems ? 0.01 : 0) // several sources: one shared start time keeps them locked
+    // A start a few ms ahead is kept exactly, so the position stays true to the sample (the hand-over to
+    // the stems counts on it); several sources also share it, which keeps them locked.
+    const when = swapAt ?? ctx.currentTime + (stems ? 0.01 : 0.006)
     node.onended = () => {
       if (this.src !== node) return
       this.src = null
@@ -653,6 +669,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   }
 
   private stopSource(): void {
+    for (const n of this.leaving) n.stop()
+    this.leaving = []
     const node = this.src
     if (!node) return
     this.src = null
@@ -672,6 +690,67 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       n.disconnect()
     }
     this.extra = []
+    for (const g of this.gates) g.disconnect()
+    this.gates = []
+  }
+
+  /**
+   * The stems of the loaded file are ready. Under a playing track they take over from the original
+   * sound on the same sample position, the two crossing over: no gap, no jump, no change of level.
+   */
+  private takeStems(token: number, buffers: Record<AiPart, AudioBuffer>): void {
+    if (token !== this.token) return
+    // A hand on the record or a rewind is playing the original: the stems wait for it to finish.
+    if (this.scratchState || this.rewinding) {
+      window.setTimeout(() => this.takeStems(token, buffers), 150)
+      return
+    }
+    this.stemBuffers = buffers
+    const ctx = mixer.ctx
+    const now = ctx.currentTime
+    const at = now + 0.05
+    let pos = this.getPosition() + 0.05 * this.state.rate * this.bend
+    const loop = this.state.loop
+    if (loop && pos >= loop.out) pos = loop.in + ((pos - loop.in) % (loop.out - loop.in))
+    if (!this.src || pos > this.state.duration - 0.25) {
+      this.set({ aiStems: 'ready', aiProgress: 1 })
+      this.pushStems()
+      return
+    }
+    const old = this.sources
+    for (const g of this.gates) {
+      g.gain.setValueAtTime(1, at)
+      g.gain.linearRampToValueAtTime(0, at + STEM_SWAP)
+    }
+    for (const n of old) {
+      n.onended = () => n.disconnect()
+      n.stop(at + STEM_SWAP)
+    }
+    this.src = null
+    this.extra = []
+    // The pads' levels sit on the stems before they sound; the AUX taps cross over with them.
+    for (const stem of STEMS) {
+      const level = this.state.stems[stem] ? this.state.stemVol[stem] : 0
+      this.aiOut[stem].gain.cancelScheduledValues(now)
+      this.aiOut[stem].gain.setValueAtTime(level, now)
+      for (const [tap, from, to] of [[this.tapAi[stem], 0, 1], [this.tapDsp[stem], 1, 0]] as const) {
+        tap.gain.cancelScheduledValues(now)
+        tap.gain.setValueAtTime(from, at)
+        tap.gain.linearRampToValueAtTime(to, at + STEM_SWAP)
+      }
+    }
+    this.startSource(pos, at)
+    this.leaving = old
+    this.set({ aiStems: 'ready', aiProgress: 1 })
+    // The filter-based splitter lets everything through once the original has left.
+    window.setTimeout(
+      () => {
+        if (token !== this.token) return
+        this.leaving = []
+        this.pushStems()
+      },
+      (at - now + STEM_SWAP) * 1000 + 30,
+    )
   }
 
   private get sources(): AudioBufferSourceNode[] {
@@ -1038,10 +1117,13 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.fxUnit.dub(held && this.canFx, s.bpm ? 60 / (s.bpm * s.rate) : null)
   }
 
-  /** PANIC: DUB let go and its echo tails cut. */
+  /** PANIC: DUB let go, the FX slot off, a THROW cut undone, and every tail of the deck thrown away. */
   panic(): void {
     if (this.state.dubbing) this.dub(false)
+    this.throwMute(false)
+    this.set({ dubbing: false, fxOn: false })
     this.fxUnit.flush()
+    this.pushFx()
   }
 
   /** The DUB button itself: works while held, or toggles on each press, as set in dubSettings. */
@@ -1914,13 +1996,15 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     try {
       // From the store, or separated inside the app (built-in model) and stored per track by the desktop shell.
       // Stems by an older model are used as they are (the library separates the track again in the background).
-      files =
-        (await desktop.stemsCached(id)) ??
-        (await stemsFor(
+      files = await desktop.stemsCached(id)
+      if (!files && token === this.token) {
+        this.set({ aiStems: 'working', aiProgress: 0 })
+        files = await stemsFor(
           id,
           async () => buffer,
-          (p) => token === this.token && this.set({ aiStems: 'working', aiProgress: p * 0.97 }),
-        ))
+          (p) => token === this.token && this.set({ aiProgress: p * 0.97 }),
+        )
+      }
     } catch (e) {
       console.warn('AI stems failed', e)
       if (token === this.token) this.set({ aiStems: 'error' })
@@ -1929,15 +2013,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (!files || token !== this.token) return
     const parts = await Promise.all(AI_PARTS.map((part) => mixer.ctx.decodeAudioData(files[part].slice().buffer)))
     if (token !== this.token) return
-    this.stemBuffers = Object.fromEntries(AI_PARTS.map((part, i) => [part, parts[i]])) as Record<AiPart, AudioBuffer>
-    // Swap the running sound over to the stems without moving the playhead.
-    if (this.src) {
-      const pos = this.getPosition()
-      this.stopSource()
-      this.startSource(pos)
-    }
-    this.set({ aiStems: 'ready', aiProgress: 1 })
-    this.pushStems()
+    this.takeStems(token, Object.fromEntries(AI_PARTS.map((part, i) => [part, parts[i]])) as Record<AiPart, AudioBuffer>)
   }
 
   setFilter(v: number): void {

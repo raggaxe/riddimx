@@ -1,6 +1,7 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
 import { desktop } from './ytremote'
+import { discard, flatFilter } from './echoloop'
 
 /**
  * The MC's microphone, as a channel of the master:
@@ -84,14 +85,19 @@ class Mic extends Store<MicState> {
   private colour: BiquadFilterNode
   private shaper: WaveShaperNode
   private makeup: GainNode
-  private delay: DelayNode
-  private toneFilter: BiquadFilterNode
-  private feedback: GainNode
-  private springNode: ConvolverNode
+  private delay!: DelayNode
+  private toneFilter!: BiquadFilterNode
+  private feedback!: GainNode
+  private springNode!: ConvolverNode
   private fxOut: GainNode
   private fxColour: BiquadFilterNode
-  private tape: WaveShaperNode
+  private tape!: WaveShaperNode
   private chain: AudioNode
+  private wowDepth: GainNode
+  private springTone: BiquadFilterNode
+  private loop!: { out: GainNode; spring: GainNode; nodes: AudioNode[] }
+  private springIr: AudioBuffer | null = null
+  private lastDrive = -1
   private stream: MediaStream | null = null
   private phoneStream: MediaStream | null = null
   // Chrome only lets a call's audio into Web Audio while some element is playing it (muted here).
@@ -170,40 +176,67 @@ class Mic extends Store<MicState> {
     this.fxColour.Q.value = 0.9
     this.fxColour.connect(this.fxOut).connect(this.join)
     this.echoSend = ctx.createGain()
-    const tape = (this.tape = ctx.createWaveShaper())
-    this.delay = ctx.createDelay(4)
-    this.toneFilter = ctx.createBiquadFilter()
-    this.toneFilter.type = 'lowpass'
-    const echoLowCut = ctx.createBiquadFilter()
-    echoLowCut.type = 'highpass'
-    echoLowCut.frequency.value = 250
-    this.feedback = ctx.createGain()
-    this.gate.connect(this.echoSend).connect(tape).connect(this.delay)
-    this.delay.connect(this.toneFilter).connect(echoLowCut).connect(this.feedback).connect(tape)
-    echoLowCut.connect(this.fxColour)
+    this.gate.connect(this.echoSend)
     // A little tape wobble on the repeats.
     const wow = ctx.createOscillator()
     wow.frequency.value = 0.5
-    const wowDepth = ctx.createGain()
-    wowDepth.gain.value = 0.0007
-    wow.connect(wowDepth).connect(this.delay.delayTime)
+    this.wowDepth = ctx.createGain()
+    this.wowDepth.gain.value = 0.0007
+    wow.connect(this.wowDepth)
     wow.start()
 
     // The voice's spring (the tank's sound comes from the rack: useSpring).
     this.springSend = ctx.createGain()
-    const springTone = ctx.createBiquadFilter()
-    springTone.type = 'highpass'
-    springTone.frequency.value = 300
-    this.springNode = ctx.createConvolver()
-    this.gate.connect(this.springSend).connect(springTone).connect(this.springNode).connect(this.fxColour)
+    this.springTone = ctx.createBiquadFilter()
+    this.springTone.type = 'highpass'
+    this.springTone.frequency.value = 300
+    this.gate.connect(this.springSend)
+    this.buildEcho()
 
     this.apply()
     // The voice follows the master fader too (it joins after it).
     mixer.subscribe(() => this.apply())
   }
 
+  /** The echo loop and the spring of the voice: made at start, and again by PANIC (the old ones thrown away). */
+  private buildEcho(): void {
+    const ctx = mixer.ctx
+    this.tape = ctx.createWaveShaper()
+    this.delay = ctx.createDelay(4)
+    this.toneFilter = flatFilter(ctx, 'lowpass', 3000)
+    const lowCut = flatFilter(ctx, 'highpass', 250)
+    this.feedback = ctx.createGain()
+    this.feedback.gain.value = 0
+    const out = ctx.createGain()
+    this.echoSend.connect(this.tape).connect(this.delay)
+    this.delay.connect(this.toneFilter).connect(lowCut).connect(this.feedback).connect(this.tape)
+    lowCut.connect(out).connect(this.fxColour)
+    this.wowDepth.connect(this.delay.delayTime)
+    this.springNode = ctx.createConvolver()
+    this.springNode.buffer = this.springIr
+    const spring = ctx.createGain()
+    this.springSend.connect(this.springTone).connect(this.springNode).connect(spring).connect(this.fxColour)
+    this.loop = { out, spring, nodes: [this.tape, this.delay, this.toneFilter, lowCut, this.feedback, this.springNode] }
+    this.lastDrive = -1 // the new tape gets its curve at the next apply
+  }
+
+  /** PANIC: THROW let go, the voice's echo and spring emptied. TALK stays as it is. */
+  panic(): void {
+    if (this.state.throwing) this.throwVoice(false)
+    const old = this.loop
+    this.echoSend.disconnect()
+    this.springSend.disconnect()
+    this.springTone.disconnect()
+    this.wowDepth.disconnect()
+    discard(mixer.ctx, [old.out, old.spring], old.nodes)
+    this.buildEcho()
+    this.delay.delayTime.value = this.echoTime
+    this.apply()
+  }
+
   /** The spring tank's sound, shared with the rack's spring. */
   useSpring(buffer: AudioBuffer): void {
+    this.springIr = buffer
     if (!this.springNode.buffer) this.springNode.buffer = buffer
   }
 
@@ -230,7 +263,6 @@ class Mic extends Store<MicState> {
     }
   }
 
-  private lastDrive = -1
 
   private apply(): void {
     const s = this.state

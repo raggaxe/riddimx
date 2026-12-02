@@ -10,10 +10,10 @@ import { tagsFromName, tagsOf } from './engine/tags'
 import { covers } from './covers'
 import { FEATURES } from './ui'
 import { mixer } from './engine/mixer'
-import { detectBpm } from './engine/analyze'
+import { measureBpm } from './engine/analysisworker'
 import { detectKey } from './engine/key'
 import { groupRiddims, riddimPrint, type RiddimPrint } from './engine/riddim'
-import { fileId, stemsModel, stemsFor } from './engine/ai/stems'
+import { Cancelled, fileId, setUrgent, stemsModel, stemsFor, warmStems } from './engine/ai/stems'
 import { MODEL } from './engine/ai/demucs'
 
 export interface Entry {
@@ -36,7 +36,7 @@ export interface Entry {
   album?: string // local files: from the tags
   albumArtist?: string // local files: the album's own artist, when the tags give one
   tagged?: boolean | number // local files: tags read (TAGS = title, artist, album and cover picture)
-  stems?: string // local files, desktop app: the model that separated its AI stems, or 'error'; not loadable before either
+  stems?: string // local files, desktop app: the model that separated its AI stems, or 'error' (until then it plays its original sound)
 }
 
 /** Versions of the same instrumental, found by listening (see engine/riddim.ts). */
@@ -59,7 +59,8 @@ interface LibraryState {
   riddimView: string | null // riddim shown in the library (key), null = the normal lists
   separating: string | null // id of the file whose stems are being separated now
   sepProgress: number // 0..1, of that file
-  stemsWaiting: string[] // ids of files not checked yet or with no stems (not loadable yet), in order
+  progress: Record<string, number> // id → 0..1 of every separation under way (one overtaken by a deck waits)
+  stemsWaiting: string[] // ids of files not checked yet or with no stems yet, in order
   stemsUpgrade: string[] // ids of files playing with stems by an older model, to separate again when nothing waits
 }
 
@@ -139,6 +140,7 @@ class Library extends Store<LibraryState> {
       riddimView: null,
       separating: null,
       sepProgress: 0,
+      progress: {},
       stemsWaiting: [],
       stemsUpgrade: [],
     })
@@ -156,9 +158,9 @@ class Library extends Store<LibraryState> {
     queueMicrotask(() => this.dropBlocked(this.state.entries.filter((e) => e.kind === 'youtube' && e.ref && knownVerdict(e.ref) === 'blocked')))
     window.setTimeout(() => void this.sweepYouTube(), 6000)
     window.setTimeout(() => void this.tagOld(), 4000)
-    // Every file gets its AI stems in the background as soon as it is in the library, and can be loaded
-    // as soon as its own are done. Files with stems by an older model stay loadable while they are
-    // separated again, after the new ones; failed ones are tried again.
+    // Every file gets its AI stems in the background as soon as it is in the library; it plays its original
+    // sound meanwhile. Files with stems by an older model use those while they are separated again,
+    // after the new ones; failed ones are tried again.
     const local = this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems !== MODEL)
     this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
     this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
@@ -247,28 +249,33 @@ class Library extends Store<LibraryState> {
       if (!entry || entry.kind !== 'local') continue
       this.set({ analyzing: id })
       try {
-        const bytes = entry.file
-          ? await entry.file.arrayBuffer()
-          : entry.path && desktop
-            ? (await desktop.readAudio(entry.path))?.slice().buffer
-            : null
+        const bytes = await this.bytesOf(entry)
         if (bytes) {
           if (entry.tagged !== TAGS) this.applyTags(entry, bytes) // before decoding: that empties the bytes
           const buffer = await mixer.ctx.decodeAudioData(bytes)
-          await new Promise((r) => setTimeout(r, 0))
-          const bpm = entry.bpm ?? detectBpm(buffer)
+          // Each result goes on the row as soon as it is known; the length last (it marks the file as measured).
+          const bpm = entry.bpm ?? (await measureBpm(buffer))
+          if (bpm) this.patchEntry(id, { bpm })
           const key = entry.key ?? (await detectKey(buffer))
+          if (key) this.patchEntry(id, { key })
           const riddim = RIDDIMS_ON ? await riddimPrint(buffer, bpm ?? null) : entry.riddim
-          this.patchEntry(id, { duration: buffer.duration, bpm: bpm ?? undefined, key: key ?? undefined, riddim })
+          this.patchEntry(id, { duration: buffer.duration, riddim })
           this.regroup()
         }
       } catch {
         this.patchEntry(id, { duration: 0 }) // unreadable: do not try again every start
       }
-      await new Promise((r) => setTimeout(r, 120))
+      await new Promise((r) => setTimeout(r, 40))
     }
     this.set({ analyzing: null })
     this.measuring = false
+  }
+
+  /** The file's bytes: from this session's file, or from where it is on disk. */
+  private async bytesOf(entry: Entry): Promise<ArrayBuffer | null> {
+    if (entry.file) return entry.file.arrayBuffer()
+    if (entry.path && desktop) return ((await desktop.readAudio(entry.path))?.slice().buffer as ArrayBuffer | undefined) ?? null
+    return null
   }
 
   // ───────────────────────── AI stems ─────────────────────────
@@ -288,6 +295,7 @@ class Library extends Store<LibraryState> {
     const fresh = ids.filter((id) => !this.state.stemsWaiting.includes(id) && id !== this.state.separating)
     if (!fresh.length) return
     this.set({ stemsWaiting: [...this.state.stemsWaiting, ...fresh] })
+    warmStems()
     if (!this.splitting) void this.splitAll()
   }
 
@@ -303,9 +311,9 @@ class Library extends Store<LibraryState> {
   private checked = new Set<string>() // waiting files already looked at and found without stems
 
   /**
-   * One file at a time (each takes the whole GPU), each freed as soon as it is done. First the files
-   * that cannot be loaded yet: a file whose stored stems are by an older model is freed at once (it
-   * plays with those) and goes to the upgrade queue, separated again only when nothing else waits.
+   * The background queue, one file at a time (each takes the whole GPU). First the files with no stems
+   * at all: one whose stored stems are by an older model uses those and goes to the upgrade queue,
+   * separated again only when nothing else waits. Tracks on the decks overtake this queue (urge).
    */
   private async splitAll(): Promise<void> {
     this.splitting = true
@@ -314,14 +322,10 @@ class Library extends Store<LibraryState> {
       const [id, ...rest] = upgrading ? this.state.stemsUpgrade : this.state.stemsWaiting
       this.set(upgrading ? { stemsUpgrade: rest } : { stemsWaiting: rest })
       const entry = this.byId(id)
-      if (!entry || entry.kind !== 'local') continue
+      if (!entry || entry.kind !== 'local' || entry.stems === MODEL) continue
       let result = entry.stems && entry.stems !== 'error' ? entry.stems : 'error'
       try {
-        const bytes = entry.file
-          ? await entry.file.arrayBuffer()
-          : entry.path && desktop
-            ? (await desktop.readAudio(entry.path))?.slice().buffer
-            : null
+        const bytes = await this.bytesOf(entry)
         if (bytes) {
           const sha = await fileId(bytes)
           const stored = await stemsModel(sha)
@@ -333,23 +337,14 @@ class Library extends Store<LibraryState> {
             this.set({ stemsWaiting: [...this.state.stemsWaiting, id] })
             continue
           } else if (stored && !upgrading) {
-            // Loadable now with what is there; separated again later.
+            // Good enough to play with now; separated again later.
             result = stored
             this.upgrade([id])
-          } else {
-            this.set({ separating: id, sepProgress: 0 })
-            const done = await stemsFor(
-              sha,
-              () => mixer.ctx.decodeAudioData(bytes),
-              (p) => this.set({ sepProgress: p }),
-            )
-            if (done) result = MODEL
-          }
+          } else if ((await this.split(id, sha, bytes, true)) === 'done') result = MODEL
         }
       } catch (e) {
         console.warn('AI stems failed', entry.title, e)
       }
-      this.set({ separating: null, sepProgress: 0 })
       this.checked.delete(id)
       if (!this.byId(id)) continue // removed meanwhile
       this.patchEntry(id, { stems: result })
@@ -357,13 +352,80 @@ class Library extends Store<LibraryState> {
     this.splitting = false
   }
 
-  /** Separate this one next (the DJ asked for it). */
-  private asked = new Set<string>() // the DJ tried to load these: separated first, never put off
+  /** One file's stems (separated and stored, or already there), with the progress on its row. */
+  private async split(id: string, sha: string, bytes: ArrayBuffer, queued: boolean): Promise<'done' | 'error' | 'dropped'> {
+    try {
+      const files = await stemsFor(sha, () => mixer.ctx.decodeAudioData(bytes), (p) => this.progressed(id, p), queued)
+      return files ? 'done' : 'error'
+    } catch (e) {
+      if (e instanceof Cancelled) return 'dropped'
+      console.warn('AI stems failed', this.byId(id)?.title, e)
+      return 'error'
+    } finally {
+      this.progressed(id, null)
+    }
+  }
+
+  private progressed(id: string, p: number | null): void {
+    const progress = { ...this.state.progress }
+    if (p !== null) {
+      progress[id] = p
+      this.set({ progress, separating: id, sepProgress: p })
+      return
+    }
+    if (!(id in progress)) return
+    delete progress[id]
+    const other = this.state.separating === id ? (Object.keys(progress)[0] ?? null) : this.state.separating
+    this.set({ progress, separating: other, sepProgress: other ? progress[other] : 0 })
+  }
+
+  /** Next in the library's own queue (it went on a deck). */
+  private asked = new Set<string>() // never put off by the first pass over the queue
 
   private hurry(id: string): void {
     this.asked.add(id)
     const rest = this.state.stemsWaiting.filter((x) => x !== id)
     if (rest.length !== this.state.stemsWaiting.length) this.set({ stemsWaiting: [id, ...rest] })
+  }
+
+  private onDecks: { deck: string; sha: string }[] = [] // in the order they were loaded
+
+  private urgentFor(deck: string, sha: string | null): void {
+    this.onDecks = this.onDecks.filter((d) => d.deck !== deck)
+    if (sha) this.onDecks.push({ deck, sha })
+    setUrgent([...new Set(this.onDecks.map((d) => d.sha))])
+  }
+
+  /** A track has just gone on a deck: its tempo, key and stems go ahead of everything waiting. */
+  private async urge(entry: Entry, deck: string): Promise<void> {
+    this.urgentFor(deck, null) // what was on this deck is no longer in a hurry
+    if (entry.kind !== 'local') return
+    const at = this.queue.indexOf(entry.id)
+    if (at > 0) this.queue.unshift(...this.queue.splice(at, 1))
+    if (!desktop?.stemsSave) return
+    this.hurry(entry.id)
+    try {
+      const bytes = await this.bytesOf(entry)
+      if (!bytes || this.state.onDeck[deck] !== entry.id) return
+      const sha = await fileId(bytes)
+      if (this.state.onDeck[deck] !== entry.id) return
+      this.urgentFor(deck, sha)
+      const now = this.byId(entry.id)
+      if (!now || (now.stems && now.stems !== 'error')) return // it has stems to play with
+      const stored = await stemsModel(sha)
+      let result = stored
+      if (!result) {
+        const done = await this.split(entry.id, sha, bytes, false)
+        if (done === 'dropped') return
+        result = done === 'done' ? MODEL : 'error'
+      }
+      if (!this.byId(entry.id)) return
+      this.set({ stemsWaiting: this.state.stemsWaiting.filter((x) => x !== entry.id) })
+      this.patchEntry(entry.id, { stems: result })
+      if (stored && stored !== MODEL) this.upgrade([entry.id])
+    } catch (e) {
+      console.warn('AI stems failed', entry.title, e) // stays in the queue
+    }
   }
 
   // ───────────────────────── riddims ─────────────────────────
@@ -774,7 +836,7 @@ class Library extends Store<LibraryState> {
     const name = entry.path!.split('/').pop()!
     const file = new File([bytes.slice()], name, { type: '' })
     this.set({ entries: this.state.entries.map((e) => (e.id === entry.id ? { ...e, file } : e)), error: null })
-    void deck.loadFile(file)
+    if (this.state.onDeck[deck.name] === entry.id) void deck.loadFile(file) // unless another track went on meanwhile
   }
 
   /** Local file still waiting for its BPM, key and length to be measured. */
@@ -788,11 +850,11 @@ class Library extends Store<LibraryState> {
   }
 
   /**
-   * Can be loaded now: links always; files when open in this session or known on disk, analysed, and
-   * (desktop app) with their stems done. Nothing goes onto a deck before that.
+   * Can be loaded now: links always; files when open in this session or known on disk. Measuring and
+   * stems never hold a track back: it plays its original sound until they are done.
    */
   playable(entry: Entry): boolean {
-    return this.reachable(entry) && !this.unreadable(entry) && !this.waitingAnalysis(entry) && !this.waitingStems(entry)
+    return this.reachable(entry) && !this.unreadable(entry)
   }
 
   byId(id: string): Entry | undefined {
@@ -816,15 +878,8 @@ class Library extends Store<LibraryState> {
       if (deck.get().kind === 'none') deck.notice(error)
       return
     }
-    if (this.waitingAnalysis(entry) || this.waitingStems(entry)) {
-      // Not ready yet: it goes to the front of the queue and stays in the library; the DJ loads it when it is.
-      this.hurry(entry.id)
-      const error = `"${entry.title}" is still being analysed and split into stems. It will be ready in the library when done.`
-      this.set({ error })
-      if (deck.get().kind === 'none') deck.notice(error)
-      return
-    }
     this.set({ onDeck: { ...this.state.onDeck, [deck.name]: entry.id } })
+    void this.urge(entry, deck.name)
     if (entry.kind !== 'local') this.recordLength(entry, deck)
     deck.prepare(entry.title) // loading from now on: a PLAY pressed meanwhile waits for this track
     const onMeta = (title: string, artist: string) => this.rename(entry.id, title, artist)

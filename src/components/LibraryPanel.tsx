@@ -11,6 +11,8 @@ import { camelot, harmonic, keyStore } from '../engine/key'
 import { parseYouTubeId } from '../engine/youtube'
 import { parseSpotifyTrack } from '../engine/spotify'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
+import { processingOf } from '../processing'
+import { ProcessDot } from './ProcessDot'
 
 const KIND_LABEL = { local: 'File', youtube: 'YouTube', spotify: 'Spotify' }
 const KIND_MARK = { local: 'F', youtube: 'YT', spotify: 'SP' }
@@ -52,13 +54,74 @@ function tempoMatch(a: number | null, b: number | null): boolean {
   return [1, 0.5, 2].some((k) => Math.abs((a * k) / b - 1) <= 0.06)
 }
 
+/**
+ * True while files from outside the app are dragged over the window. Dragover keeps coming while they
+ * are over it, so a short silence means they left.
+ */
+function useFileDrag(): boolean {
+  const [dragging, setDragging] = useState(false)
+  useEffect(() => {
+    let own = false // a drag that began in the page (a cover picture) is not an import
+    let timer = 0
+    const stop = () => {
+      window.clearTimeout(timer)
+      setDragging(false)
+    }
+    const over = (e: DragEvent) => {
+      if (own || !e.dataTransfer?.types.includes('Files')) return
+      setDragging(true)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(stop, 200)
+    }
+    const began = () => (own = true)
+    const ended = () => (own = false)
+    // After the drop has reached whoever takes it (a deck stops it from bubbling up to the window).
+    const dropped = () => {
+      own = false
+      window.setTimeout(stop, 0)
+    }
+    const events = [
+      ['dragstart', began],
+      ['dragend', ended],
+      ['pointerdown', ended],
+      ['dragover', over],
+      ['drop', dropped],
+    ] as [string, EventListener][]
+    events.forEach(([name, fn]) => window.addEventListener(name, fn, true))
+    return () => {
+      window.clearTimeout(timer)
+      events.forEach(([name, fn]) => window.removeEventListener(name, fn, true))
+    }
+  }, [])
+  return dragging
+}
+
+const plus = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 2.5v11M2.5 8h11" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+  </svg>
+)
+
+const note = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M6 12.2V3.4l7-1.6v8.8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <ellipse cx="4.2" cy="12.3" rx="2.2" ry="1.9" fill="currentColor" />
+    <ellipse cx="11.2" cy="10.7" rx="2.2" ry="1.9" fill="currentColor" />
+  </svg>
+)
+
+const time = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M8 4.8V8l2.4 1.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+)
+
 export function LibraryPanel() {
   // The search bar lives on the tab row (App's #tab-tools), so the list gets that row's height.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
-  const { entries, lists, error, analyzing, onDeck, played, playedAt, riddims, riddimView, separating, sepProgress, checking } = useStore(library)
-  // Files that cannot be loaded yet (those separated again with the new model play meanwhile, not counted).
-  const blocked = entries.filter((e) => library.waitingStems(e)).length
+  const { entries, lists, error, analyzing, onDeck, played, playedAt, riddims, riddimView, checking } = useStore(library)
   const riddim = riddims.find((r) => r.key === riddimView) ?? null
   const [renaming, setRenaming] = useState<string | null>(null)
   const bpm = useStore(bpmStore)
@@ -76,6 +139,7 @@ export function LibraryPanel() {
   const [sort, setSort] = useState<Sort>(savedSort)
   const [selected, setSelected] = useState<string | null>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const filesOver = useFileDrag()
   const search = useRef<HTMLInputElement>(null)
   const body = useRef<HTMLTableSectionElement>(null)
   // Rows that were already there when the panel opened never animate; only ones added afterwards do.
@@ -158,6 +222,11 @@ export function LibraryPanel() {
   const artistCount = useMemo(() => new Set(entries.flatMap((e) => artistsOf(e).map((n) => n.toLowerCase()))).size, [entries])
   const albumCount = useMemo(() => new Set(entries.map(albumKeyOf).filter(Boolean)).size, [entries])
   const total = shown.reduce((sum, e) => sum + (e.duration ?? 0), 0)
+  // Tracks still waiting for their AI stems, or having them split right now.
+  const splitting = entries.filter((e) => {
+    const stems = processingOf(e)?.stems
+    return stems === 'queued' || stems === 'processing'
+  }).length
 
   const sortBy = (by: Column) => {
     // Click: ascending, again: descending, a third time: back to the order added.
@@ -178,6 +247,12 @@ export function LibraryPanel() {
     setSelected(entry.id)
     setQuery('')
   }
+
+  /** Adds picked or dropped files, into the open list if there is one. */
+  const addMusic = (files: File[]) => {
+    for (const added of library.addFiles(files)) if (list) library.setList(added.id, list)
+  }
+  const browseFiles = () => picker.current?.click()
 
   /**
    * The best track to play next, from what is playing: same tempo and a key that mixes count most,
@@ -259,7 +334,12 @@ export function LibraryPanel() {
   )
 
   const bar = (
-    <div className="lib-bar">
+    <div className="lib-bar lib-top">
+      <i className="lib-sep" aria-hidden="true" />
+      <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
+        {plus}
+        Add Music
+      </button>
       <label className="lib-search">
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
           {isLink ? (
@@ -284,7 +364,7 @@ export function LibraryPanel() {
           ref={search}
           type="search"
           value={query}
-          placeholder={FEATURES.spotify ? "Search, or paste a YouTube / Spotify link" : "Search, or paste a YouTube link"}
+          placeholder={FEATURES.spotify ? 'Search or paste a YouTube / Spotify link...' : 'Search or paste a YouTube link...'}
           aria-label="Search the library or paste a link"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
@@ -303,9 +383,6 @@ export function LibraryPanel() {
           {checking ? 'Checking…' : '+ Add'}
         </button>
       )}
-      <button className="btn" onClick={() => picker.current?.click()}>
-        + Files
-      </button>
       <input
         ref={picker}
         type="file"
@@ -313,7 +390,7 @@ export function LibraryPanel() {
         multiple
         hidden
         onChange={(e) => {
-          if (e.target.files) for (const added of library.addFiles(Array.from(e.target.files))) if (list) library.setList(added.id, list)
+          if (e.target.files) addMusic(Array.from(e.target.files))
           e.target.value = ''
         }}
       />
@@ -338,17 +415,43 @@ export function LibraryPanel() {
         ✦ Suggest
       </button>
       <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : undefined}>
-        {shown.length} {shown.length === 1 ? 'track' : 'tracks'}
-        {total > 0 && ' · ' + hours(total)}
-        {analyzing && ' · measuring…'}
-        {blocked > 0 && ` · ${blocked} splitting`}
+        <span className="lib-stat">
+          {note}
+          {shown.length} {shown.length === 1 ? 'track' : 'tracks'}
+        </span>
+        {total > 0 && (
+          <span className="lib-stat" aria-label={'Total duration ' + hours(total)}>
+            {time}
+            {hours(total)}
+          </span>
+        )}
+        {(splitting > 0 || analyzing) && (
+          <span className="lib-stat busy">
+            {splitting > 0 && <span>{splitting} splitting</span>}
+            {analyzing && <span>measuring…</span>}
+          </span>
+        )}
       </span>
     </div>
   )
 
   return (
-    <div className="library">
+    <div
+      className="library"
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return
+        e.preventDefault()
+        e.stopPropagation() // taken here, so the window does not add them a second time
+        addMusic(Array.from(e.dataTransfer.files))
+      }}
+    >
       {slot ? createPortal(bar, slot) : bar}
+      {filesOver && (
+        <div className="lib-dropping" aria-hidden="true">
+          <strong>Drop to add music</strong>
+          <span>{list ? 'Goes into the list "' + list + '"' : 'Or drop on a deck to load it there'}</span>
+        </div>
+      )}
 
       <div className="lib-body">
         <nav className="lib-lists" aria-label="Lists">
@@ -538,7 +641,19 @@ export function LibraryPanel() {
               </button>
             </div>
           )}
-          {view && !group && !riddim ? (
+          {entries.length === 0 ? (
+            <div className="lib-start">
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path d="M24 6v24M14 21l10 10 10-10M7 32v8h34v-8" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <strong>Drop your tracks here</strong>
+              <button className="btn lib-add big" onClick={browseFiles}>
+                {plus}
+                Add Music
+              </button>
+              <p>MP3, WAV, FLAC, AIFF, M4A or OGG. You can also paste a YouTube link in the search box above.</p>
+            </div>
+          ) : view && !group && !riddim ? (
             <BrowseGrid
               mode={view}
               entries={entries}
@@ -550,11 +665,7 @@ export function LibraryPanel() {
             />
           ) : shown.length === 0 && !group ? (
             <p className="empty">
-              {entries.length === 0
-                ? 'Empty library. Drag audio files onto the window, or paste a link in the search box next to the tabs.'
-                : words.length
-                  ? 'Nothing found for "' + query.trim() + '".'
-                  : 'Empty list. Drag tracks onto the list\'s name, on the left.'}
+              {words.length ? 'Nothing found for "' + query.trim() + '".' : "Empty list. Drag tracks onto the list's name, on the left."}
             </p>
           ) : (
             <table>
@@ -569,14 +680,14 @@ export function LibraryPanel() {
                   {list === null && <th className="c-list">List</th>}
                   {header('kind', 'Source', 'c-kind')}
                   <th className="c-act" aria-label="Actions" />
+                  <th className="c-proc" aria-label="Processing" />
                 </tr>
               </thead>
               <tbody ref={body}>
                 {shown.map((entry) => {
                   const stale = !library.reachable(entry)
                   const broken = library.unreadable(entry)
-                  const waiting = library.waitingStems(entry) || library.waitingAnalysis(entry)
-                  const splitting = separating === entry.id
+                  const work = processingOf(entry)
                   const ref = entry.kind === 'local' ? null : entry.kind + ':' + entry.ref
                   const measuring = analyzing === entry.id
                   const t = tempoOf(entry)
@@ -592,7 +703,6 @@ export function LibraryPanel() {
                       className={[
                         initial.current.has(entry.id) ? '' : 'fresh',
                         stale || broken ? 'stale' : '',
-                        waiting ? 'waiting' : '',
                         selected === entry.id ? 'sel' : '',
                         played.includes(entry.id) && !deckOn.length ? 'played' : '',
                       ].join(' ')}
@@ -608,11 +718,7 @@ export function LibraryPanel() {
                           ? 'File with no known location: add it again'
                           : broken
                             ? "Can't be played: the file is damaged or not an audio format the app reads"
-                            : waiting
-                              ? 'Being analysed and split into stems with AI (vocals, drums, bass, instruments). It can go on a deck when done.'
-                              : splitting
-                                ? 'Splitting again with the new model; until then it plays with the stems it had'
-                                : undefined
+                            : undefined
                       }
                     >
                       <td className="c-mark">
@@ -637,11 +743,6 @@ export function LibraryPanel() {
                         className={'c-title' + (!riddim && library.riddimOf(entry.id) ? ' has-riddim' : '')}
                         title={entry.title + (entry.artist ? ' · ' + entry.artist : '')}
                       >
-                        {(waiting || splitting) && (
-                          <span className={'stem-wait' + (splitting ? ' on' : '')} style={{ '--p': sepProgress } as React.CSSProperties}>
-                            {splitting ? Math.round(sepProgress * 100) + '%' : broken ? '' : 'queue'}
-                          </span>
-                        )}
                         {entry.title}
                         {/* Shown here only when the table is too narrow for its own Artist column. */}
                         {entry.artist && <span className="t-artist"> · {entry.artist}</span>}
@@ -738,6 +839,10 @@ export function LibraryPanel() {
                         >
                           ×
                         </button>
+                      </td>
+                      {/* An empty title keeps the row's own tooltip from showing over the circle's. */}
+                      <td className="c-proc" title="">
+                        {work && <ProcessDot status={work} />}
                       </td>
                     </tr>
                   )

@@ -1,15 +1,15 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { EnginePanel, GearIcon } from './EnginePanel'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
-import { DubSoundMenu } from './DubSoundMenu'
+import { DubSoundMenu, SoundChoices, type FireKey } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
 import { phonesIcon } from './MixerDesk'
 import { EchoUnit } from './Rack'
 import { VoicePanel } from './VoicePanel'
 import { deckA, deckB, type Deck } from '../engine/deck'
-import { dubBox, FACTORY, PATCH_LIMITS, SURPRISE_PRESET } from '../engine/dubbox'
+import { DUB_PRESET_DRAG, dubBox, FACTORY, PATCH_LIMITS, SURPRISE_PRESET } from '../engine/dubbox'
 import { aiFire } from '../engine/aifire'
 import { outboard } from '../engine/outboard'
 import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, dubSettings } from '../engine/dub'
@@ -43,23 +43,27 @@ function Hold({
   label,
   title,
   press,
+  menu,
 }: {
   className: string
   on: boolean
-  label: string
+  label: React.ReactNode
   title: string
   press(down: boolean): void
+  menu?(e: React.MouseEvent<HTMLButtonElement>): void // right click: opens a list instead of playing
 }) {
   return (
     <button
       className={className + (on ? ' on' : '')}
       title={title}
       onPointerDown={(e) => {
+        if (menu && (e.button !== 0 || e.ctrlKey)) return
         e.currentTarget.setPointerCapture(e.pointerId)
         press(true)
       }}
-      onPointerUp={() => press(false)}
+      onPointerUp={(e) => (!menu || e.button === 0) && press(false)}
       onPointerCancel={() => press(false)}
+      onContextMenu={menu}
     >
       {label}
     </button>
@@ -68,7 +72,7 @@ function Hold({
 
 /**
  * DUB page: the Dub Box played live. The sound and its knobs on top, the sounds as coloured pads
- * (quick pads 1–4, then the factory sounds), and DROP, FIRE and FX as the big buttons.
+ * (quick pads 1–4, then the factory sounds), and FIRE, FIRE 2, DROP and SURPRISE as the big buttons.
  */
 /** What AI FIRE is about to do, laid over the top of the big keys (no room taken). */
 function AiFireSay() {
@@ -98,6 +102,78 @@ function DubCue() {
   )
 }
 
+/**
+ * One of the two FIRE keys, each with the name of its sound. Left click plays it, right click picks its
+ * sound; a sound dragged from the Dub Box list goes on it too.
+ */
+function FireButton({ target }: { target: FireKey }) {
+  const d = useStore(dubBox)
+  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
+  const [over, setOver] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!at) return
+    const away = (e: PointerEvent) => !list.current?.contains(e.target as Node) && setAt(null)
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAt(null)
+    window.addEventListener('pointerdown', away)
+    window.addEventListener('keydown', esc)
+    return () => {
+      window.removeEventListener('pointerdown', away)
+      window.removeEventListener('keydown', esc)
+    }
+  }, [at])
+  const second = target === 2
+  const name = second ? d.fire2.name : (d.preset ?? ((d.patch.voice === 'sample' && d.patch.sampleName) || 'Edited'))
+  return (
+    <div
+      className="dp-firecell"
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes(DUB_PRESET_DRAG)) return
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        const dragged = e.dataTransfer.getData(DUB_PRESET_DRAG)
+        if (!dragged) return
+        if (second) dubBox.setFire2(dragged)
+        else dubBox.usePreset(dragged)
+      }}
+    >
+      <Hold
+        className={'dp-key ' + (second ? 'dp-fire2' : 'dp-fire') + (over ? ' over' : '')}
+        on={second ? d.fire2Playing : d.playing}
+        label={
+          <>
+            <b>FIRE {target}</b>
+            <small>{name}</small>
+          </>
+        }
+        title={'FIRE ' + target + ': plays ' + name + (d.mode === 'hold' ? ' while pressed' : ', tap on, tap off') + '. Right-click to pick another sound'}
+        press={(down) => (second ? dubBox.fireSecond(down) : dubBox.fire(down))}
+        menu={(e) => {
+          e.preventDefault()
+          const r = e.currentTarget.getBoundingClientRect()
+          setAt({ top: r.bottom + 6, left: Math.max(8, Math.min(window.innerWidth - 308, r.left)) })
+        }}
+      />
+      {at && (
+        <div
+          ref={list}
+          className="dbx-pop fire-pop"
+          role="menu"
+          aria-label={'FIRE ' + target + ' sound'}
+          style={{ position: 'fixed', top: at.top, left: at.left, bottom: 'auto', maxHeight: window.innerHeight - at.top - 8 }}
+        >
+          <SoundChoices target={target} done={() => setAt(null)} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 function AiFireKey() {
   const a = useStore(aiFire)
   const on = a.armed || a.firing
@@ -120,7 +196,6 @@ function AiFireKey() {
 export function DubPage() {
   const d = useStore(dubBox)
   const o = useStore(outboard)
-  const dub = useStore(dubSettings)
   const pro = useStore(ui).mode === 'pro'
   const [sounds, setSounds] = useState(false)
   const [engine, setEngine] = useState(false)
@@ -140,27 +215,15 @@ export function DubPage() {
           </header>
           <div className="dp-keys">
             <AiFireSay />
+            <FireButton target={1} />
+            <FireButton target={2} />
             <button className={'dp-key dp-drop' + (o.dropping ? ' on' : '')} onClick={() => outboard.drop()} title="DROP: the bass out for one bar, back in on the one">
               DROP
             </button>
-            <Hold
-              className="dp-key dp-fire"
-              on={d.playing}
-              label="FIRE"
-              title={d.mode === 'hold' ? 'Hold: plays while pressed' : 'Latch: tap on, tap off'}
-              press={(down) => dubBox.fire(down)}
-            />
-            <Hold
-              className="dp-key dp-fx"
-              on={d.throwing}
-              label="FX"
-              title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
-              press={(down) => dubBox.throw(down)}
-            />
             <button
               className={'dp-key dp-surprise' + (d.preset === SURPRISE_PRESET ? ' lit' : '')}
               onClick={() => dubBox.surprise()}
-              title="SURPRISE: a random take on this sound. FIRE keeps playing it (Last surprise in the menu)"
+              title="SURPRISE: a random take on this sound. FIRE 1 keeps playing it (Last surprise in the menu)"
             >
               SURPRISE
             </button>
@@ -173,7 +236,7 @@ export function DubPage() {
           </div>
         </section>
 
-        {/* DUB ENGINE: the FIRE sound (‹ menu ›), its knobs, and how the decks' DUB key behaves. */}
+        {/* DUB ENGINE: the knobs of the FIRE 1 sound, then the sound of each FIRE key (‹ menu ›). */}
         <section className="dp-panel dp-engine" aria-label="Dub engine">
           <header className="dp-head">
             <b>DUB ENGINE</b>
@@ -188,15 +251,7 @@ export function DubPage() {
               <GearIcon />
             </button>
             <span className="dp-fill" />
-            <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(-1)} aria-label="Previous FIRE sound" title="Previous sound">
-              ‹
-            </button>
-            <div className="cp-menu dp-menu">
-              <DubSoundMenu />
-            </div>
-            <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(1)} aria-label="Next FIRE sound" title="Next sound">
-              ›
-            </button>
+            {pro && <small className="dp-knobsof">KNOBS: FIRE 1</small>}
           </header>
           {pro && (
             <div className="dp-knobs">
@@ -223,29 +278,21 @@ export function DubPage() {
               <Knob label="LEVEL" value={d.level} min={0} max={1} reset={0.8} format={pct} onChange={(v) => dubBox.setLevel(v)} />
             </div>
           )}
-          <div className="dp-behave">
-            <div className="dp-opt">
-              <small>DRY SIGNAL</small>
-              <div className="cp-seg" role="radiogroup" aria-label="Dry signal" title="Dry signal: the music KEEPs playing under the DUB echo, or CUTs out">
-                <button role="radio" aria-checked={dub.dry === 'keep'} className={dub.dry === 'keep' ? 'on' : ''} onClick={() => dubSettings.update({ dry: 'keep' })}>
-                  KEEP
+          <div className="dp-sounds">
+            {([1, 2] as const).map((n) => (
+              <div className="dp-soundrow" key={n}>
+                <b>FIRE {n}</b>
+                <button className="cp-b cp-sq" onClick={() => (n === 1 ? dubBox.stepPreset(-1) : dubBox.stepFire2(-1))} aria-label={'Previous FIRE ' + n + ' sound'} title="Previous sound">
+                  ‹
                 </button>
-                <button role="radio" aria-checked={dub.dry === 'cut'} className={dub.dry === 'cut' ? 'on' : ''} onClick={() => dubSettings.update({ dry: 'cut' })}>
-                  CUT
-                </button>
-              </div>
-            </div>
-            <div className="dp-opt">
-              <small>RELEASE</small>
-              <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the DUB echo rings out with its NATURAL tail, or a FAST cut">
-                <button role="radio" aria-checked={dub.release === 'ring'} className={dub.release === 'ring' ? 'on' : ''} onClick={() => dubSettings.update({ release: 'ring' })}>
-                  NATURAL
-                </button>
-                <button role="radio" aria-checked={dub.release === 'fade'} className={dub.release === 'fade' ? 'on' : ''} onClick={() => dubSettings.update({ release: 'fade' })}>
-                  FAST
+                <div className="cp-menu dp-menu">
+                  <DubSoundMenu target={n} />
+                </div>
+                <button className="cp-b cp-sq" onClick={() => (n === 1 ? dubBox.stepPreset(1) : dubBox.stepFire2(1))} aria-label={'Next FIRE ' + n + ' sound'} title="Next sound">
+                  ›
                 </button>
               </div>
-            </div>
+            ))}
           </div>
         </section>
       </div>

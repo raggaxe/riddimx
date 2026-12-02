@@ -101,7 +101,8 @@ export function PitchColumn({ deck }: { deck: Deck }) {
         <div className="pc-scale" aria-hidden="true">
           {marks.map((m, i) => (
             <span key={i} className={m === null ? 'minor' : m === '0' ? 'major zero' : 'major'}>
-              {m !== null && <b>{m}</b>}
+              {/* The sign is its own element: the font draws − and + below the middle of the digits. */}
+              {m !== null && <b>{m.length > 1 ? <><i>{m[0]}</i>{m.slice(1)}</> : m}</b>}
             </span>
           ))}
         </div>

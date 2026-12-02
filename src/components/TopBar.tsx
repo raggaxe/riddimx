@@ -217,7 +217,7 @@ export function TopBar() {
           className={'tb-panic' + (pan.busy ? ' busy' : '')}
           onClick={() => void panic.run()}
           disabled={pan.busy}
-          title="PANIC: stops every echo tail and stuck sound, reopens the sound card on the same outputs (fixes a changed sample rate, crackle or silence). The music keeps its place. If the engine is still stuck, the window restarts and the tracks come back on their decks."
+          title="PANIC: cuts every effect, tail and AI move at once (the four AUX stay on BYP until you lift them), then reopens the sound card on the same outputs (fixes a changed sample rate, crackle or silence). The music keeps its place. If the engine is still stuck, the window restarts and the tracks come back on their decks."
         >
           {pan.busy ? 'RESETTING…' : 'PANIC'}
         </button>
@@ -227,69 +227,72 @@ export function TopBar() {
         <MasterMeter />
       </div>
       {set.beatCounter && <BeatCounter />}
-      <div className="tb-status" aria-live="polite">
-        {busy.map((text) => (
-          <span key={text} className="tb-busy">
-            <i aria-hidden="true" />
-            {text}
-          </span>
-        ))}
-      </div>
-      {/* Right: how the app looks and how it is set up. */}
-      <div className="top-actions">
-        {/* A new version is offered in a toast; the top bar only keeps the download / ready state. */}
-        {(up.status === 'downloading' || up.status === 'ready') && (
+      {/* The right half: the busy line takes what is left beside the bar counter, which stays centred. */}
+      <div className="tb-end">
+        <div className="tb-status" aria-live="polite">
+          {busy.map((text) => (
+            <span key={text} className="tb-busy">
+              <i aria-hidden="true" />
+              {text}
+            </span>
+          ))}
+        </div>
+        {/* Right: how the app looks and how it is set up. */}
+        <div className="top-actions">
+          {/* A new version is offered in a toast; the top bar only keeps the download / ready state. */}
+          {(up.status === 'downloading' || up.status === 'ready') && (
+            <button
+              className={'tb-update' + (up.status === 'ready' ? ' ready' : '')}
+              onClick={() => (up.status === 'ready' ? updates.install() : ui.openSettings('geral'))}
+              title={(up.notes ? "What's new:\n" + up.notes + '\n\n' : '') + updateText(up)}
+            >
+              <i aria-hidden="true" />
+              {up.status === 'ready'
+                ? 'Restart and update to ' + up.version
+                : 'Version ' + up.version + (up.status === 'downloading' ? ' · ' + Math.round((up.progress ?? 0) * 100) + '%' : '')}
+            </button>
+          )}
+          <ClockAndSet />
+          <NotesButton />
+          <div className="tb-mode" role="radiogroup" aria-label="Interface">
+            <button
+              role="radio"
+              aria-checked={mode === 'simple'}
+              className={mode === 'simple' ? 'on' : ''}
+              onClick={() => ui.setMode('simple')}
+              title="Simple: decks, a basic mixer, DUB and FIRE. Everything else stays where it is, out of sight"
+            >
+              SIMPLE
+            </button>
+            <button
+              role="radio"
+              aria-checked={mode === 'pro'}
+              className={mode === 'pro' ? 'on' : ''}
+              onClick={() => ui.setMode('pro')}
+              title="Pro: every unit on screen (isolator, sound system, mic, transitions, all pad modes and FX)"
+            >
+              PRO
+            </button>
+          </div>
           <button
-            className={'tb-update' + (up.status === 'ready' ? ' ready' : '')}
-            onClick={() => (up.status === 'ready' ? updates.install() : ui.openSettings('geral'))}
-            title={(up.notes ? "What's new:\n" + up.notes + '\n\n' : '') + updateText(up)}
+            className={'tb-gear' + (open ? ' on' : '')}
+            onClick={() => ui.openSettings(open ? null : 'geral')}
+            title="Settings: audio interface, controller, keyboard, size and colours"
+            aria-label="Settings"
+            aria-expanded={open}
           >
-            <i aria-hidden="true" />
-            {up.status === 'ready'
-              ? 'Restart and update to ' + up.version
-              : 'Version ' + up.version + (up.status === 'downloading' ? ' · ' + Math.round((up.progress ?? 0) * 100) + '%' : '')}
-          </button>
-        )}
-        <ClockAndSet />
-        <NotesButton />
-        <div className="tb-mode" role="radiogroup" aria-label="Interface">
-          <button
-            role="radio"
-            aria-checked={mode === 'simple'}
-            className={mode === 'simple' ? 'on' : ''}
-            onClick={() => ui.setMode('simple')}
-            title="Simple: decks, a basic mixer, DUB and FIRE. Everything else stays where it is, out of sight"
-          >
-            SIMPLE
-          </button>
-          <button
-            role="radio"
-            aria-checked={mode === 'pro'}
-            className={mode === 'pro' ? 'on' : ''}
-            onClick={() => ui.setMode('pro')}
-            title="Pro: every unit on screen (isolator, sound system, mic, transitions, all pad modes and FX)"
-          >
-            PRO
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+              <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
           </button>
         </div>
-        <button
-          className={'tb-gear' + (open ? ' on' : '')}
-          onClick={() => ui.openSettings(open ? null : 'geral')}
-          title="Settings: audio interface, controller, keyboard, size and colours"
-          aria-label="Settings"
-          aria-expanded={open}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-            <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
-          </svg>
-        </button>
       </div>
       <SetWidget />
     </header>

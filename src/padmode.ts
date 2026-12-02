@@ -4,7 +4,7 @@ import { ALL_STEMS, STEMS, type StemState } from './engine/stems'
 
 /**
  * What the four pads of each deck do: the same on screen and on the controller.
- * RIDDIM: the song taken apart with its stems in one press (version, acapella, drum & bass, all back).
+ * RIDDIM: the song taken apart with its stems in one press (instrumental, acapella, drum & bass, all back).
  */
 export const PAD_MODES = ['cue', 'loop', 'stems', 'riddim'] as const
 export type PadMode = (typeof PAD_MODES)[number]
@@ -30,9 +30,9 @@ export const padModes = new PadModes()
 /** The RIDDIM pads: which parts of the song each one leaves playing. */
 export const RIDDIM_PADS: { label: string; short: string; hint: string; stems: StemState }[] = [
   {
-    label: 'VERSION',
-    short: 'VERS',
-    hint: 'Riddim version: everything but the vocals',
+    label: 'INST',
+    short: 'INST',
+    hint: 'Instrumental: everything but the vocals',
     stems: { ...ALL_STEMS, vocal: false },
   },
   {

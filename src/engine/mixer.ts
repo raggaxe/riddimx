@@ -1,5 +1,5 @@
 import { Store, clamp } from '../store'
-import { MasterDynamics, cleanDynamics, type Dynamics } from './dynamics'
+import { MasterDynamics, cleanDynamics, softClip, type Dynamics } from './dynamics'
 
 export interface OutputDevice {
   id: string
@@ -70,6 +70,8 @@ class Mixer extends Store<MixerState> {
   readonly masterGain: GainNode
   /** The finished master, after the compressor and limiter: what the speakers, headphones and recording get. */
   readonly masterOut: GainNode
+  /** Where effect returns go in (AUX, tape echo, Dub Box): a ceiling that is always on, then the master. */
+  readonly fxReturn: GainNode
   readonly dynamics: MasterDynamics
   /** Decks send their pre-fader signal here while their headphone button is on. */
   readonly cueBus: GainNode
@@ -115,6 +117,13 @@ class Mixer extends Store<MixerState> {
     this.masterGain.connect(this.dynamics.input)
     this.masterOut = this.dynamics.output
     this.dynamics.apply(this.state.dynamics)
+    // Effect peaks are held here whatever the master's compressor and limiter are set to. Straight up
+    // to 0.77, so normal returns pass untouched; the curve covers -2..2, hence the half going in.
+    this.fxReturn = ctx.createGain()
+    this.fxReturn.gain.value = 0.5
+    const ceiling = ctx.createWaveShaper()
+    ceiling.curve = softClip(0.9)
+    this.fxReturn.connect(ceiling).connect(this.masterGain)
     this.cueBus = ctx.createGain()
     this.hpCue = ctx.createGain()
     this.hpMaster = ctx.createGain()

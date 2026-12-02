@@ -3,7 +3,7 @@
  * All four effects are wired in parallel with the dry signal; only the selected one gets any level.
  */
 import { dubSettings, type DubSettings } from './dub'
-import { choke } from './choke'
+import { discard, loopCeiling } from './echoloop'
 
 export const FX = ['echo', 'reverb', 'flanger', 'wah'] as const
 export type FxType = (typeof FX)[number]
@@ -19,37 +19,37 @@ function impulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   return buffer
 }
 
+/** Everything in the slot that can hold sound; PANIC throws one away and makes a new one. */
+interface Inside {
+  tap: GainNode
+  outputs: GainNode[]
+  nodes: AudioNode[]
+  oscillators: OscillatorNode[]
+  echoDelay: DelayNode
+  dubSend: GainNode
+  dubThin: BiquadFilterNode
+  dubDelay: DelayNode
+  dubFeedback: GainNode
+  dubDark: BiquadFilterNode
+  dubReturn: GainNode
+  dubSpring: GainNode
+  dubWobble: GainNode
+}
+
 export class FxUnit {
   readonly input: GainNode
   readonly output: GainNode
   private dry: GainNode
   private wet: Record<FxType, GainNode>
-  private echoDelay: DelayNode
   private dryKill: GainNode
-  private dubSend: GainNode
-  private dubThin: BiquadFilterNode
-  private dubDelay: DelayNode
-  private dubFeedback: GainNode
-  private dubDark: BiquadFilterNode
-  private dubReturn: GainNode
-  private dubSpring: GainNode
-  private dubWobble: GainNode
   private dubHeld = false
-  private echoFeedback!: GainNode
+  private inside: Inside
 
   constructor(private ctx: BaseAudioContext) {
     const gain = (value: number): GainNode => {
       const node = ctx.createGain()
       node.gain.value = value
       return node
-    }
-    const lfo = (hz: number, depth: number, target: AudioParam): void => {
-      const osc = ctx.createOscillator()
-      osc.frequency.value = hz
-      const amount = gain(depth)
-      osc.connect(amount)
-      amount.connect(target)
-      osc.start()
     }
     this.input = gain(1)
     this.output = gain(1)
@@ -60,109 +60,158 @@ export class FxUnit {
     this.dryKill.connect(this.output)
     this.wet = { echo: gain(0), reverb: gain(0), flanger: gain(0), wah: gain(0) }
     for (const node of Object.values(this.wet)) node.connect(this.output)
+    this.inside = this.build()
+    this.applyDub(dubSettings.get())
+    dubSettings.subscribe(() => this.applyDub(dubSettings.get()))
+  }
+
+  private build(): Inside {
+    const ctx = this.ctx
+    const nodes: AudioNode[] = []
+    const oscillators: OscillatorNode[] = []
+    const keep = <T extends AudioNode>(node: T): T => {
+      nodes.push(node)
+      return node
+    }
+    const gain = (value: number): GainNode => {
+      const node = keep(ctx.createGain())
+      node.gain.value = value
+      return node
+    }
+    const lfo = (hz: number, depth: number, target: AudioParam): void => {
+      const osc = keep(ctx.createOscillator())
+      osc.frequency.value = hz
+      const amount = gain(depth)
+      osc.connect(amount)
+      amount.connect(target)
+      osc.start()
+      oscillators.push(osc)
+    }
+    // One way in, and one way out per part: those are faded when the whole thing is thrown away.
+    const tap = gain(1)
+    this.input.connect(tap)
+    const out = (to: AudioNode): GainNode => {
+      const node = ctx.createGain()
+      node.connect(to)
+      return node
+    }
+    const echoOut = out(this.wet.echo)
+    const dubOut = out(this.output)
+    const roomOut = out(this.wet.reverb)
+    const sweepOut = out(this.wet.flanger)
+    const bandOut = out(this.wet.wah)
 
     // Echo: repeats that fade out, timed to the beat when the BPM is known.
-    this.echoDelay = ctx.createDelay(2)
-    this.echoDelay.delayTime.value = 0.375
-    const echoFeedback = (this.echoFeedback = gain(0.45))
-    this.input.connect(this.echoDelay)
-    this.echoDelay.connect(echoFeedback)
-    echoFeedback.connect(this.echoDelay)
-    this.echoDelay.connect(this.wet.echo)
+    const echoDelay = keep(ctx.createDelay(2))
+    echoDelay.delayTime.value = 0.375
+    const echoFeedback = gain(0.45)
+    tap.connect(echoDelay)
+    echoDelay.connect(echoFeedback)
+    echoFeedback.connect(echoDelay)
+    echoDelay.connect(echoOut)
 
     // Dub: while its button is held, the sound (bass cut away) is thrown into a long, heavy echo
     // that keeps ringing after the button is let go. How it sounds is set in dubSettings.
-    this.dubSend = gain(0)
-    this.dubThin = ctx.createBiquadFilter()
-    this.dubThin.type = 'highpass'
-    this.dubDelay = ctx.createDelay(4)
-    this.dubDelay.delayTime.value = 0.45
-    this.dubFeedback = gain(0.72)
-    this.dubDark = ctx.createBiquadFilter() // each repeat a little duller, like tape
-    this.dubDark.type = 'lowpass'
-    this.dubDark.Q.value = -3 // no resonant bump: the loop must never gain, or the echo grows instead of dying
-    this.dubReturn = gain(1)
-    this.dubSpring = gain(0)
-    const spring = ctx.createConvolver()
+    const dubSend = gain(0)
+    const dubThin = keep(ctx.createBiquadFilter())
+    dubThin.type = 'highpass'
+    const dubDelay = keep(ctx.createDelay(4))
+    dubDelay.delayTime.value = 0.45
+    const dubFeedback = gain(0.72)
+    const dubDark = keep(ctx.createBiquadFilter()) // each repeat a little duller, like tape
+    dubDark.type = 'lowpass'
+    dubDark.Q.value = -3 // no resonant bump: the loop must never gain, or the echo grows instead of dying
+    const tape = keep(loopCeiling(ctx, 0.9)) // a long DUB held on loud music never piles up past this
+    const dubReturn = gain(1)
+    const dubSpring = gain(0)
+    const spring = keep(ctx.createConvolver())
     spring.buffer = impulse(ctx, 1.6)
-    this.input.connect(this.dubSend)
-    this.dubSend.connect(this.dubThin)
-    this.dubThin.connect(this.dubDelay)
-    this.dubDelay.connect(this.dubDark)
-    this.dubDark.connect(this.dubFeedback)
-    this.dubFeedback.connect(this.dubDelay)
-    this.dubDark.connect(this.dubReturn)
-    this.dubReturn.connect(this.output)
-    this.dubReturn.connect(spring)
-    spring.connect(this.dubSpring)
-    this.dubSpring.connect(this.output)
+    tap.connect(dubSend)
+    dubSend.connect(dubThin)
+    dubThin.connect(dubDelay)
+    dubDelay.connect(dubDark)
+    dubDark.connect(dubFeedback)
+    dubFeedback.connect(tape).connect(dubDelay)
+    dubDark.connect(dubReturn)
+    dubReturn.connect(dubOut)
+    dubReturn.connect(spring)
+    spring.connect(dubSpring)
+    dubSpring.connect(dubOut)
     // Tape wobble: a slow wave bending the echo time.
-    this.dubWobble = gain(0)
-    const wow = ctx.createOscillator()
+    const dubWobble = gain(0)
+    const wow = keep(ctx.createOscillator())
     wow.frequency.value = 0.7
-    wow.connect(this.dubWobble)
-    this.dubWobble.connect(this.dubDelay.delayTime)
+    wow.connect(dubWobble)
+    dubWobble.connect(dubDelay.delayTime)
     wow.start()
-    this.applyDub(dubSettings.get())
-    dubSettings.subscribe(() => this.applyDub(dubSettings.get()))
+    oscillators.push(wow)
 
     // Reverb: a room tail.
-    const room = ctx.createConvolver()
+    const room = keep(ctx.createConvolver())
     room.buffer = impulse(ctx, 2.4)
-    this.input.connect(room)
-    room.connect(this.wet.reverb)
+    tap.connect(room)
+    room.connect(roomOut)
 
     // Flanger: a very short delay swept slowly, fed back on itself.
-    const sweep = ctx.createDelay(0.02)
+    const sweep = keep(ctx.createDelay(0.02))
     sweep.delayTime.value = 0.004
     lfo(0.3, 0.0025, sweep.delayTime)
     const sweepFeedback = gain(0.55)
-    this.input.connect(sweep)
+    tap.connect(sweep)
     sweep.connect(sweepFeedback)
     sweepFeedback.connect(sweep)
-    sweep.connect(this.wet.flanger)
+    sweep.connect(sweepOut)
 
     // Wah: a narrow band moving up and down the mids; it replaces the dry sound as it is turned up.
-    const band = ctx.createBiquadFilter()
+    const band = keep(ctx.createBiquadFilter())
     band.type = 'bandpass'
     band.frequency.value = 1000
     band.Q.value = 5
     lfo(1.5, 650, band.frequency)
-    this.input.connect(band)
-    band.connect(this.wet.wah)
+    tap.connect(band)
+    band.connect(bandOut)
+
+    const outputs = [echoOut, dubOut, roomOut, sweepOut, bandOut]
+    return { tap, outputs, nodes, oscillators, echoDelay, dubSend, dubThin, dubDelay, dubFeedback, dubDark, dubReturn, dubSpring, dubWobble }
   }
 
   /** Live settings of the echo itself; they also change a throw that is already ringing. */
   private applyDub(cfg: DubSettings): void {
     const now = this.ctx.currentTime
-    this.dubThin.frequency.setTargetAtTime(cfg.lowCut, now, 0.03)
-    this.dubDark.frequency.setTargetAtTime(cfg.tone, now, 0.03)
-    this.dubReturn.gain.setTargetAtTime(cfg.level, now, 0.03)
-    this.dubSpring.gain.setTargetAtTime(cfg.space * 1.4, now, 0.03)
-    this.dubWobble.gain.setTargetAtTime(cfg.drift * 0.006, now, 0.05)
-    if (this.dubHeld || cfg.release === 'ring') this.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.03)
+    const x = this.inside
+    x.dubThin.frequency.setTargetAtTime(cfg.lowCut, now, 0.03)
+    x.dubDark.frequency.setTargetAtTime(cfg.tone, now, 0.03)
+    x.dubReturn.gain.setTargetAtTime(cfg.level, now, 0.03)
+    x.dubSpring.gain.setTargetAtTime(cfg.space * 1.4, now, 0.03)
+    x.dubWobble.gain.setTargetAtTime(cfg.drift * 0.006, now, 0.05)
+    if (this.dubHeld || cfg.release === 'ring') x.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.03)
   }
 
-  /** PANIC: the dub echo and the FX echo stop repeating. */
+  /** PANIC: the DUB throw let go, and every echo, spring and reverb tail of the deck thrown away. */
   flush(): void {
-    this.dubSend.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01)
-    choke(this.dubFeedback.gain, this.ctx)
-    choke(this.echoFeedback.gain, this.ctx)
+    const old = this.inside
+    this.dubHeld = false
+    this.dryKill.gain.setTargetAtTime(1, this.ctx.currentTime, 0.01)
+    this.input.disconnect(old.tap)
+    discard(this.ctx, old.outputs, old.nodes, old.oscillators)
+    this.inside = this.build()
+    this.applyDub(dubSettings.get())
   }
 
   /** Dub throw: true while the button is held (or latched). `beat` = seconds per beat as heard. */
   dub(held: boolean, beat: number | null): void {
     const cfg = dubSettings.get()
     const now = this.ctx.currentTime
+    const x = this.inside
     this.dubHeld = held
     if (held) {
       const time = (beat && beat > 0.05 ? beat : 0.5) * cfg.beats
-      this.dubDelay.delayTime.setTargetAtTime(Math.min(3.9, Math.max(0.03, time)), now, 0.01)
-      this.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.01)
+      x.dubDelay.delayTime.setTargetAtTime(Math.min(3.9, Math.max(0.03, time)), now, 0.01)
+      x.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.01)
     } else if (cfg.release === 'fade') {
-      this.dubFeedback.gain.setTargetAtTime(0.2, now, 0.15)
+      x.dubFeedback.gain.setTargetAtTime(0.2, now, 0.15)
     }
-    this.dubSend.gain.setTargetAtTime(held ? 1 : 0, now, 0.01)
+    x.dubSend.gain.setTargetAtTime(held ? 1 : 0, now, 0.01)
     this.dryKill.gain.setTargetAtTime(held && cfg.dry === 'cut' ? 0 : 1, now, held ? 0.008 : 0.03)
   }
 
@@ -177,6 +226,6 @@ export class FxUnit {
       this.wet[name].gain.setTargetAtTime(on && name === type ? amount * level[name] : 0, now, 0.02)
     }
     this.dry.gain.setTargetAtTime(on && type === 'wah' ? 1 - amount * 0.6 : 1, now, 0.02)
-    if (beat && beat > 0.05) this.echoDelay.delayTime.setTargetAtTime(Math.min(1.9, beat / 2), now, 0.05)
+    if (beat && beat > 0.05) this.inside.echoDelay.delayTime.setTargetAtTime(Math.min(1.9, beat / 2), now, 0.05)
   }
 }

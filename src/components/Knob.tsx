@@ -7,6 +7,8 @@ interface Props {
   min?: number
   max?: number
   reset?: number
+  /** Where the lit arc starts, when that is not the reset point (a level lights from zero). */
+  origin?: number
   /** Readout shown in place of the label while the knob is turned (e.g. "+3 dB"). */
   format?: (value: number) => string
   onChange(value: number): void
@@ -41,14 +43,15 @@ function arc(from: number, to: number): string {
  * Rotary control: drag vertically, double-click to reset, arrow keys for fine steps.
  * A thin ring shows how far it is from its resting point; while turned, the label shows the value.
  */
-export function Knob({ label, value, min = -1, max = 1, reset = 0, format, onChange }: Props) {
+export function Knob({ label, value, min = -1, max = 1, reset = 0, origin = reset, format, onChange }: Props) {
   const drag = useRef<{ y: number; value: number } | null>(null)
   const [active, setActive] = useState(false)
   const span = max - min
   const angleOf = (v: number) => -SWEEP / 2 + ((v - min) / span) * SWEEP
   const angle = angleOf(value)
   const rest = angleOf(reset)
-  const moved = Math.abs(value - reset) > span * 0.01
+  const from = angleOf(origin)
+  const moved = Math.abs(value - origin) > span * 0.01
 
   return (
     <div className={'knob' + (moved ? ' moved' : '')}>
@@ -87,12 +90,12 @@ export function Knob({ label, value, min = -1, max = 1, reset = 0, format, onCha
       >
         <svg className="knob-ring" viewBox="0 0 36 36" aria-hidden="true">
           <path className="track" d={arc(-SWEEP / 2, SWEEP / 2)} />
-          {moved && <path className="value" d={arc(rest, angle)} />}
+          {moved && <path className="value" d={arc(from, angle)} />}
           {/* Scale dots around the dial, like printed marks on a hardware mixer; the ones the knob has
               travelled over (from its resting point) light up. */}
           {TICKS.map((t) => {
             const [x, y] = dot(t)
-            const lit = moved && t >= Math.min(rest, angle) - 0.5 && t <= Math.max(rest, angle) + 0.5
+            const lit = moved && t >= Math.min(from, angle) - 0.5 && t <= Math.max(from, angle) + 0.5
             return <circle key={t} className={'tick' + (lit ? ' lit' : '') + (t === rest ? ' home' : '')} cx={x} cy={y} r={0.9} />
           })}
         </svg>

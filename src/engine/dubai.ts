@@ -77,6 +77,12 @@ class DubAi extends Store<DubAiState> {
     if (!any) this.stop()
   }
 
+  /** PANIC: every pad off, and no move of the AI left waiting on a send. */
+  panic(): void {
+    this.set({ on: { throw: false, skank: false, spring: false, swell: false, auto: false } })
+    this.stop()
+  }
+
   private active(pad: Exclude<DubPad, 'auto'>): boolean {
     return this.state.on[pad] || this.state.on.auto
   }
@@ -93,6 +99,8 @@ class DubAi extends Store<DubAiState> {
       plugin.updateAux(1, { fx: 'spring', a: 0.45, b: 0.45, ret: Math.max(aux[1].ret, 0.7) })
       changed.push('AUX 2 → SPRING')
     }
+    const bypassed = [0, 1].filter((i) => plugin.get().aux[i].bypass)
+    if (bypassed.length) changed.push('AUX ' + bypassed.map((i) => i + 1).join(' and ') + ' on BYP')
     this.set({ note: changed.length ? changed.join(' · ') : null })
     this.lastBeat = -1
     this.timer = window.setInterval(() => this.tick(), 25)
