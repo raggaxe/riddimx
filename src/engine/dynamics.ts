@@ -163,9 +163,13 @@ export class MasterDynamics {
   private predict(d: Dynamics): void {
     if (!this.inPow) return
     const peak = 10 * Math.log10(this.inPow) + 8
-    const squeeze = Math.max(0, peak - d.threshold) * (1 - 1 / d.ratio) * 0.6
-    this.outPow = this.inPow / Math.pow(10, squeeze / 10)
-    this.setAuto(squeeze)
+    // Measured on real mixes the full estimate overshoots (most of the mix sits under its peaks), which
+    // made a heavier preset jump louder for a second: start from a third of it, between what was and
+    // what the estimate says, and let the running average settle the rest.
+    const squeeze = Math.max(0, peak - d.threshold) * (1 - 1 / d.ratio) * 0.3
+    const start = Math.min(squeeze, this.autoMakeup + 3)
+    this.outPow = this.inPow / Math.pow(10, start / 10)
+    this.setAuto(start)
   }
 
   apply(d: Dynamics): void {
@@ -194,6 +198,9 @@ export class MasterDynamics {
     if (stages === this.wired) return
     this.wired = stages
     this.input.disconnect()
+    // disconnect() drops every link of the input, the auto make-up's level tap too: put it back, or
+    // AUTO COMP would never hear the mix coming in and its make-up would stay where it started.
+    this.input.connect(this.inTap)
     this.makeup.disconnect()
     this.clip.disconnect()
     const compOut: AudioNode = stages.includes('c') ? this.makeup : this.input

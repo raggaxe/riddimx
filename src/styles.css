@@ -24105,3 +24105,108 @@ button.lv-chip {
 .engine-panel {
   position: absolute;
 }
+
+/* Top bar MIC: like REC and PANIC; red and glowing while on air (the light beats while a voice comes in). */
+.app .topbar .tb-mic {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #e3dccd;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out, scale 150ms ease-out;
+}
+.app .topbar .tb-mic:active {
+  scale: 0.96;
+}
+.app .topbar .tb-mic.on {
+  background: linear-gradient(180deg, #e5484d 0%, #b8343a 100%);
+  border-color: #ff6a6e;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(229, 72, 77, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.app .topbar .tb-mic.on.speaking {
+  box-shadow: 0 0 16px rgba(255, 90, 94, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.app .topbar .tb-mic.err {
+  color: #ff6f5e;
+}
+@media (hover: hover) {
+  .app .topbar .tb-mic:not(.on):hover {
+    background: linear-gradient(180deg, #34302a 0%, #26231e 100%);
+  }
+}
+/* MIC page: never cut off by the crossfader row below; on a very short stage it scrolls instead. */
+.app .mixer .ctr-page > .cp-mic {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 6px;
+}
+/* Voice tab is only Drops now (the live mic is the MIC page): no side list, the drops take the whole width. */
+.app .bottom .sp.voice-tab.drops-only {
+  display: block;
+  height: 100%;
+}
+.app .bottom .sp.voice-tab.drops-only > .dr {
+  height: 100%;
+}
+
+/* Review 06: the master meter is always there, on every centre page, beside the master fader (the VU
+   needles add to it on the MIXER page). */
+.app .stage > .mixer .mx-out .fader-row > .meter {
+  display: flex;
+}
+
+/* ═════════ Review 07: proportions on any screen ═════════
+   The app is drawn for 1440×900 and scaled as one piece (window zoom in the desktop app, the app's own
+   scale in a browser). On a very wide window (ultrawide, 32:9) it stops getting wider at 2.2 : 1 and
+   stays centred, with quiet margins, instead of stretching decks, faders and jogs out of shape. */
+.app {
+  max-width: 1980px;
+  margin-inline: auto;
+}
+html,
+body {
+  background: #0b0a08;
+}
+/* …and never narrower than it is drawn for: below 1280 base px the window shrinks it (ui.ts fitScale),
+   past 75 % it scrolls sideways instead of squeezing decks and mixer together. */
+.app {
+  min-width: 1280px;
+}
+html,
+body {
+  overflow-x: auto;
+}
+/* AUTO rail fits the master at the narrowest layout (1280 base px). */
+.app .mixer .mx-out-left .mx-autorow .mx-autocap {
+  padding: 0 5px;
+  gap: 4px;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn {
+  gap: 3px;
+  padding: 0 2px;
+  letter-spacing: 0.03em;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-auto-more {
+  flex-basis: 18px;
+  width: 18px;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn .mx-gr {
+  width: 5px;
+  height: 5px;
+}
+/* Ultrawide (21:9, 32:9): decks and mixer stop at the proportions of a 16:9-ish screen. The whole app
+   is held to 1720 base px wide (about 1.9 : 1) and centred, so each deck stays ~550 px, never stretched. */
+.app {
+  max-width: 1720px;
+}

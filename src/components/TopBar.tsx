@@ -15,6 +15,7 @@ import { ClockAndSet, SetWidget } from './SetTimer'
 import { NotesButton } from './NotesPanel'
 import { panic } from '../panic'
 import { LiveBar } from './LiveBar'
+import { mic } from '../engine/mic'
 
 /** Master level, left over right, as two thin horizontal bars. */
 function MasterMeter() {
@@ -128,6 +129,31 @@ function HotSource() {
 }
 
 /**
+ * MIC on / off from anywhere: the same state as the MIC page's TALK key (one opens what the other
+ * shows). Lit red while the mic is on air; its light beats while a voice is coming in.
+ */
+function MicButton() {
+  const m = useStore(mic)
+  return (
+    <button
+      className={'tb-mic' + (m.talk ? ' on' : '') + (m.speaking ? ' speaking' : '') + (m.error ? ' err' : '')}
+      aria-pressed={m.talk}
+      onClick={() => {
+        if (m.error && /Privac/.test(m.error)) mic.openSettings()
+        mic.setTalk(!m.talk)
+      }}
+      title={m.error ?? (m.talk ? 'MIC on air: click to close it' : 'MIC: open the microphone to the floor (same as TALK on the MIC page)')}
+    >
+      <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+        <rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <path d="M3.5 8a4.5 4.5 0 009 0M8 12.5v2.2" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+      {m.talk ? 'ON AIR' : m.error ? 'NO MIC' : 'MIC'}
+    </button>
+  )
+}
+
+/**
  * Top bar: name, REC, PANIC and master level on the left; the bar counter and what the app is busy
  * with in the middle; clock with the set countdown, notes, SIMPLE / PRO and Settings on the right.
  */
@@ -195,6 +221,7 @@ export function TopBar() {
         >
           {pan.busy ? 'RESETTING…' : 'PANIC'}
         </button>
+        <MicButton />
         <LiveBar />
         <HotSource />
         <MasterMeter />

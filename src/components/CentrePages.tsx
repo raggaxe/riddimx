@@ -789,7 +789,7 @@ export function AuxStrip() {
 export function MicPage() {
   return (
     <div className="cp cp-mic">
-      <button className="cp-b cp-more cp-mic-more" onClick={() => ui.open('voice')} title="Live mic and drops (Voice tab)" aria-label="All voice settings">
+      <button className="cp-b cp-more cp-mic-more" onClick={() => ui.openSettings('audio')} title="Mic input and its settings (Settings › Audio)" aria-label="Mic input settings">
         ⋯
       </button>
       <VoicePanel />

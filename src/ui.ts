@@ -46,7 +46,21 @@ const BASE_W = 1440
 const BASE_H = 900
 export function uiScale(): number {
   if (desktop?.setZoom) return 1
-  return Math.max(1, Math.min(window.innerWidth / BASE_W, window.innerHeight / BASE_H)) * settings.get().zoom
+  return fitScale(window.innerWidth, window.innerHeight) * settings.get().zoom
+}
+
+/** The narrowest the layout is drawn (base px): a narrower window shrinks it as one piece, never squeezes it. */
+export const MIN_W = 1280
+
+/**
+ * Bigger windows enlarge the layout as one piece; a window narrower than MIN_W shrinks it the same way
+ * (down to 75 %, then it scrolls sideways), so decks, knobs and pads keep their proportions. A short
+ * window does not shrink it: the window scrolls (see STAGE_MIN).
+ */
+export function fitScale(w: number, h: number): number {
+  const up = Math.min(w / BASE_W, h / BASE_H)
+  if (up >= 1) return up
+  return w < MIN_W ? Math.max(0.75, w / MIN_W) : 1
 }
 
 function applyScale(): number {
