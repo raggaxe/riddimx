@@ -153,7 +153,7 @@ function DeckStrips({ deck }: { deck: Deck }) {
               title={r.hint + (i < 3 ? '. Press again: the whole track comes back' : '')}
               onClick={() => riddimPad(deck, i)}
             >
-              {r.label === 'VERSION' ? 'INST' : r.label}
+              {r.label}
             </button>
           ))}
         </span>

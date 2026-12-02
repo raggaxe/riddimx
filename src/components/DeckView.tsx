@@ -50,7 +50,7 @@ const MODE_HINT: Record<Mode, string> = {
   cue: 'Hot cue pads: jump to marked points',
   loop: 'Loop pads: IN / OUT, 1 bar, and auto loop from 1/16 beat to 8 bars',
   stems: 'Stem pads: take out or solo vocals, instruments, bass, kick and hats',
-  riddim: 'Riddim pads: version (no vocals), acapella (vocals only), drum & bass, all',
+  riddim: 'Riddim pads: instrumental (no vocals), acapella (vocals only), drum & bass, all',
 }
 
 /** 75.3 → "1:15" */
