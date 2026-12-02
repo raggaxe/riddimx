@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FACTORY, dubBox } from '../engine/dubbox'
+import { FACTORY, SURPRISE_PRESET, dubBox } from '../engine/dubbox'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
 
@@ -77,8 +77,19 @@ export function DubSoundMenu() {
               </button>
             ))}
           </div>
-          {d.user.length > 0 && <h5>Yours</h5>}
+          {(d.user.length > 0 || d.surprise) && <h5>Yours</h5>}
           <div className="dbx-pop-grid">
+            {d.surprise && (
+              <button
+                role="menuitemradio"
+                aria-checked={d.preset === SURPRISE_PRESET}
+                className={'dbx-surprise' + (d.preset === SURPRISE_PRESET ? ' on' : '')}
+                onClick={() => choose(() => dubBox.useSurprise())}
+                title="The sound the last SURPRISE made. Save it under a name in the Dub Box tab to keep it for good"
+              >
+                {SURPRISE_PRESET}
+              </button>
+            )}
             {d.user.map((x) => (
               <button
                 key={x.name}

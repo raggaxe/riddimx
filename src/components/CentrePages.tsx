@@ -5,10 +5,11 @@ import { ui } from '../ui'
 import { Knob } from './Knob'
 import { DubSoundMenu } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
+import { phonesIcon } from './MixerDesk'
 import { EchoUnit } from './Rack'
 import { VoicePanel } from './VoicePanel'
 import { deckA, deckB, type Deck } from '../engine/deck'
-import { dubBox, FACTORY, PATCH_LIMITS } from '../engine/dubbox'
+import { dubBox, FACTORY, PATCH_LIMITS, SURPRISE_PRESET } from '../engine/dubbox'
 import { aiFire } from '../engine/aifire'
 import { outboard } from '../engine/outboard'
 import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, dubSettings } from '../engine/dub'
@@ -81,6 +82,22 @@ function AiFireSay() {
 }
 
 /** AI FIRE: arms one Dub Box shot for the next good moment of the deck on air (see engine/aifire). */
+/** CUE for the Dub Box: hear FIRE and the pads in the headphones (the headphone icon, like the decks' PFL). */
+function DubCue() {
+  const d = useStore(dubBox)
+  return (
+    <button
+      className={'cp-b cp-sq cp-cue' + (d.pfl ? ' on' : '')}
+      aria-pressed={d.pfl}
+      aria-label="Pre-listen the Dub Box in the headphones"
+      onClick={() => dubBox.togglePfl()}
+      title="CUE: hear the Dub Box (FIRE and pads) in the headphones"
+    >
+      {phonesIcon}
+    </button>
+  )
+}
+
 function AiFireKey() {
   const a = useStore(aiFire)
   const on = a.armed || a.firing
@@ -103,6 +120,7 @@ function AiFireKey() {
 export function DubPage() {
   const d = useStore(dubBox)
   const o = useStore(outboard)
+  const dub = useStore(dubSettings)
   const pro = useStore(ui).mode === 'pro'
   const [sounds, setSounds] = useState(false)
   const [engine, setEngine] = useState(false)
@@ -113,43 +131,123 @@ export function DubPage() {
   const [rLo, rHi] = PATCH_LIMITS.lfoRate
 
   return (
-    <div className="cp cp-dub">
-      {/* FIRE: the sound the FIRE key plays (‹ menu ›) and how the key is held. */}
-      <div className="cp-row cp-firehead">
-        <span className="cp-grp fire" title="The FIRE key below plays this sound">FIRE</span>
-        <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(-1)} aria-label="Previous FIRE sound" title="Previous sound">
-          ‹
-        </button>
-        <div className="cp-menu">
-          <DubSoundMenu />
-        </div>
-        <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(1)} aria-label="Next FIRE sound" title="Next sound">
-          ›
-        </button>
-        {pro && (
-          <button className="cp-b" onClick={() => dubBox.surprise()} title="A random take on this sound, within values that sound good">
-            SURPRISE
-          </button>
-        )}
-        {!pro && <AiFireKey />}
-        <div className="cp-seg" role="radiogroup" aria-label="FIRE key" title="FIRE key: HOLD sounds while held, LATCH stays on until pressed again">
-          <button role="radio" aria-checked={d.mode === 'hold'} className={d.mode === 'hold' ? 'on' : ''} onClick={() => dubBox.setMode('hold')}>
-            HOLD
-          </button>
-          <button role="radio" aria-checked={d.mode === 'latch'} className={d.mode === 'latch' ? 'on' : ''} onClick={() => dubBox.setMode('latch')}>
-            LATCH
-          </button>
-        </div>
-        <button
-          ref={engineKey}
-          className={'cp-b cp-sq cp-engine-key' + (engine ? ' on' : '')}
-          aria-expanded={engine}
-          aria-label="DUB engine: the decks' DUB echo settings"
-          title="ENGINE: the decks' DUB echo — presets, time, feedback, tone, low cut, spring, level and how the DUB key behaves"
-          onClick={() => setEngine(!engine)}
-        >
-          <GearIcon />
-        </button>
+    <div className="cp cp-dubv2">
+      <div className="dp-top">
+        {/* DUB PERFORMANCE: the four keys played live, AI FIRE under them. */}
+        <section className="dp-panel dp-perf" aria-label="Dub performance">
+          <header className="dp-head">
+            <b>DUB PERFORMANCE</b>
+          </header>
+          <div className="dp-keys">
+            <AiFireSay />
+            <button className={'dp-key dp-drop' + (o.dropping ? ' on' : '')} onClick={() => outboard.drop()} title="DROP: the bass out for one bar, back in on the one">
+              DROP
+            </button>
+            <Hold
+              className="dp-key dp-fire"
+              on={d.playing}
+              label="FIRE"
+              title={d.mode === 'hold' ? 'Hold: plays while pressed' : 'Latch: tap on, tap off'}
+              press={(down) => dubBox.fire(down)}
+            />
+            <Hold
+              className="dp-key dp-fx"
+              on={d.throwing}
+              label="FX"
+              title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
+              press={(down) => dubBox.throw(down)}
+            />
+            <button
+              className={'dp-key dp-surprise' + (d.preset === SURPRISE_PRESET ? ' lit' : '')}
+              onClick={() => dubBox.surprise()}
+              title="SURPRISE: a random take on this sound. FIRE keeps playing it (Last surprise in the menu)"
+            >
+              SURPRISE
+            </button>
+          </div>
+          <div className="dp-perfoot">
+            <AiFireKey />
+            <button className="cp-b cp-sq dp-more" onClick={() => ui.open('dubbox')} title="Every Dub Box setting (Dub Box tab)" aria-label="All Dub Box settings">
+              ⋯
+            </button>
+          </div>
+        </section>
+
+        {/* DUB ENGINE: the FIRE sound (‹ menu ›), its knobs, and how the decks' DUB key behaves. */}
+        <section className="dp-panel dp-engine" aria-label="Dub engine">
+          <header className="dp-head">
+            <b>DUB ENGINE</b>
+            <button
+              ref={engineKey}
+              className={'cp-b cp-sq dp-gear' + (engine ? ' on' : '')}
+              aria-expanded={engine}
+              aria-label="DUB engine: the decks' DUB echo settings"
+              title="ENGINE: the decks' DUB echo — presets, time, feedback, tone, low cut, spring, level and how the DUB key behaves"
+              onClick={() => setEngine(!engine)}
+            >
+              <GearIcon />
+            </button>
+            <span className="dp-fill" />
+            <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(-1)} aria-label="Previous FIRE sound" title="Previous sound">
+              ‹
+            </button>
+            <div className="cp-menu dp-menu">
+              <DubSoundMenu />
+            </div>
+            <button className="cp-b cp-sq" onClick={() => dubBox.stepPreset(1)} aria-label="Next FIRE sound" title="Next sound">
+              ›
+            </button>
+          </header>
+          {pro && (
+            <div className="dp-knobs">
+              <Knob
+                label="PITCH"
+                value={toLog(p.pitch, pLo, pHi)}
+                min={0}
+                max={1}
+                reset={toLog(440, pLo, pHi)}
+                format={(v) => hz(fromLog(v, pLo, pHi))}
+                onChange={(v) => dubBox.updatePatch({ pitch: fromLog(v, pLo, pHi) })}
+              />
+              <Knob
+                label="LFO"
+                value={toLog(p.lfoRate, rLo, rHi)}
+                min={0}
+                max={1}
+                reset={toLog(1.6, rLo, rHi)}
+                format={(v) => fromLog(v, rLo, rHi).toFixed(1) + ' Hz'}
+                onChange={(v) => dubBox.updatePatch({ lfoRate: fromLog(v, rLo, rHi) })}
+              />
+              <Knob label="ECHO" value={p.echo} min={0} max={1} reset={0.5} format={pct} onChange={(v) => dubBox.updatePatch({ echo: v })} />
+              <Knob label="FILTER" value={d.filter} format={filterText} onChange={(v) => dubBox.setFilter(v)} />
+              <Knob label="LEVEL" value={d.level} min={0} max={1} reset={0.8} format={pct} onChange={(v) => dubBox.setLevel(v)} />
+            </div>
+          )}
+          <div className="dp-behave">
+            <div className="dp-opt">
+              <small>DRY SIGNAL</small>
+              <div className="cp-seg" role="radiogroup" aria-label="Dry signal" title="Dry signal: the music KEEPs playing under the DUB echo, or CUTs out">
+                <button role="radio" aria-checked={dub.dry === 'keep'} className={dub.dry === 'keep' ? 'on' : ''} onClick={() => dubSettings.update({ dry: 'keep' })}>
+                  KEEP
+                </button>
+                <button role="radio" aria-checked={dub.dry === 'cut'} className={dub.dry === 'cut' ? 'on' : ''} onClick={() => dubSettings.update({ dry: 'cut' })}>
+                  CUT
+                </button>
+              </div>
+            </div>
+            <div className="dp-opt">
+              <small>RELEASE</small>
+              <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the DUB echo rings out with its NATURAL tail, or a FAST cut">
+                <button role="radio" aria-checked={dub.release === 'ring'} className={dub.release === 'ring' ? 'on' : ''} onClick={() => dubSettings.update({ release: 'ring' })}>
+                  NATURAL
+                </button>
+                <button role="radio" aria-checked={dub.release === 'fade'} className={dub.release === 'fade' ? 'on' : ''} onClick={() => dubSettings.update({ release: 'fade' })}>
+                  FAST
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
       {engine && (
         <EnginePanel
@@ -163,132 +261,70 @@ export function DubPage() {
         </EnginePanel>
       )}
 
-      <div className="cp-big">
-        <AiFireSay />
-        <button
-          className={'cp-drop' + (o.dropping ? ' on' : '')}
-          onClick={() => outboard.drop()}
-          title="DROP: the bass out for one bar, back in on the one"
-        >
-          DROP
-        </button>
-        <Hold
-          className="cp-fire"
-          on={d.playing}
-          label="FIRE"
-          title={d.mode === 'hold' ? 'Hold: plays while pressed' : 'Latch: tap on, tap off'}
-          press={(down) => dubBox.fire(down)}
-        />
-        <Hold
-          className="cp-fxb"
-          on={d.throwing}
-          label="FX"
-          title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
-          press={(down) => dubBox.throw(down)}
-        />
-      </div>
-      {pro && (
-        <div className="cp-knobs">
-          <Knob
-            label="PITCH"
-            value={toLog(p.pitch, pLo, pHi)}
-            min={0}
-            max={1}
-            reset={toLog(440, pLo, pHi)}
-            format={(v) => hz(fromLog(v, pLo, pHi))}
-            onChange={(v) => dubBox.updatePatch({ pitch: fromLog(v, pLo, pHi) })}
-          />
-          <Knob
-            label="LFO"
-            value={toLog(p.lfoRate, rLo, rHi)}
-            min={0}
-            max={1}
-            reset={toLog(1.6, rLo, rHi)}
-            format={(v) => fromLog(v, rLo, rHi).toFixed(1) + ' Hz'}
-            onChange={(v) => dubBox.updatePatch({ lfoRate: fromLog(v, rLo, rHi) })}
-          />
-          <Knob
-            label="ECHO"
-            value={p.echo}
-            min={0}
-            max={1}
-            reset={0.5}
-            format={pct}
-            onChange={(v) => dubBox.updatePatch({ echo: v })}
-          />
-          <Knob label="FILTER" value={d.filter} format={filterText} onChange={(v) => dubBox.setFilter(v)} />
-          <Knob label="LEVEL" value={d.level} min={0} max={1} reset={0.8} format={pct} onChange={(v) => dubBox.setLevel(v)} />
-          <AiFireKey />
-        </div>
-      )}
-
-      {/* The pads: each one plays its own sound the moment it is pressed, apart from FIRE. */}
-      <div className="cp-padhead">
-        <span className="cp-grp" title="Each pad plays its own sound while pressed, apart from FIRE">PADS</span>
-        <div className="cp-seg" role="radiogroup" aria-label="Pads play">
-          <button role="radio" aria-checked={!sounds} className={!sounds ? 'on' : ''} onClick={() => setSounds(false)} title="Pads play the Dub Box sounds">
-            SOUNDS
-          </button>
-          <button role="radio" aria-checked={sounds} className={sounds ? 'on' : ''} onClick={() => setSounds(true)} title="Pads play the sampler">
-            SAMPLER
-          </button>
-        </div>
-        <span style={{ flex: 1 }} />
-        {pro && (
-          <button
-            className={'cp-b' + (d.rehearse ? ' on' : '')}
-            aria-pressed={d.rehearse}
-            onClick={() => dubBox.setRehearse(!d.rehearse)}
-            title="Hear the Dub Box (FIRE and pads) in the headphones only, not on the floor"
-          >
-            REHEARSE
-          </button>
-        )}
-        <button
-          className={'cp-b' + (d.pfl ? ' on' : '')}
-          aria-pressed={d.pfl}
-          onClick={() => dubBox.togglePfl()}
-          title="Pre-listen: hear the Dub Box (FIRE and pads) in the headphones"
-        >
-          CUE
-        </button>
-        <button className="cp-b cp-more" onClick={() => ui.open('dubbox')} title="Every Dub Box setting (Dub Box tab)" aria-label="All Dub Box settings">
-          ⋯
-        </button>
-      </div>
-
-      {sounds ? (
-        <div className="cp-sampler">
-          <SoundPads page={padPage} setPage={setPadPage} />
-        </div>
-      ) : (
-        <div className="cp-sounds">
-          {[0, 1, 2, 3].map((i) => {
-            const slot = d.slots[i] ?? null
-            return (
-              <button
-                key={'s' + i}
-                className={'cp-sound k-' + (slot ? soundKind(slot.name) : 'empty') + (d.slotPlaying === i ? ' on' : '')}
-                disabled={!slot}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture(e.pointerId)
-                  dubBox.fireSlot(i, true)
-                }}
-                onPointerUp={() => dubBox.fireSlot(i, false)}
-                onPointerCancel={() => dubBox.fireSlot(i, false)}
-                title={
-                  slot
-                    ? 'Pad ' + (i + 1) + ': plays ' + slot.name + ' while pressed'
-                    : 'Pad ' + (i + 1) + ': empty (save a sound in the Dub Box tab)'
-                }
-              >
-                <small>PAD {i + 1}</small>
-                <span>{slot?.name ?? 'empty'}</span>
+      {/* DUB PADS: each pad plays its own sound the moment it is pressed, apart from FIRE. */}
+      <section className="dp-panel dp-pads" aria-label="Dub pads">
+        <header className="dp-head">
+          <b>DUB PADS</b>
+          <div className="cp-seg" role="radiogroup" aria-label="Pads play">
+            <button role="radio" aria-checked={!sounds} className={!sounds ? 'on' : ''} onClick={() => setSounds(false)} title="Pads play the Dub Box sounds">
+              SOUNDS
+            </button>
+            <button role="radio" aria-checked={sounds} className={sounds ? 'on' : ''} onClick={() => setSounds(true)} title="Pads play the sampler">
+              SAMPLER
+            </button>
+          </div>
+          {!sounds && (
+            <div className="cp-seg" role="radiogroup" aria-label="Pads play while" title="The pads: HOLD sounds while pressed, LATCH stays on until pressed again">
+              <button role="radio" aria-checked={d.padMode === 'hold'} className={d.padMode === 'hold' ? 'on' : ''} onClick={() => dubBox.setPadMode('hold')}>
+                HOLD
               </button>
-            )
-          })}
-        </div>
-      )}
+              <button role="radio" aria-checked={d.padMode === 'latch'} className={d.padMode === 'latch' ? 'on' : ''} onClick={() => dubBox.setPadMode('latch')}>
+                LATCH
+              </button>
+            </div>
+          )}
+          <span className="dp-fill" />
+          {pro && (
+            <button
+              className={'cp-b' + (d.rehearse ? ' on' : '')}
+              aria-pressed={d.rehearse}
+              onClick={() => dubBox.setRehearse(!d.rehearse)}
+              title="Hear the Dub Box (FIRE and pads) in the headphones only, not on the floor"
+            >
+              REHEARSE
+            </button>
+          )}
+          <DubCue />
+        </header>
+        {sounds ? (
+          <div className="cp-sampler dp-sampler">
+            <SoundPads page={padPage} setPage={setPadPage} />
+          </div>
+        ) : (
+          <div className="dp-padgrid">
+            {[0, 1, 2, 3].map((i) => {
+              const slot = d.slots[i] ?? null
+              return (
+                <button
+                  key={'s' + i}
+                  className={'cp-sound dp-pad' + (slot ? '' : ' empty') + (d.slotPlaying === i ? ' on' : '')}
+                  disabled={!slot}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    dubBox.fireSlot(i, true)
+                  }}
+                  onPointerUp={() => dubBox.fireSlot(i, false)}
+                  onPointerCancel={() => dubBox.fireSlot(i, false)}
+                  title={slot ? 'Pad ' + (i + 1) + ': plays ' + slot.name : 'Pad ' + (i + 1) + ': empty (save a sound in the Dub Box tab)'}
+                >
+                  <small>PAD {i + 1}</small>
+                  <span>{slot?.name ?? 'empty'}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </section>
     </div>
   )
 }

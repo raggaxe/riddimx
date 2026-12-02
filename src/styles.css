@@ -24210,3 +24210,1159 @@ body {
 .app {
   max-width: 1720px;
 }
+
+/* ═════════ MIXER page: standard DJ mixer (DECK A · MASTER · DECK B) ═════════
+   Three framed channels on the stage's dark ground; deck colour in each channel's header line. */
+.app .mixer.centre-mixer > .md {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 0;
+  padding: 2px 0 0;
+}
+.md-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #2e2a22;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1c1a16 0%, #15130f 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.md-deck.a {
+  --dc: var(--a);
+  border-color: color-mix(in srgb, var(--a) 35%, #2e2a22);
+}
+.md-deck.b {
+  --dc: var(--b);
+  border-color: color-mix(in srgb, var(--b) 35%, #2e2a22);
+}
+.md-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  flex: none;
+  padding: 0 8px 0 10px;
+  border-bottom: 2px solid var(--dc, #2e2a22);
+}
+.md-master .md-head {
+  border-bottom-color: #2e2a22;
+}
+.md-head.center {
+  justify-content: center;
+}
+.md-head b {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--dc, #efe8d8);
+}
+.md-badge {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--dc);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.md-logo {
+  width: 14px;
+  height: 14px;
+}
+.md-pfl {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  color: #c9c0aa;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.md-pfl:active {
+  scale: 0.96;
+}
+.md-pfl.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+/* Channel body: knobs with names, then the meter and the fader. */
+.md-chbody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 4px;
+  padding: 6px 8px 8px 6px;
+}
+.md-knobs {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.md-knobs.bypassed {
+  opacity: 0.45;
+}
+.md-krow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.app .mixer .md .md-krow .knob,
+.app .mixer .md .md-isorow .knob {
+  position: relative;
+  flex: none;
+  gap: 0;
+}
+.app .mixer .md .md-krow .knob-dial,
+.app .mixer .md .md-isorow .knob-dial {
+  width: 28px;
+  height: 28px;
+}
+/* The knob's own name is beside it (md-klabel); its span only shows the value while turning. */
+.app .mixer .md .md-krow .knob > span,
+.app .mixer .md .md-isorow .knob > span {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  translate: -50% 0;
+  font-size: 0;
+  white-space: nowrap;
+}
+.app .mixer .md .knob > span .knob-readout {
+  font-size: 9px;
+}
+.md-klabel {
+  overflow: hidden;
+  color: #bdb4a2;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.md-fader {
+  display: flex;
+  align-items: stretch;
+  flex: none;
+  gap: 2px;
+  min-height: 0;
+}
+.app .mixer .md .md-fader .vfader {
+  height: auto;
+}
+.app .mixer .md .md-fader .meter {
+  display: flex;
+  width: 8px;
+}
+/* LED meters: segmented, green → yellow → red. */
+.app .mixer .md .meter-bar {
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(to top, transparent 0 3px, #15130f 3px 4px),
+    linear-gradient(to top, #3fae5a 0%, #49c463 55%, #c9d13d 72%, #f2a33a 84%, #e5484d 94%);
+}
+.app .mixer .md .meter-cover {
+  background: repeating-linear-gradient(to top, #201d18 0 3px, #15130f 3px 4px);
+}
+/* Master */
+.md-mbody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+  padding: 6px 10px 6px;
+}
+.md-cap {
+  color: #9b927f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+.md-iso {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.md-isorow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.md-isorow.killed .knob {
+  opacity: 0.5;
+}
+.md-kill {
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid #4a3f22;
+  border-radius: 5px;
+  background: #221e15;
+  color: #e3c65a;
+  font: inherit;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.md-kill:active {
+  scale: 0.96;
+}
+.md-kill.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.md-lr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+}
+.md-lrcap {
+  display: flex;
+  gap: 10px;
+  color: #bdb4a2;
+  font-size: 9px;
+  font-weight: 800;
+}
+.app .mixer .md .md-lr .meter.stereo {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  width: auto;
+}
+.app .mixer .md .md-lr .meter.stereo .meter-bar {
+  width: 10px;
+}
+.md-fader.master {
+  padding-left: 6px;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+/* LUFS + AUTO LEVEL box */
+.md-lufsbox {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin: 0 8px 8px;
+  padding: 6px 10px;
+  border: 1px solid #2e2a22;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.22);
+}
+.md-lufs {
+  display: grid;
+  justify-items: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.md-lufs small {
+  color: #9b927f;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+.md-lufs b {
+  color: #f2c230;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.md-lufs b.far {
+  color: #f2a33a;
+}
+.md-lufs em {
+  color: #8f8776;
+  font-size: 8.5px;
+  font-style: normal;
+  letter-spacing: 0.06em;
+}
+.md-autolevel {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-left: 10px;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+.md-autokeys {
+  display: flex;
+  gap: 5px;
+}
+.md-lufskey {
+  min-width: 64px;
+  height: 24px;
+  padding: 0 12px;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  color: #c9c0aa;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.md-lufskey:active,
+.md-gear:active {
+  scale: 0.96;
+}
+.md-lufskey.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+  box-shadow: 0 0 10px rgba(242, 194, 48, 0.3);
+}
+.md-gear {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  color: #a39b8a;
+  cursor: pointer;
+}
+.md-gear.lit {
+  color: #f2c230;
+}
+.md-gear.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.md-dynpanel .mf2 {
+  height: auto;
+}
+/* Bottom row: PHONES · curve / route · crossfader · timing. */
+.app .mixer.centre-mixer .mx-xrow {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+.md-phones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.md-phones.bypassed {
+  opacity: 0.6;
+}
+.app .mixer .md-phones .knob {
+  flex-direction: row;
+  gap: 4px;
+}
+.app .mixer .md-phones .knob-dial {
+  width: 24px;
+  height: 24px;
+}
+.app .mixer .md-phones .knob span {
+  font-size: 9px;
+}
+/* MIXER page gets a wider centre so its three channels breathe (the decks give a little). */
+@media (min-width: 901px) {
+  .app.mode-pro .stage:has(> .mixer.centre-mixer),
+  .app.mode-simple .stage:has(> .mixer.centre-mixer) {
+    grid-template-columns: minmax(0, 1fr) clamp(560px, 41%, 900px) minmax(0, 1fr);
+  }
+}
+.app .mixer.centre-mixer .md-xrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.app .mixer.centre-mixer .md-phones {
+  gap: 8px;
+}
+.app .mixer.centre-mixer .md-phones .knob {
+  flex-direction: column;
+  gap: 0;
+}
+.app .mixer.centre-mixer .md-phones .knob-dial {
+  width: 22px;
+  height: 22px;
+}
+.md-movesrow {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+}
+.md-route {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-right: 6px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+.md-movesrow > .mx-tr {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Isolator rows: knob, name, KILL — the name never cut. */
+.app .mixer .md .md-isorow {
+  grid-template-columns: auto auto auto;
+  justify-content: space-between;
+}
+/* Curve and route compact (icon + decks; their names are in the tooltip) so the six transitions fit. */
+.app .mixer .md-route .xf-curve > span,
+.app .mixer .md-route .mx-tr-route > span {
+  display: none;
+}
+.app .mixer .md-route .xf-curve,
+.app .mixer .md-route .mx-tr-route {
+  padding: 0 7px;
+}
+.app .mixer .md-movesrow .mx-tr-moves button {
+  padding: 0 4px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.app .mixer .md-movesrow .mx-tr-moves {
+  gap: 3px;
+}
+.app .mixer .md-movesrow {
+  gap: 4px;
+}
+.app .mixer .md-movesrow .mx-tr-moves button {
+  padding: 0 2px;
+  letter-spacing: 0;
+}
+.app .mixer .md .md-isorow {
+  gap: 4px;
+}
+.app .mixer .md .md-isorow .md-klabel {
+  overflow: visible;
+  min-width: max-content;
+  letter-spacing: 0.06em;
+}
+.app .mixer .md .md-iso {
+  padding-right: 6px;
+}
+
+/* MIXER page, decks: no frame — only the header, with the deck's colour fading out across it. */
+.app .mixer .md .md-deck {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app .mixer .md .md-deck .md-head {
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 38%, transparent) 0%, color-mix(in srgb, var(--dc) 14%, transparent) 55%, transparent 100%);
+}
+.app .mixer .md .md-deck.b .md-head {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--dc) 38%, transparent) 0%, color-mix(in srgb, var(--dc) 14%, transparent) 55%, transparent 100%);
+}
+.app .mixer .md .md-deck .md-head b {
+  color: #fff;
+}
+/* Each deck's knobs leave a trail in the deck's colour. */
+.app .mixer .md .md-deck .knob-ring .value {
+  stroke: var(--dc);
+  opacity: 0.9;
+}
+.app .mixer .md .md-deck .knob-ring .tick.lit {
+  fill: var(--dc);
+}
+/* LED meters: the decks' as wide as the master's; green, then yellow, red only at the very top. */
+.app .mixer .md .md-fader .meter,
+.app .mixer .md .md-fader .meter .meter-bar {
+  width: 10px;
+}
+.app .mixer .md .meter-bar {
+  background:
+    repeating-linear-gradient(to top, transparent 0 3px, #15130f 3px 4px),
+    linear-gradient(to top, #3fae5a 0%, #4cc566 66%, #e8d33a 66%, #f2c230 88%, #e5484d 88%, #e5484d 100%);
+}
+/* LED meters stand apart from the faders beside them. */
+.app .mixer .md .md-fader > .meter {
+  margin-right: 8px;
+}
+.app .mixer .md .md-lr {
+  margin-right: 4px;
+}
+.app .mixer .md .md-fader.master {
+  padding-left: 10px;
+}
+
+/* Bottom row of the MIXER page: PHONES is just its icon, and the length (4 / 8 / 16 beats) and BAR / BEAT
+   form one control, so the crossfader gets the room. */
+.md-phonescap {
+  display: grid;
+  place-items: center;
+  color: #9b927f;
+}
+.app .mixer.centre-mixer .md-phones {
+  gap: 6px;
+  padding-right: 8px;
+}
+.app .mixer.centre-mixer .md-xrow .mx-xrow-side.right {
+  display: flex;
+  gap: 0;
+  height: 26px;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.app .mixer.centre-mixer .md-xrow .mx-tr-beats {
+  height: 100%;
+  width: auto;
+  padding: 0 6px 0 8px;
+  border: 0;
+  border-radius: 0;
+  border-right: 1px solid #353027;
+  background: #1b1914;
+  font-size: 10px;
+}
+.app .mixer.centre-mixer .md-xrow .mx-tr-quant {
+  height: 100%;
+  min-width: 0;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 0;
+  font-size: 10px;
+}
+/* PHONES: VOL and MIX with room between them (and from the icon). */
+.app .mixer.centre-mixer .md-phones {
+  gap: 14px;
+  padding-right: 12px;
+}
+/* MIXER page: the transition keys (and curve / route beside them) shorter. */
+.app .mixer.centre-mixer .md-movesrow {
+  height: 24px;
+}
+.app .mixer.centre-mixer .md-movesrow .mx-tr-moves button,
+.app .mixer.centre-mixer .md-route .xf-curve,
+.app .mixer.centre-mixer .md-route .mx-tr-route {
+  height: 24px;
+  min-height: 0;
+}
+.app .mixer.centre-mixer .md-movesrow .mx-tr,
+.app .mixer.centre-mixer .md-movesrow .mx-tr-moves {
+  height: 24px;
+  min-height: 0;
+}
+/* Curve and route under PHONES: one column of the same width as PHONES, their keys sharing it evenly
+   like the transition keys beside them. */
+.app .mixer.centre-mixer .md-phones {
+  box-sizing: border-box;
+  width: 104px;
+  justify-content: space-between;
+}
+.app .mixer.centre-mixer .md-route {
+  box-sizing: border-box;
+  flex: 0 0 104px;
+  width: 104px;
+  gap: 3px;
+  padding-right: 12px;
+}
+.app .mixer.centre-mixer .md-route > * {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+}
+/* Curve / route and the transitions: a little smaller, with air between them and PHONES above. */
+.app .mixer.centre-mixer .md-bottom {
+  gap: 7px;
+}
+.app .mixer.centre-mixer .md-movesrow,
+.app .mixer.centre-mixer .md-movesrow .mx-tr,
+.app .mixer.centre-mixer .md-movesrow .mx-tr-moves,
+.app .mixer.centre-mixer .md-movesrow .mx-tr-moves button {
+  height: 22px;
+}
+.app .mixer.centre-mixer .md-route .xf-curve,
+.app .mixer.centre-mixer .md-route .mx-tr-route {
+  height: 20px;
+  align-self: center;
+}
+.app .mixer.centre-mixer .md-route .xf-curve svg {
+  width: 16px;
+  height: 10px;
+}
+.app .mixer.centre-mixer .md-route .mx-tr-route svg {
+  width: 9px;
+  height: 6px;
+}
+.app .mixer.centre-mixer .md-route .mx-tr-route b {
+  font-size: 9px;
+}
+/* VOL / MIX labels hang under the row: keep clear of them. */
+.app .mixer.centre-mixer .md-movesrow {
+  margin-top: 6px;
+}
+
+/* ═════════ DUB page: FIRE first, fewer colours, more air ═════════
+   FIRE is the big key on the left (two rows tall); DROP and FX stack beside it, smaller. One accent:
+   FIRE keeps its red edge; DROP, FX and the pads are neutral keys that light yellow when on. */
+.app .mixer.centre-dub .cp-dub {
+  row-gap: 10px;
+}
+.app .mixer.centre-dub .cp-dub .cp-big {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: 30px 30px;
+  gap: 6px;
+  height: auto;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fire {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  height: 100%;
+  font-size: 20px !important;
+  letter-spacing: 0.18em;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-drop {
+  grid-column: 2;
+  grid-row: 1;
+  height: 30px;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fxb {
+  grid-column: 2;
+  grid-row: 2;
+  height: 30px;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-drop,
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fxb {
+  font-size: 11px !important;
+  letter-spacing: 0.14em;
+}
+/* Neutral keys: same dark key as the rest of the mixer, yellow while on. */
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-drop,
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fxb,
+.app .mixer.centre-dub .cp-dub .cp-sound {
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  color: #e3dccd;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-drop.on,
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fxb.on,
+.app .mixer.centre-dub .cp-dub .cp-sound.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+/* FIRE: the one red key. */
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fire {
+  border: 1px solid color-mix(in srgb, #e5484d 55%, #353027);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #3a1f1d 0%, #261614 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(229, 72, 77, 0.08), 0 2px 6px rgba(0, 0, 0, 0.5);
+  color: #ff8a7e;
+}
+.app .mixer.centre-dub .cp-dub .cp-big > .cp-fire.on {
+  background: linear-gradient(180deg, #e5484d 0%, #b8343a 100%);
+  border-color: #ff6a6e;
+  color: #fff;
+  box-shadow: 0 0 16px rgba(229, 72, 77, 0.5);
+}
+/* Pads: neutral, their sound's name in light text; no colour per kind. */
+.app .mixer.centre-dub .cp-dub .cp-sound small {
+  color: #8f8776;
+}
+.app .mixer.centre-dub .cp-dub .cp-sound span {
+  color: #efe8d8;
+}
+.app .mixer.centre-dub .cp-dub .cp-sound.on small,
+.app .mixer.centre-dub .cp-dub .cp-sound.on span {
+  color: #1a1c1e;
+}
+.app .mixer.centre-dub .cp-dub > .cp-sounds {
+  gap: 6px;
+  grid-auto-rows: minmax(30px, 48px);
+}
+.app .mixer.centre-dub .cp-dub .cp-padhead {
+  margin-top: 2px;
+  padding-top: 10px;
+}
+
+/* ═════════ Narrow master (DUB / FX / MIC pages): same LED meter as the MIXER page, centred ═════════ */
+.app .mixer:not(.centre-mixer) .mx-out-body > .fader-row {
+  justify-content: center;
+  align-items: stretch;
+  gap: 3px;
+}
+.app .mixer:not(.centre-mixer) .mx-out .fader-row > .meter.stereo {
+  display: flex;
+  gap: 3px;
+  width: auto;
+  margin-right: 5px;
+}
+.app .mixer:not(.centre-mixer) .mx-out .fader-row > .meter.stereo .meter-bar,
+.app .mixer:not(.centre-mixer) .mx-out .fader-row > .meter.stereo .meter-cover {
+  width: 6px;
+}
+.app .mixer:not(.centre-mixer) .mx-out .meter-bar {
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(to top, transparent 0 3px, #15130f 3px 4px),
+    linear-gradient(to top, #3fae5a 0%, #4cc566 66%, #e8d33a 66%, #f2c230 88%, #e5484d 88%, #e5484d 100%);
+}
+.app .mixer:not(.centre-mixer) .mx-out .meter-cover {
+  background: repeating-linear-gradient(to top, #201d18 0 3px, #15130f 3px 4px);
+}
+/* PHONES: just the headphone icon over VOL and MIX, like the MIXER page. */
+.app .mixer:not(.centre-mixer) .mx-out .phones-knobs .phones-cap {
+  display: grid;
+  place-items: center;
+  color: #9b927f;
+  font-size: 0;
+}
+
+/* ═════════ Picked option vs lit key ═════════
+   Solid yellow is for what is ON (tabs, playing keys, KILL…). A picked option in a segmented choice
+   (SOUNDS / SAMPLER, HOLD / LATCH, DJ / PRO…) is a quiet amber tint with amber text, so the page shows
+   one bright tab and the choices read as settings, not as alarms. */
+.app .cp-seg button.on:not(#x),
+.app .seg button.on:not(#x),
+.app .tb-mode button.on:not(#x),
+.app .cp-seg button[aria-checked='true']:not(#x),
+.app .seg button[aria-checked='true']:not(#x) {
+  background: color-mix(in srgb, #f2c230 16%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 42%, transparent);
+  color: #f7d35f;
+}
+.app .cp-seg button.on:not(#x) svg,
+.app .seg button.on:not(#x) svg,
+.app .tb-mode button.on:not(#x) svg {
+  color: #f7d35f;
+}
+
+/* ═════════ DUB page: wider, closer to the master; monitoring beside the knobs ═════════ */
+@media (min-width: 901px) {
+  .app.mode-pro .stage:has(> .mixer.centre-dub),
+  .app.mode-simple .stage:has(> .mixer.centre-dub) {
+    grid-template-columns: minmax(0, 1fr) clamp(560px, 41%, 900px) minmax(0, 1fr);
+  }
+}
+.app .mixer.centre-dub {
+  grid-template-columns: minmax(0, 1fr) 100px;
+}
+.app .mixer.centre-dub .cp-dub .cp-knobs {
+  align-items: center;
+}
+/* AI FIRE over REHEARSE + CUE: one column at the end of the knob row. */
+.app .mixer.centre-dub .cp-dubside {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  flex: none;
+  margin-left: 6px;
+}
+.app .mixer.centre-dub .cp-dubside .cp-aifire {
+  align-self: stretch;
+  height: 22px;
+}
+.app .mixer.centre-dub .cp-monitor {
+  display: flex;
+  gap: 4px;
+}
+.app .mixer.centre-dub .cp-monitor .cp-b {
+  height: 22px;
+}
+.app .mixer.centre-dub .cp-cue {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+}
+.app .mixer.centre-dub .cp-cue svg {
+  width: 13px;
+  height: 13px;
+}
+.app .mixer.centre-dub .cp-firehead .cp-more {
+  width: 24px;
+  padding: 0;
+}
+
+/* ═════════ DUB page v2 (user's reference, 2026-12-02) ═════════
+   Framed panels like the MIXER page: DUB PERFORMANCE (DROP · FIRE / FX · SURPRISE, AI FIRE) beside
+   DUB ENGINE (FIRE sound ‹ menu ›, knobs, the decks' DRY SIGNAL / RELEASE), then DUB PADS full width.
+   Neutral keys; FIRE is the only red; lit = yellow, picked option = amber tint. */
+.app .mixer.centre-dub .ctr-page {
+  overflow: hidden;
+}
+.app .mixer .cp-dubv2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  padding: 6px 8px 8px 6px;
+}
+.app .mixer .cp-dubv2 .dp-top {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr);
+  gap: 8px;
+  flex: none;
+}
+.app .mixer .cp-dubv2 .dp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid #2c2820;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #1d1b17 0%, #171512 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.app .mixer .cp-dubv2 .dp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+}
+.app .mixer .cp-dubv2 .dp-head > b {
+  flex: none;
+  color: #cfc6b3;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+}
+.app .mixer .cp-dubv2 .dp-fill {
+  flex: 1;
+  min-width: 0;
+}
+.app .mixer .cp-dubv2 .dp-head .cp-b,
+.app .mixer .cp-dubv2 .dp-head .cp-seg button {
+  height: 24px;
+  font-size: 9.5px;
+}
+.app .mixer .cp-dubv2 .dp-head .cp-sq {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+.app .mixer .cp-dubv2 .dp-gear svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* PERFORMANCE: 2 × 2 keys, AI FIRE as a slim key under them. */
+.app .mixer .cp-dubv2 .dp-perf {
+  position: relative;
+}
+.app .mixer .cp-dubv2 .dp-keys {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 38px;
+  gap: 6px;
+}
+.app .mixer .cp-dubv2 .cp-aisay {
+  position: absolute;
+  top: -20px;
+  left: 50%;
+  z-index: 2;
+  transform: translateX(-50%);
+  max-width: calc(100% - 8px);
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: rgba(16, 14, 12, 0.9);
+  color: var(--on-c);
+  font-size: 9px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .mixer .cp-dubv2 .cp-aisay.firing {
+  background: var(--on-c);
+  color: var(--on-ink);
+}
+.app .mixer .cp-dubv2 .dp-key {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  color: #e3dccd;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  touch-action: none;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.app .mixer .cp-dubv2 .dp-key:active {
+  scale: 0.96;
+}
+.app .mixer .cp-dubv2 .dp-key.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.app .mixer .cp-dubv2 .dp-key.lit {
+  border-color: color-mix(in srgb, #f2c230 45%, #353027);
+  color: #f7d35f;
+}
+.app .mixer .cp-dubv2 .dp-fire {
+  border-color: color-mix(in srgb, #e5484d 55%, #353027);
+  background: linear-gradient(180deg, #3a1f1d 0%, #261614 100%);
+  color: #ff8a7e;
+  font-size: 13px;
+}
+.app .mixer .cp-dubv2 .dp-fire.on {
+  background: linear-gradient(180deg, #e5484d 0%, #b8343a 100%);
+  border-color: #ff6a6e;
+  color: #fff;
+  box-shadow: 0 0 16px rgba(229, 72, 77, 0.5);
+}
+.app .mixer .cp-dubv2 .dp-perf .cp-aifire {
+  height: 22px;
+  margin-top: auto;
+  font-size: 9.5px;
+}
+
+/* ENGINE: the sound menu takes the free room of the header. */
+.app .mixer .cp-dubv2 .dp-menu {
+  flex: 0 1 140px;
+  min-width: 70px;
+}
+.app .mixer .cp-dubv2 .dp-menu .dbx-pick {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.app .mixer .cp-dubv2 .dp-knobs {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+.app .mixer .cp-dubv2 .dp-behave {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.app .mixer .cp-dubv2 .dp-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.app .mixer .cp-dubv2 .dp-opt small {
+  color: #9b927f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.app .mixer .cp-dubv2 .dp-opt .cp-seg {
+  display: flex;
+  width: 100%;
+}
+.app .mixer .cp-dubv2 .dp-opt .cp-seg button {
+  flex: 1;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 9.5px;
+}
+
+/* PADS: four neutral pads, yellow while they play. */
+.app .mixer .cp-dubv2 .dp-pads {
+  flex: 1;
+  min-height: 0;
+}
+.app .mixer .cp-dubv2 .dp-padgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  flex: 1;
+  min-height: 38px;
+  max-height: 56px;
+}
+.app .mixer .cp-dubv2 .dp-pad {
+  height: 100%;
+  min-height: 0;
+  border: 1px solid #353027;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.5);
+  color: #efe8d8;
+}
+.app .mixer .cp-dubv2 .dp-pad small {
+  color: #8f8776;
+  opacity: 1;
+}
+.app .mixer .cp-dubv2 .dp-pad span {
+  overflow: hidden;
+  max-width: 100%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app .mixer .cp-dubv2 .dp-pad.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.app .mixer .cp-dubv2 .dp-pad.on small {
+  color: #3a3226;
+}
+.app .mixer .cp-dubv2 .dp-pad.empty {
+  opacity: 0.45;
+}
+.app .mixer .cp-dubv2 .dp-sampler {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.app .mixer .cp-dubv2 .cp-cue {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+}
+.app .mixer .cp-dubv2 .cp-cue svg {
+  width: 13px;
+  height: 13px;
+}
+.app .mixer .cp-dubv2 .dp-head > * {
+  flex: none;
+}
+.app .mixer .cp-dubv2 .dp-head > .dp-fill,
+.app .mixer .cp-dubv2 .dp-head > .dp-menu {
+  flex: 0 1 auto;
+}
+.app .mixer .cp-dubv2 .dp-head > .dp-fill {
+  flex: 1 1 0;
+}
+.app .mixer .cp-dubv2 .dp-head > .dp-menu {
+  flex: 0 1 150px;
+  min-width: 60px;
+}
+.app .mixer .cp-dubv2 .dp-pads .dp-head {
+  gap: 4px;
+}
+.app .mixer .cp-dubv2 .dp-head > b {
+  letter-spacing: 0.1em;
+  margin-right: 2px;
+}
+.app .mixer .cp-dubv2 .dp-pads .dp-head .cp-seg button,
+.app .mixer .cp-dubv2 .dp-pads .dp-head .cp-b {
+  padding: 0 6px;
+  font-size: 9px;
+}
+.app .mixer .cp-dubv2 .dp-pads .dp-head .cp-cue {
+  padding: 0;
+}
+.app .mixer .cp-dubv2 .dp-key {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+.app .mixer .cp-dubv2 .dp-fire {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+}
+.app .mixer .cp-dubv2 .dp-top {
+  grid-template-columns: minmax(0, 0.68fr) minmax(0, 1.32fr);
+}
+.app .mixer .cp-dubv2 .dp-engine .dp-head {
+  gap: 4px;
+}
+.app .mixer .cp-dubv2 .dp-perfoot {
+  display: flex;
+  gap: 4px;
+  margin-top: auto;
+}
+.app .mixer .cp-dubv2 .dp-perfoot .cp-aifire {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.app .mixer .cp-dubv2 .dp-perfoot .cp-b {
+  height: 22px;
+}
+.app .mixer .cp-dubv2 .dp-perfoot .dp-more {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+.app .mixer .cp-dubv2 .dp-surprise {
+  font-size: 9.5px;
+  letter-spacing: 0.05em;
+}
+.app .mixer .cp-dubv2 .dp-surprise {
+  padding: 0 2px;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+
+/* ═════════ Every centre page the same width (MIXER · DUB · FX · MIC) ═════════
+   Switching page never resizes the stage; the decks keep their size. */
+@media (min-width: 901px) {
+  .app.mode-pro .stage:has(> .mixer),
+  .app.mode-simple .stage:has(> .mixer) {
+    grid-template-columns: minmax(0, 1fr) clamp(560px, 41%, 900px) minmax(0, 1fr);
+  }
+}
+/* DUB / MIC: the page runs up to the master, a slim master strip on the right. */
+.app .mixer.centre-dub,
+.app .mixer.centre-mic {
+  grid-template-columns: minmax(0, 1fr) 80px;
+}
+.app .mixer.centre-dub .ctr-page,
+.app .mixer.centre-mic .ctr-page {
+  padding-right: 0;
+}
+.app .mixer .cp-dubv2 {
+  padding-right: 4px;
+}
+.app .mixer:not(.centre-mixer) .mx-out .phones-knobs {
+  gap: 4px;
+}
+.app .mixer.centre-dub .mx-master > .mx-out,
+.app .mixer.centre-mic .mx-master > .mx-out {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+/* MIXER page transitions: the longest name (ON THE ONE) fits at 1280 px. */
+.app .mixer.centre-mixer .md-movesrow button {
+  padding-left: 4px;
+  padding-right: 4px;
+  letter-spacing: 0.04em;
+}

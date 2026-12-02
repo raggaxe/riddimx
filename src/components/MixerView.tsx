@@ -12,6 +12,7 @@ import { DubSoundMenu } from './DubSoundMenu'
 import { useState } from 'react'
 import logo from '../assets/riddimx-x.svg'
 import { TransitionMoves, TransitionRoute, TransitionTiming } from './Transitions'
+import { MixerDesk, PhonesRow, phonesIcon } from './MixerDesk'
 
 /** Readouts while a knob turns, matching what the deck does with the value. */
 const eqDb = (v: number): string => (v <= -0.99 ? 'KILL' : (v >= 0 ? '+' : '') + (v < 0 ? v * 30 : v * 8).toFixed(1) + ' dB')
@@ -496,11 +497,7 @@ export function MixerView() {
           </button>
         ))}
       </nav>
-      {onMixer && (
-        <div className="strip-wrap a">
-          <Strip deck={deckA} />
-        </div>
-      )}
+      {onMixer && <MixerDesk />}
       {centre === 'fx' && (
         <div className="ctr-page fx-a">
           <FxSide deck={deckA} />
@@ -510,95 +507,106 @@ export function MixerView() {
       {!onMixer && centre !== 'fx' && (
         <div className="ctr-page">{centre === 'mic' ? <MicPage /> : <DubPage />}</div>
       )}
-      <div className="mx-master">
-        <section className="mx-sec mx-out" aria-label="Master output">
-          <span className="ch-tag mx-brand">
-            <img className="rx-logo" src={logo} alt="" aria-hidden="true" />
-            MASTER
-          </span>
-          {!onMixer && <VuPair />}
-          <div className="mx-out-body">
-            {/* Like a deck channel: the controls in a column, the meter and fader from top to bottom beside them. */}
-            <div className="mx-out-left">
-              {onMixer && <VuPair />}
-              {onMixer && <AutoSection />}
-              {onMixer && (
-                <div className="mx-isorow">
-                  <MasterIsoColumn />
-                  <MasterReadout />
+      {!onMixer && (
+        <div className="mx-master">
+          <section className="mx-sec mx-out" aria-label="Master output">
+            <span className="ch-tag mx-brand">
+              <img className="rx-logo" src={logo} alt="" aria-hidden="true" />
+              MASTER
+            </span>
+            <VuPair />
+            <div className="mx-out-body">
+              {/* Like a deck channel: the controls in a column, the meter and fader from top to bottom beside them. */}
+              <div className="mx-out-left">
+                <div
+                  className={'phones-knobs' + (m.hpDevice ? '' : ' bypassed')}
+                  title={
+                    m.hpDevice
+                      ? 'Headphones: VOL is their volume, MIX goes from the cue to the master'
+                      : 'Pick the headphone output in Settings › Audio'
+                  }
+                >
+                  <span className="phones-cap md-phonescap" role="img" aria-label="Phones">
+                    {phonesIcon}
+                  </span>
+                  <Knob
+                    label="VOL"
+                    value={m.hpVolume}
+                    min={0}
+                    max={1}
+                    reset={0.8}
+                    format={pct}
+                    onChange={(v) => mixer.setHeadphoneVolume(v)}
+                  />
+                  <Knob
+                    label="MIX"
+                    value={m.cueMix}
+                    min={0}
+                    max={1}
+                    reset={0}
+                    format={(v) => (v < 0.03 ? 'CUE' : v > 0.97 ? 'MASTER' : pct(1 - v) + ' cue')}
+                    onChange={(v) => mixer.setCueMix(v)}
+                  />
                 </div>
-              )}
-              <div
-                className={'phones-knobs' + (m.hpDevice ? '' : ' bypassed')}
-                title={
-                  m.hpDevice
-                    ? 'Headphones: VOL is their volume, MIX goes from the cue to the master'
-                    : 'Pick the headphone output in Settings › Audio'
-                }
-              >
-                <span className="phones-cap">PHONES</span>
-                <Knob
-                  label="VOL"
-                  value={m.hpVolume}
-                  min={0}
-                  max={1}
-                  reset={0.8}
-                  format={pct}
-                  onChange={(v) => mixer.setHeadphoneVolume(v)}
-                />
-                <Knob
-                  label="MIX"
-                  value={m.cueMix}
-                  min={0}
-                  max={1}
-                  reset={0}
-                  format={(v) => (v < 0.03 ? 'CUE' : v > 0.97 ? 'MASTER' : pct(1 - v) + ' cue')}
-                  onChange={(v) => mixer.setCueMix(v)}
-                />
               </div>
+            <div className="fader-row">
+              <Meter node={mixer.masterOut} label="Master level (left and right)" stereo />
+              <Scale marks={DB_MARKS} className="db" bare />
+              <input
+                className="vfader master-fader"
+                type="range"
+                min={0}
+                max={1}
+                step={0.005}
+                value={m.master}
+                aria-label="Master"
+                onChange={(e) => mixer.setMaster(Number(e.target.value))}
+                onDoubleClick={() => mixer.setMaster(0.8)}
+              />
+              <Scale marks={FADER_MARKS} className="right" bare />
             </div>
-          <div className="fader-row">
-            <Meter node={mixer.masterOut} label="Master level (left and right)" stereo />
-            <Scale marks={DB_MARKS} className="db" bare />
-            <input
-              className="vfader master-fader"
-              type="range"
-              min={0}
-              max={1}
-              step={0.005}
-              value={m.master}
-              aria-label="Master"
-              onChange={(e) => mixer.setMaster(Number(e.target.value))}
-              onDoubleClick={() => mixer.setMaster(0.8)}
-            />
-            <Scale marks={FADER_MARKS} className="right" bare />
-          </div>
-          </div>
-        </section>
-      </div>
+            </div>
+          </section>
+        </div>
+      )}
       {centre === 'fx' && (
         <div className="ctr-page fx-b">
           <FxSide deck={deckB} />
         </div>
       )}
-      {onMixer && (
-        <div className="strip-wrap b">
-          <Strip deck={deckB} />
+      {onMixer ? (
+        // MIXER page: PHONES · crossfader · timing, then curve, route and the transitions on one row.
+        <div className="mx-bottom md-bottom">
+          <div className="mx-xrow md-xrow">
+            <PhonesRow />
+            <Crossfader />
+            <div className="mx-xrow-side right">
+              <TransitionTiming />
+            </div>
+          </div>
+          <div className="md-movesrow">
+            <div className="md-route">
+              <CurveButton />
+              <TransitionRoute />
+            </div>
+            <TransitionMoves />
+          </div>
+        </div>
+      ) : (
+        <div className="mx-bottom">
+          <div className="mx-xrow">
+            <div className="mx-xrow-side">
+              <CurveButton />
+              <TransitionRoute />
+            </div>
+            <Crossfader />
+            <div className="mx-xrow-side right">
+              <TransitionTiming />
+            </div>
+          </div>
+          <TransitionMoves />
         </div>
       )}
-      <div className="mx-bottom">
-        <div className="mx-xrow">
-          <div className="mx-xrow-side">
-            <CurveButton />
-            <TransitionRoute />
-          </div>
-          <Crossfader />
-          <div className="mx-xrow-side right">
-            <TransitionTiming />
-          </div>
-        </div>
-        <TransitionMoves />
-      </div>
     </section>
   )
 }

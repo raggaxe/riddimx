@@ -48,6 +48,8 @@ export interface Patch {
   loop: boolean // sample: repeats while FIRE is held (off = plays once, to its end)
   reverse: boolean
   start: number // 0..0.95: where in the sample it starts
+  echoTime?: number // seconds: a fixed echo time (a SURPRISE take keeps the one it was made with, whatever the deck BPM)
+  seed?: number // fixes the random parts (S&H wobble, stretch of noise), so the same patch sounds the same every press
 }
 
 export const PATCH_LIMITS = {
@@ -260,17 +262,21 @@ export interface DubBoxState {
   filter: number // -1..1 like the deck filter
   pfl: boolean
   mode: 'hold' | 'latch' // FIRE works while held, or one press on / one press off
+  padMode: 'hold' | 'latch' // the 4 pads: sound while held, or one press on / one press off
   followKey: boolean // siren snaps to the key of the playing deck
   slots: ({ name: string; patch: Patch } | null)[] // 4 quick buttons on the mixer, each a whole sound
   slotPlaying: number | null
   rehearse: boolean // the Dub Box is heard only in the headphones (to try sounds off-air)
   basePreset: string | null // last preset chosen, for the Repor button
+  surprise: Patch | null // the last SURPRISE sound, kept as a temporary preset so FIRE can come back to it
   sampler: boolean // the sampler pads play through this channel (its filter, echo and spring)
   playing: boolean
   throwing: boolean
 }
 
 const LS = 'vx_dubbox'
+/** Name of the temporary preset holding the last SURPRISE sound (one at a time, kept until the next one). */
+export const SURPRISE_PRESET = 'Last surprise'
 
 function restore(): DubBoxState {
   const fresh: DubBoxState = {
@@ -281,12 +287,14 @@ function restore(): DubBoxState {
     filter: 0,
     pfl: false,
     mode: 'hold',
+    padMode: 'hold',
     followKey: false,
     sampler: false,
     slots: ['Classic siren', 'Laser', 'Whoosh', 'Spring'].map((name) => ({ name, patch: FACTORY.find((f) => f.name === name)!.patch })),
     slotPlaying: null,
     rehearse: false,
     basePreset: FACTORY[0].name,
+    surprise: null,
     playing: false,
     throwing: false,
   }
@@ -301,7 +309,10 @@ function restore(): DubBoxState {
       ...fresh,
       ...saved,
       slots,
+      // Before the pads had their own HOLD / LATCH they followed FIRE's.
+      padMode: saved.padMode === 'latch' || saved.padMode === 'hold' ? saved.padMode : saved.mode === 'latch' ? 'latch' : 'hold',
       patch: { ...base, ...saved.patch },
+      surprise: saved.surprise ? { ...base, ...saved.surprise } : null,
       playing: false,
       throwing: false,
       rehearse: false,
@@ -312,7 +323,21 @@ function restore(): DubBoxState {
   }
 }
 
-/** Noise of each colour: 4 s, looped. */
+/** Small seeded random generator (mulberry32): the same seed gives the same numbers, in -1..1 via r() * 2 - 1. */
+export function seeded(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+/** The random source for one press of a patch: fixed when the patch has a seed, free otherwise. */
+const rngOf = (p: Patch, salt: number): (() => number) => (p.seed === undefined ? Math.random : seeded(p.seed + salt))
+
+/** Noise of each colour: 4 s, looped (the same noise every time the app starts). */
 function noiseBuffer(ctx: BaseAudioContext, color: NoiseColor): AudioBuffer {
   const length = ctx.sampleRate * 4
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate)
@@ -325,8 +350,9 @@ function noiseBuffer(ctx: BaseAudioContext, color: NoiseColor): AudioBuffer {
     b5 = 0,
     b6 = 0,
     last = 0
+  const rnd = seeded(color === 'white' ? 11 : color === 'pink' ? 23 : 37)
   for (let i = 0; i < length; i++) {
-    const w = Math.random() * 2 - 1
+    const w = rnd() * 2 - 1
     if (color === 'white') d[i] = w * 0.5
     else if (color === 'pink') {
       // Paul Kellet's filter
@@ -369,7 +395,8 @@ function springImpulse(ctx: BaseAudioContext): AudioBuffer {
         d[start + i] += Math.sin(phase) * amp * (1 - t) * 0.5
       }
     }
-    for (let i = 0; i < length; i++) d[i] += (Math.random() * 2 - 1) * 0.06 * Math.pow(1 - i / length, 4)
+    const rnd = seeded(53)
+    for (let i = 0; i < length; i++) d[i] += (rnd() * 2 - 1) * 0.06 * Math.pow(1 - i / length, 4)
   }
   return buffer
 }
@@ -542,7 +569,7 @@ class DubBox extends Store<DubBoxState> {
       if (down) this.assignSlot(index)
       return
     }
-    if (this.state.mode === 'latch') {
+    if (this.state.padMode === 'latch') {
       if (down) this.state.slotPlaying === index ? this.release() : this.trigger(slot.patch, index)
     } else if (down) this.trigger(slot.patch, index)
     else if (this.state.slotPlaying === index) this.release()
@@ -633,7 +660,8 @@ class DubBox extends Store<DubBoxState> {
       const steps = this.ctx.createConstantSource()
       const now = this.ctx.currentTime
       const count = Math.min(4000, Math.ceil(120 * p.lfoRate))
-      for (let i = 0; i < count; i++) steps.offset.setValueAtTime(Math.random() * 2 - 1, now + i / p.lfoRate)
+      const rnd = rngOf(p, 1)
+      for (let i = 0; i < count; i++) steps.offset.setValueAtTime(rnd() * 2 - 1, now + i / p.lfoRate)
       lfo = steps
     } else {
       const osc = this.ctx.createOscillator()
@@ -663,7 +691,8 @@ class DubBox extends Store<DubBoxState> {
 
   /** Siren pitch, snapped to the key of the playing deck when asked. */
   private sirenPitch(p: Patch): number {
-    if (!this.state.followKey) return p.pitch
+    // A SURPRISE take (it has a seed) keeps the pitch it was made with.
+    if (!this.state.followKey || p.seed !== undefined) return p.pitch
     const playing = decks.filter((d) => d.get().playing && d.get().key)
     const root = keyRoot(playing[0]?.get().key ?? null)
     if (root === null) return p.pitch
@@ -733,7 +762,7 @@ class DubBox extends Store<DubBoxState> {
     this.sweep(filter.detune, p)
     const { lfo, lfoGain } = this.makeLfo(filter.detune, p)
     const fade = this.envelope(env, 0.8, p)
-    src.start(0, Math.random() * 3) // a different stretch each time
+    src.start(0, rngOf(p, 2)() * 3) // a different stretch each time, unless the patch has a seed
     return {
       kind: 'noise',
       patch: p,
@@ -779,7 +808,7 @@ class DubBox extends Store<DubBoxState> {
     burst.gain.setTargetAtTime(0, now + 0.01, 0.025)
     this.sweep(filter.detune, p)
     const { lfo, lfoGain } = this.makeLfo(filter.detune, p)
-    src.start(now, Math.random() * 3)
+    src.start(now, rngOf(p, 3)() * 3)
     src.stop(now + 0.2)
     const ring = now + Math.min(3, p.release) + 0.1
     lfo.stop(ring)
@@ -924,6 +953,7 @@ class DubBox extends Store<DubBoxState> {
       patch[key] = clamp(patch[key], PATCH_LIMITS[key][0], PATCH_LIMITS[key][1])
     }
     if (!ECHO_BEATS.includes(patch.echoBeats)) patch.echoBeats = base.echoBeats
+    if ('echoBeats' in change) delete patch.echoTime // the DJ picked a length in beats again
     const voiceChanged = patch.voice !== this.state.patch.voice
     this.set({ patch, preset: null })
     if (voiceChanged) this.release()
@@ -932,6 +962,7 @@ class DubBox extends Store<DubBoxState> {
   }
 
   usePreset(name: string): void {
+    if (name === SURPRISE_PRESET) return this.useSurprise()
     const found = [...FACTORY, ...this.state.user].find((p) => p.name === name)
     if (!found) return
     this.release()
@@ -941,18 +972,30 @@ class DubBox extends Store<DubBoxState> {
     this.save()
   }
 
+  /** Back to the last SURPRISE sound (FIRE plays it again); the preset it came from stays the base. */
+  useSurprise(): void {
+    const p = this.state.surprise
+    if (!p) return
+    this.release()
+    this.set({ patch: { ...base, ...p }, preset: SURPRISE_PRESET })
+    if (p.sample) void this.ensureSample(p.sample)
+    this.applyPatch()
+    this.save()
+  }
+
   /** Next / previous preset (factory first, then the DJ's own), for the controller. */
   stepPreset(dir: 1 | -1): void {
     const all = [...FACTORY, ...this.state.user]
     // After a tweak (or a surprise) the patch has no preset name: step from the one it came from,
     // not from the start of the list.
-    const at = all.findIndex((p) => p.name === (this.state.preset ?? this.state.basePreset))
+    const from = this.state.preset === SURPRISE_PRESET ? this.state.basePreset : this.state.preset ?? this.state.basePreset
+    const at = all.findIndex((p) => p.name === from)
     this.usePreset(all[(at + dir + all.length) % all.length].name)
   }
 
   savePreset(name: string): void {
     const clean = name.trim().slice(0, 30)
-    if (!clean || FACTORY.some((p) => p.name === clean)) return
+    if (!clean || clean === SURPRISE_PRESET || FACTORY.some((p) => p.name === clean)) return
     const user = [...this.state.user.filter((p) => p.name !== clean), { name: clean, patch: this.state.patch }]
     this.set({ user, preset: clean })
     this.save()
@@ -1018,7 +1061,20 @@ class DubBox extends Store<DubBoxState> {
         ...echo,
       }
     }
-    this.updatePatch(change)
+    // A seed of its own: every press of FIRE plays exactly this take, wobble and noise included.
+    this.updatePatch({ ...change, seed: undefined, echoTime: undefined })
+    // Freeze the take the way it sounds now: the pitch after any follow-key snap, and the echo time
+    // from the deck tempo of this moment; then a seed of its own for the random parts.
+    const made = this.state.patch
+    this.updatePatch({
+      pitch: made.voice === 'siren' ? this.sirenPitch(made) : made.pitch,
+      echoTime: this.echoSeconds(made),
+      seed: Math.floor(Math.random() * 2 ** 31),
+    })
+    // Kept as the temporary preset "Last surprise": FIRE plays it, and the menu brings it back after
+    // another preset was picked, until the next SURPRISE replaces it.
+    this.set({ surprise: this.state.patch, preset: SURPRISE_PRESET })
+    this.save()
   }
 
   /** Quick button: keep the current sound on it. */
@@ -1072,6 +1128,13 @@ class DubBox extends Store<DubBoxState> {
   setMode(mode: DubBoxState['mode']): void {
     if (this.state.playing) this.release()
     this.set({ mode })
+    this.save()
+  }
+
+  /** The pads' own HOLD / LATCH (FIRE keeps its own, in the Dub Box tab). */
+  setPadMode(padMode: DubBoxState['padMode']): void {
+    if (this.state.slotPlaying !== null) this.release()
+    this.set({ padMode })
     this.save()
   }
 
@@ -1130,17 +1193,30 @@ class DubBox extends Store<DubBoxState> {
     if (v.filter) v.filter.Q.setTargetAtTime(p.resonance, now, 0.02)
   }
 
+  /** The echo time a patch gets right now (seconds). */
+  private echoSeconds(p: Patch): number {
+    const playing = decks.filter((d) => d.get().playing && d.get().bpm).sort((a, b) => b.get().volume - a.get().volume)
+    const s = playing[0]?.get()
+    const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
+    return clamp(beat * p.echoBeats, 0.03, 5.9)
+  }
+
   /** Echo time from the BPM of the deck that is playing (louder one wins), or 120 BPM. */
   private retime(p: Patch = this.voice?.patch ?? this.state.patch): void {
     const playing = decks.filter((d) => d.get().playing && d.get().bpm).sort((a, b) => b.get().volume - a.get().volume)
     const s = playing[0]?.get()
     const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
-    const time = clamp(beat * p.echoBeats, 0.03, 5.9)
+    const time = clamp(p.echoTime ?? beat * p.echoBeats, 0.03, 5.9)
+    // A fixed time is set at once, so the take's repeats never bend while a deck's tempo moves.
+    if (p.echoTime !== undefined) {
+      if (Math.abs(this.delay.delayTime.value - time) > 0.0005) this.delay.delayTime.setValueAtTime(time, this.ctx.currentTime)
+      return
+    }
     if (Math.abs(this.delay.delayTime.value - time) > time * 0.02) this.delay.delayTime.setTargetAtTime(time, this.ctx.currentTime, 0.03)
   }
 
   private save(): void {
-    const { patch, user, level, filter, mode, followKey, preset } = this.state
+    const { patch, user, level, filter, mode, padMode, followKey, preset } = this.state
     localStorage.setItem(
       LS,
       JSON.stringify({
@@ -1149,8 +1225,10 @@ class DubBox extends Store<DubBoxState> {
         level,
         filter,
         mode,
+        padMode,
         followKey,
         preset,
+        surprise: this.state.surprise,
         sampler: this.state.sampler,
         slots: this.state.slots,
         basePreset: this.state.basePreset,
