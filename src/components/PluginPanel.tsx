@@ -3,6 +3,18 @@ import { DUB_PADS, dubAi } from '../engine/dubai'
 import { useStore } from '../store'
 import { StemDesk } from './StemDesk'
 
+const scenesIcon = (
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M2 1v10M6 1v10M10 1v10" fill="none" stroke="currentColor" strokeWidth="1" opacity="0.5" />
+    <path d="M.6 7.5h2.8M4.6 3.5h2.8M8.6 6h2.8" fill="none" stroke="currentColor" strokeWidth="2" />
+  </svg>
+)
+const aiIcon = (
+  <svg viewBox="0 0 12 12" aria-hidden="true">
+    <path d="M5 1l1.2 3.3 3.3 1.2-3.3 1.2L5 10 3.8 6.7.5 5.5l3.3-1.2zM9.4 7.6l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z" fill="currentColor" />
+  </svg>
+)
+
 /** Right column: ready-made dub scenes, and the AI pads that ride the sends live. */
 function DubColumn() {
   const p = useStore(plugin)
@@ -12,16 +24,21 @@ function DubColumn() {
   return (
     <section className="plg2-dub" aria-label="Dub scenes and AI dub">
       <header className="plg2-head">
-        <b>
-          <i className={any ? 'on' : ''} aria-hidden="true" />
-          DUB
-        </b>
-        <span className={'plg2-sub' + (ai.doing ? ' doing' : '')} role="status">
-          {said}
+        <b>DUB</b>
+        {/* What the AI is doing right now; the ON / OFF state has its own lamp. */}
+        <span className={'plg2-sub' + (ai.doing ? ' doing' : '')} role="status" title={said === 'off' ? undefined : said}>
+          {said === 'off' ? '' : said}
+        </span>
+        <span className={'plg2-state' + (any ? ' on' : '')} aria-label={'AI dub is ' + (any ? 'on' : 'off')}>
+          <i aria-hidden="true" />
+          {any ? 'ON' : 'OFF'}
         </span>
       </header>
-      <div>
-        <small>SCENES</small>
+      <div className="plg2-group">
+        <small>
+          {scenesIcon}
+          SCENES
+        </small>
         <div className="plg2-grid">
           {DUB_SCENES.map((sc) => (
             <button
@@ -40,8 +57,11 @@ function DubColumn() {
           ))}
         </div>
       </div>
-      <div>
-        <small>AI DUB</small>
+      <div className="plg2-group">
+        <small>
+          {aiIcon}
+          AI DUB
+        </small>
         <div className="plg2-grid pads">
           {DUB_PADS.map((pad) => (
             <button

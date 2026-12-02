@@ -9,6 +9,8 @@ import { FX, type FxType } from '../engine/fx'
 import { camelot, harmonic } from '../engine/key'
 import { Waveform } from './Waveform'
 import { Jog } from './Jog'
+import { processingOf } from '../processing'
+import { ProcessDot, overallState } from './ProcessDot'
 import { PitchColumn } from './PitchColumn'
 import { Scale } from './Meter'
 import { Knob } from './Knob'
@@ -180,6 +182,10 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
   const lib = useStore(library)
   const entryId = lib.onDeck[deck.name]
   const versions = RIDDIMS_ON && entryId && s.kind !== 'none' ? library.riddimOf(entryId) : null
+  // The loaded file, while its background work (BPM, key, stems) is not all done. Never blocks the deck.
+  const loaded = entryId && s.kind === 'local' ? library.byId(entryId) : undefined
+  const work = loaded ? processingOf(loaded) : null
+  const unfinished = work && overallState(work) !== 'done' ? work : null
   const heard = deck.heardKey
   const o = other.get()
   const tempoGap = s.bpm && o.bpm && o.kind !== 'none' ? s.bpm * s.rate - o.bpm * o.rate : null
@@ -246,6 +252,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   <>
                     {/* With other versions of its riddim, that matters more than where the file came from. */}
                     {!versions && <em className={'badge ' + s.kind}>{SOURCE_LABEL[s.kind]}</em>}
+                    {unfinished && <ProcessDot status={unfinished} />}
                     {versions && (
                       <button
                         className="dk-riddim"
