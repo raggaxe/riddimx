@@ -101,7 +101,7 @@ export function App() {
           {tabButton('dubbox', 'Dub Box')}
           {tabButton('echo', 'Tape echo')}
           {tabButton('voice', 'Voice')}
-          {tabButton('plugin', 'FX')}
+          {tabButton('plugin', 'Stem mixer')}
           {tabButton('master', 'Master')}
           {tabButton('spotify', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'Download')}

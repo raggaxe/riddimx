@@ -9,8 +9,9 @@ const mb = (n?: number) => (n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' 
 
 /** Download tab: paste a direct link to an audio file; it downloads and goes into the library. */
 export function DownloadPanel() {
-  const { list, folder } = useStore(downloads)
+  const { list, folder, server } = useStore(downloads)
   const [url, setUrl] = useState('')
+  const [setup, setSetup] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // The link field lives on the tab row, like the library's search.
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
@@ -50,12 +51,18 @@ export function DownloadPanel() {
           Open folder
         </button>
       )}
+      {downloads.available && (
+        <button className={'btn' + (server ? ' on' : '')} onClick={() => setSetup(!setup)} aria-expanded={setup} title="YouTube links through your own MeTube server">
+          Server
+        </button>
+      )}
     </div>
   )
 
   return (
     <div className="dl">
       {slot ? createPortal(bar, slot) : bar}
+      {setup && downloads.available && <ServerBox onClose={() => setSetup(false)} />}
       {!downloads.available ? (
         <p className="empty">Downloading files needs the RiddimX desktop app.</p>
       ) : list.length === 0 ? (
@@ -69,7 +76,18 @@ export function DownloadPanel() {
               <b>Dropbox</b> and <b>Google Drive</b> share links to one file.
             </li>
             <li>
-              <b>Not</b> YouTube, Spotify or WeTransfer pages: those open a web page, not the file.
+              {server ? (
+                <>
+                  <b>YouTube</b> links: the audio comes here; your MeTube server also keeps the video.
+                </>
+              ) : (
+                <>
+                  <b>YouTube</b> links only through your own MeTube server (Server button).
+                </>
+              )}
+            </li>
+            <li>
+              <b>Not</b> Spotify or WeTransfer pages: those open a web page, not the file.
             </li>
           </ul>
         </div>
@@ -112,7 +130,9 @@ function Row({ d }: { d: Download }) {
         {title}
       </td>
       <td className="dl-state">
-        {d.status === 'downloading' ? (
+        {d.status === 'downloading' && d.stage === 'server' ? (
+          <small role="status">{share ? 'On your server · ' + Math.round(share * 100) + '%' : 'Your server is getting it…'}</small>
+        ) : d.status === 'downloading' ? (
           d.total ? (
             <span className="dl-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
               <i style={{ width: Math.round(share * 100) + '%' }} />
@@ -158,5 +178,65 @@ function Row({ d }: { d: Download }) {
         )}
       </td>
     </tr>
+  )
+}
+
+/** The DJ's own MeTube server: YouTube links go to it, and the audio comes back here. */
+function ServerBox({ onClose }: { onClose: () => void }) {
+  const { server } = useStore(downloads)
+  const [value, setValue] = useState(server)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const save = async (next: string) => {
+    setBusy(true)
+    setError(null)
+    const err = await downloads.setServer(next)
+    setBusy(false)
+    if (err) setError(err)
+    else onClose()
+  }
+
+  return (
+    <form
+      className="dl-server"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save(value)
+      }}
+    >
+      <label htmlFor="dl-server-url">MeTube server for YouTube links</label>
+      <div className="dl-server-row">
+        <input
+          id="dl-server-url"
+          type="url"
+          value={value}
+          placeholder="http://192.168.1.10:8083"
+          spellCheck={false}
+          autoComplete="off"
+          aria-describedby="dl-server-help"
+          aria-invalid={!!error}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === 'Escape' && onClose()}
+        />
+        <button className="btn" type="submit" disabled={busy || !value.trim()}>
+          {busy ? 'Checking…' : 'Save'}
+        </button>
+        {server && (
+          <button className="btn" type="button" disabled={busy} onClick={() => void save('')}>
+            Turn off
+          </button>
+        )}
+      </div>
+      {error ? (
+        <p className="err" id="dl-server-help" role="alert">
+          {error}
+        </p>
+      ) : (
+        <p id="dl-server-help">
+          Only a server of your own, that only you can reach (your home network, or Tailscale when away). The address stays on this Mac.
+        </p>
+      )}
+    </form>
   )
 }

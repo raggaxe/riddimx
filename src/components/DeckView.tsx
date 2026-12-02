@@ -14,6 +14,8 @@ import { Scale } from './Meter'
 import { Knob } from './Knob'
 import { DUB_BEATS, DUB_LIMITS, dubSettings } from '../engine/dub'
 import { outboard } from '../engine/outboard'
+import { EnginePanel, GearIcon } from './EnginePanel'
+import { EchoUnit } from './Rack'
 import { PAD_MODES, RIDDIM_PADS, padModes, riddimOn, riddimPad, type PadMode } from '../padmode'
 
 const SOURCE_LABEL = { none: 'EMPTY', local: 'FILE', youtube: 'YOUTUBE', spotify: 'SPOTIFY' }
@@ -159,6 +161,8 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
   const s = useStore(deck)
   const dub = useStore(dubSettings)
   const echo = useStore(outboard)
+  const [tapeOpen, setTapeOpen] = useState(false)
+  const tapeKey = useRef<HTMLButtonElement>(null)
   useStore(other) // re-render when the other deck's grid changes (sync hint)
   const bpm = useStore(bpmStore)
   const streaming = s.kind === 'youtube' || s.kind === 'spotify'
@@ -670,7 +674,35 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
         >
           THROW
         </button>
+        {/* The gear opens the tape echo's settings; it never fires a THROW. */}
+        <button
+          ref={tapeKey}
+          className={'dk-fx-gear' + (tapeOpen ? ' on' : '')}
+          aria-expanded={tapeOpen}
+          aria-label={'Tape engine settings (deck ' + deck.name + ')'}
+          title="TAPE ENGINE: the tape echo THROW plays into — throw mode, sends, time, feedback, tone, wear, spring, output"
+          onClick={() => setTapeOpen(!tapeOpen)}
+        >
+          <GearIcon />
+        </button>
       </div>
+      {tapeOpen && (
+        <EnginePanel
+          anchor={tapeKey.current}
+          title="TAPE ENGINE"
+          tag={
+            <span className={'engine-tag from-' + deck.name.toLowerCase()} title="One tape echo, shared by both decks; each deck has its own THROW and SEND">
+              from <i>DECK {deck.name}</i> · shared by A and B
+            </span>
+          }
+          onClose={() => setTapeOpen(false)}
+          width={640}
+        >
+          <div className={'engine-deck engine-from-' + deck.name.toLowerCase()}>
+            <EchoUnit />
+          </div>
+        </EnginePanel>
+      )}
     </section>
   )
 }

@@ -5,6 +5,8 @@ import { deckA, deckB } from '../engine/deck'
 import { LUFS_TARGET } from '../engine/loudness'
 import { useStore } from '../store'
 import { Knob } from './Knob'
+import { isolator } from '../engine/isolator'
+import { outboard } from '../engine/outboard'
 
 /** Value ↔ 0..1 on a log scale, for times and ratios (fine control where it matters). */
 const toLog = (v: number, lo: number, hi: number) => Math.log(v / lo) / Math.log(hi / lo)
@@ -97,6 +99,38 @@ function LoudnessUnit() {
   )
 }
 
+const hzText = (hz: number) => (hz >= 1000 ? (hz / 1000).toFixed(1) + ' kHz' : Math.round(hz) + ' Hz')
+
+/**
+ * Set-and-forget settings of the master's sound: where the isolator splits its bands (its knobs and
+ * KILLs sit beside the master fader), and WEIGHT, the sub-bass lift of the sound system.
+ */
+function ToneUnit() {
+  const i = useStore(isolator)
+  const o = useStore(outboard)
+  return (
+    <section className="mx-sec mf2-unit on" aria-label="Isolator and weight">
+      <header className="mf2-head">
+        <b className="mf2-title">ISOLATOR · WEIGHT</b>
+      </header>
+      <div className="mf2-knobs">
+        <Knob label="CUT ↓" value={i.lowHz} min={60} max={400} reset={200} format={hzText} onChange={(v) => isolator.update({ lowHz: v })} />
+        <Knob label="CUT ↑" value={i.highHz} min={1500} max={8000} reset={3000} format={hzText} onChange={(v) => isolator.update({ highHz: v })} />
+        <Knob
+          label="WEIGHT"
+          value={o.weight}
+          min={0}
+          max={1}
+          reset={0.3}
+          format={(v) => '+' + (v * 9).toFixed(1) + ' dB'}
+          onChange={(v) => outboard.update({ weight: v })}
+        />
+        <Knob label="FREQ" value={o.weightHz} min={40} max={120} reset={60} format={(v) => Math.round(v) + ' Hz'} onChange={(v) => outboard.update({ weightHz: v })} />
+      </div>
+    </section>
+  )
+}
+
 export function MasterPanel() {
   const d = useStore(mixer).dynamics
   const set = mixer.setDynamics.bind(mixer)
@@ -109,6 +143,7 @@ export function MasterPanel() {
   return (
     <div className="mf2">
       <LoudnessUnit />
+      <ToneUnit />
       <section className={'mx-sec mf2-unit' + (d.comp ? ' on' : '')} aria-label="Master compressor">
         <header className="mf2-head">
           <button

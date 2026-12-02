@@ -86,3 +86,72 @@ export const MATCH_RANGE = [-12, 9] as const
 
 export const matchDb = (lufs: number | null): number =>
   lufs === null ? 0 : Math.max(MATCH_RANGE[0], Math.min(MATCH_RANGE[1], LUFS_TARGET - lufs))
+
+/**
+ * Live loudness of a running signal (the master): K-weighted (the same pre-filter and high-pass as
+ * the file measurement), short-term = the last 3 seconds, in LUFS. Made once, on first use, and only
+ * read while someone looks at it.
+ */
+export class LiveLoudness {
+  private an: AnalyserNode[]
+  private buf: Float32Array<ArrayBuffer>
+  private blocks: number[] = []
+  private timer = 0
+  private users = 0
+  /** Short-term LUFS, or null while (near) silent. */
+  value: number | null = null
+
+  constructor(ctx: AudioContext, source: AudioNode) {
+    const shelf = ctx.createBiquadFilter()
+    shelf.type = 'highshelf'
+    shelf.frequency.value = 1681
+    shelf.gain.value = 4
+    const hp = ctx.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.value = 38
+    hp.Q.value = 0.5
+    const split = ctx.createChannelSplitter(2)
+    source.connect(shelf).connect(hp).connect(split)
+    this.an = [0, 1].map((i) => {
+      const a = ctx.createAnalyser()
+      a.fftSize = 4096
+      split.connect(a, i)
+      return a
+    })
+    this.buf = new Float32Array(new ArrayBuffer(4096 * 4))
+  }
+
+  private tick(): void {
+    let p = 0
+    for (const a of this.an) {
+      a.getFloatTimeDomainData(this.buf)
+      let s = 0
+      for (let i = 0; i < this.buf.length; i++) s += this.buf[i] * this.buf[i]
+      p += s / this.buf.length // channels summed, as BS.1770 does
+    }
+    this.blocks.push(p)
+    if (this.blocks.length > 30) this.blocks.shift() // 30 × 100 ms = 3 s
+    const mean = this.blocks.reduce((a, b) => a + b, 0) / this.blocks.length
+    const lufs = -0.691 + 10 * Math.log10(mean || 1e-12)
+    this.value = lufs < -60 ? null : lufs
+  }
+
+  /** Starts measuring while at least one view needs it; returns the way to stop. */
+  watch(): () => void {
+    if (this.users++ === 0) this.timer = window.setInterval(() => this.tick(), 100)
+    return () => {
+      if (--this.users === 0) {
+        window.clearInterval(this.timer)
+        this.blocks = []
+        this.value = null
+      }
+    }
+  }
+}
+
+let master: LiveLoudness | null = null
+/** The master output's live loudness meter (one for the whole app). */
+export function masterLoudness(ctx: AudioContext, source: AudioNode): LiveLoudness {
+  master ??= new LiveLoudness(ctx, source)
+  return master
+}

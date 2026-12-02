@@ -8,6 +8,8 @@
  * The crossovers are Linkwitz-Riley, so with every stem on the level is flat across the spectrum.
  */
 export const STEMS = ['vocal', 'instr', 'bass', 'kick', 'hat'] as const
+/** AUX buses on the FX tab's desk: each stem of each deck has a send into every one. */
+export const AUX_COUNT = 4
 export type Stem = (typeof STEMS)[number]
 export type StemState = Record<Stem, boolean>
 export const ALL_STEMS: StemState = { vocal: true, instr: true, bass: true, kick: true, hat: true }

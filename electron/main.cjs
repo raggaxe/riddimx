@@ -17,6 +17,7 @@ const { createRemote } = require('./remote.cjs')
 const { createLive } = require('./live.cjs')
 const { setupMusicFolder } = require('./musicfolder.cjs')
 const { setupDownloads } = require('./downloads.cjs')
+const { setupSounds } = require('./sounds.cjs')
 
 // VX_ORIGIN (from source only) points a test run at another dev server, so it never touches the DJ's app on 5173.
 const ORIGIN = (!app.isPackaged && process.env.VX_ORIGIN) || 'http://127.0.0.1:5173'
@@ -326,6 +327,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('vx:stems-available', () => true)
   setupMusicFolder({ app, dialog, ipcMain, win })
   setupDownloads({ app, ipcMain, net, shell, win })
+  setupSounds({ dialog, ipcMain, win })
   // New versions from GitHub: checked, downloaded and installed when the DJ restarts (see updater.cjs).
   const updater = setupUpdater(win)
   ipcMain.handle('vx:update-state', (event) => (event.sender === win.webContents ? updater.state() : null))

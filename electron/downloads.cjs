@@ -2,6 +2,10 @@
  * Downloads an audio file from a direct link (a promo from a label, Dropbox, Google Drive, a plain
  * .mp3 / .wav / .flac URL) into Music/RiddimX Downloads, so it can go straight into the library.
  * Only http(s), only audio: a web page or anything else is refused and nothing is kept.
+ *
+ * Optional: a MeTube server (github.com/alexta69/metube) of the DJ's own. When one is set, a YouTube
+ * link is handed to it as an audio-only job, and the finished file is then fetched from it like any
+ * direct link. Off until the DJ sets it; the address stays on this Mac only.
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -27,6 +31,106 @@ const TYPES = {
 
 class Refused extends Error {}
 
+/** The video id of a YouTube link (watch, youtu.be, shorts, music), else ''. */
+function youTubeId(raw) {
+  let url
+  try {
+    url = new URL(String(raw).trim())
+  } catch {
+    return ''
+  }
+  const host = url.hostname.replace(/^(www|m|music)\./, '')
+  let id = ''
+  if (host === 'youtu.be') id = url.pathname.slice(1).split('/')[0]
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    id = url.searchParams.get('v') || (url.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/) || [])[1] || ''
+  }
+  return /^[\w-]{11}$/.test(id) ? id : ''
+}
+
+/** "http://host:8083" → "http://host:8083/"; anything that is not an http(s) address → ''. */
+function serverBase(raw) {
+  try {
+    const u = new URL(String(raw || '').trim())
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return ''
+    u.search = ''
+    u.hash = ''
+    if (!u.pathname.endsWith('/')) u.pathname += '/'
+    return u.toString()
+  } catch {
+    return ''
+  }
+}
+
+const METUBE_FOLDER = 'RiddimX'
+const METUBE_WAIT_MS = 20 * 60 * 1000
+
+/**
+ * Asks the MeTube server at `base` for the audio of a YouTube video and waits until it is ready.
+ * Returns the address of the finished file on that server. With `video`, the server is then also
+ * asked to keep the video itself.
+ */
+async function viaMeTube({ net, base, link, id, signal, progress, video = false }) {
+  const json = async (res) => {
+    try {
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+  let res
+  try {
+    res = await net.fetch(base + 'add', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: link, download_type: 'audio', format: 'm4a', quality: '192', folder: METUBE_FOLDER }),
+    })
+  } catch (e) {
+    if (signal.aborted) throw e
+    throw new Refused("Can't reach your MeTube server at " + base + '. Check the address, and that Tailscale is on when you are away from home.')
+  }
+  const added = await json(res)
+  if (!res.ok || added?.status !== 'ok') {
+    throw new Refused('Your MeTube server refused the link' + (added?.msg ? ': ' + added.msg : ' (' + res.status + ').'))
+  }
+  const ours = (e) => e && e.id === id && e.download_type === 'audio' && (e.folder || '') === METUBE_FOLDER
+  // A failure from an earlier try of the same video stays in the history: only a newer one counts.
+  const since = (Date.now() - 10_000) * 1e6 // MeTube's timestamps are in nanoseconds
+  const until = Date.now() + METUBE_WAIT_MS
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 1500))
+    if (signal.aborted) throw new Error('cancelled')
+    const h = await json(await net.fetch(base + 'history', { signal }))
+    if (!h) continue
+    const done = (h.done || []).find(ours)
+    const busy = (h.queue || []).find(ours) || (h.pending || []).find(ours)
+    if (busy) {
+      progress(busy.title || '', Number(busy.percent) || 0)
+      continue
+    }
+    if (!done) continue
+    if (done.status !== 'finished' || !done.filename) {
+      if (Number(done.timestamp) < since) continue
+      throw new Refused('Your MeTube server could not get it' + (done.msg || done.error ? ': ' + (done.msg || done.error) : '.'))
+    }
+    const file = [METUBE_FOLDER, ...String(done.filename).split('/')].map(encodeURIComponent).join('/')
+    // The video too, kept on the server (H.264 MP4, for the TV / media server), not on this Mac.
+    // Only now: MeTube refuses a second job for a link that is still in its queue.
+    if (video) {
+      net
+        .fetch(base + 'add', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: link, download_type: 'video', codec: 'h264', format: 'mp4', quality: '1080' }),
+        })
+        .catch(() => undefined)
+    }
+    return base + 'audio_download/' + file
+  }
+  throw new Refused('Your MeTube server is taking too long (over 20 minutes). It may still finish there.')
+}
+
 /** Share links that point at a page about the file, turned into the link of the file itself. */
 function direct(raw) {
   let url
@@ -50,8 +154,11 @@ function direct(raw) {
   if (host === 'wetransfer.com' || host === 'we.tl' || host.endsWith('.wetransfer.com')) {
     throw new Refused('WeTransfer links open a page, not the file: open it in the browser, download, and drag the file into RiddimX.')
   }
-  if (host === 'youtube.com' || host === 'youtu.be' || host.endsWith('.youtube.com') || host.endsWith('spotify.com')) {
-    throw new Refused('YouTube and Spotify links are not downloaded: paste them in the library search to play them.')
+  if (youTubeId(url.toString())) {
+    throw new Refused('YouTube links are downloaded only through your MeTube server (Server, above). Or paste them in the library search to play them.')
+  }
+  if (host.endsWith('spotify.com')) {
+    throw new Refused('Spotify links are not downloaded: paste them in the library search to play them.')
   }
   return url.toString()
 }
@@ -101,13 +208,36 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
   const tell = (state) => {
     if (!win.isDestroyed()) win.webContents.send('vx:dl', state)
   }
+  // The DJ's MeTube server, kept in the app's own folder (never in the shared settings).
+  const serverFile = path.join(app.getPath('userData'), 'download-server.json')
+  let server = ''
+  try {
+    server = serverBase(JSON.parse(fs.readFileSync(serverFile, 'utf8')).metube)
+  } catch {
+    server = ''
+  }
 
   async function run(id, link, abort) {
     const base = { id, url: link }
     let part = ''
     let out = null
     try {
-      const url = direct(link)
+      let url
+      const yt = youTubeId(link)
+      if (yt && server) {
+        tell({ ...base, status: 'downloading', stage: 'server', name: '', received: 0, total: 0 })
+        url = await viaMeTube({
+          net,
+          base: server,
+          link: link.trim(),
+          id: yt,
+          signal: abort.signal,
+          progress: (title, percent) => tell({ ...base, status: 'downloading', stage: 'server', name: title, received: percent, total: 100 }),
+          video: true, // the video stays on the server (its YouTube folder), only the audio comes here
+        })
+      } else {
+        url = direct(link)
+      }
       tell({ ...base, status: 'downloading', name: '', received: 0, total: 0 })
       const res = await net.fetch(url, { signal: abort.signal, redirect: 'follow' })
       if (!res.ok) throw new Refused(res.status === 404 ? 'Nothing at that link (404). It may have expired.' : 'The server answered ' + res.status + '.')
@@ -177,6 +307,26 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
     else if (!file) void shell.openPath(folder())
   })
   ipcMain.handle('vx:dl-folder', (event) => (ours(event) ? folder() : null))
+  // The MeTube server: its address, or '' when none. Setting '' turns it off.
+  ipcMain.handle('vx:dl-server', (event) => (ours(event) ? server : null))
+  ipcMain.handle('vx:dl-set-server', async (event, raw) => {
+    if (!ours(event) || typeof raw !== 'string' || raw.length > 500) return null
+    const addr = raw.trim() ? serverBase(raw) : ''
+    if (raw.trim() && !addr) return { ok: false, error: 'Use the full address, like http://192.168.1.10:8083' }
+    if (addr) {
+      try {
+        const res = await net.fetch(addr + 'history', { signal: AbortSignal.timeout(6000) })
+        const h = await res.json()
+        if (!res.ok || !Array.isArray(h?.done)) throw new Error('not MeTube')
+      } catch {
+        return { ok: false, error: 'No MeTube server answers at ' + addr + '. Check the address, and Tailscale when away from home.' }
+      }
+    }
+    server = addr
+    await fs.promises.mkdir(path.dirname(serverFile), { recursive: true })
+    await fs.promises.writeFile(serverFile, JSON.stringify({ metube: server }))
+    return { ok: true, server }
+  })
 }
 
-module.exports = { setupDownloads }
+module.exports = { setupDownloads, youTubeId, serverBase, viaMeTube }

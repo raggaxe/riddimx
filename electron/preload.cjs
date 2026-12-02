@@ -18,10 +18,15 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   musicPick: () => ipcRenderer.invoke('vx:music-pick'),
   musicForget: () => ipcRenderer.invoke('vx:music-forget'),
   // Audio files from a direct link (Dropbox, Google Drive, a plain .mp3 / .wav URL) into Music/RiddimX Downloads.
+  // My sounds: the DJ's own folders of jingles and effects, used where they are.
+  soundsPick: () => ipcRenderer.invoke('vx:sounds-pick'),
+  soundsScan: (folders) => ipcRenderer.invoke('vx:sounds-scan', folders),
   dlStart: (url) => ipcRenderer.invoke('vx:dl-start', url),
   dlCancel: (id) => ipcRenderer.invoke('vx:dl-cancel', id),
   dlReveal: (file) => ipcRenderer.invoke('vx:dl-reveal', file),
   dlFolder: () => ipcRenderer.invoke('vx:dl-folder'),
+  dlServer: () => ipcRenderer.invoke('vx:dl-server'),
+  dlSetServer: (url) => ipcRenderer.invoke('vx:dl-set-server', url),
   onDownload: (callback) => {
     const listener = (_event, state) => callback(state)
     ipcRenderer.on('vx:dl', listener)

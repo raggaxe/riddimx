@@ -22330,6 +22330,41 @@ button.lv-chip {
 .dl-list {
   flex: 1;
 }
+.dl-server {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+}
+.dl-server label {
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dl-server-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dl-server-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 12px;
+}
+.dl-server p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dl-server p.err {
+  color: var(--err);
+}
 .dl-list thead th {
   padding: 0 8px;
   color: var(--dim);
@@ -22601,4 +22636,1472 @@ button.lv-chip {
 }
 .lib-list.browse i {
   font-style: normal;
+}
+
+/* ── Sampler › My sounds: the DJ's own folders beside the app's effects ── */
+.sp-banks {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+.sp-banks button {
+  height: 22px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+@media (hover: hover) {
+  .sp-banks button:not(.on):hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.05);
+  }
+}
+.sp-banks button:active {
+  scale: 0.96;
+}
+.sp-banks button.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  color: #1a1c1e;
+}
+.app .sampler .sp-bank-head {
+  flex-wrap: nowrap;
+}
+.app .sampler .sp-bank-head .sampler-vol {
+  min-width: 120px;
+}
+.my-sounds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  flex: 1;
+}
+.my-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.my-find {
+  height: 24px;
+}
+.my-find input {
+  font-size: 11px;
+}
+.my-folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.my-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  height: 20px;
+  padding: 0 2px 0 8px;
+  border-radius: 6px;
+  background: #1b1914;
+  border: 1px solid #312d27;
+  color: var(--dim);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.my-folder.missing {
+  color: var(--err);
+  border-color: rgba(229, 72, 77, 0.4);
+}
+.my-folder button {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .my-folder button:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+  }
+}
+.sp .my-list {
+  flex: 1;
+  overscroll-behavior: contain;
+}
+.sp .my-list .sfx {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ═════════ FX tab: the stem desk ═════════
+   Each stem of each deck is a channel strip (sends 1–4, fader + meter, M / S); AUX returns on the right,
+   then the dub scenes. One surface, hairline seams, no boxes inside boxes. AUX are told apart by their
+   number and a quiet tint of their own, never the deck colours or the yellow of a lit key. */
+.app .bottom .desk {
+  --aux1: #c9a46a;
+  --aux2: #8fa9a0;
+  --aux3: #a58fb6;
+  --aux4: #b48a7c;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px 210px;
+  min-height: 100%;
+  padding: 8px 4px 6px;
+  box-sizing: border-box;
+}
+.app .bottom .desk.one {
+  grid-template-columns: minmax(0, 1fr) 260px 200px;
+}
+.desk-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  margin-bottom: 6px;
+}
+.desk-head b {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.desk-legend {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+.desk-decks {
+  display: flex;
+  gap: 4px;
+}
+.desk-decks button {
+  height: 22px;
+  padding: 0 12px;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: #1b1914;
+  color: var(--dim);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.desk-decks button.a.on {
+  background: var(--a);
+  border-color: var(--a);
+  color: #1a1c1e;
+}
+.desk-decks button.b.on {
+  background: var(--b);
+  border-color: var(--b);
+  color: #1a1c1e;
+}
+.desk-mixer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 12px 0 8px;
+}
+.desk-decksrow {
+  display: flex;
+  gap: 14px;
+  flex: 1;
+}
+.desk-deck {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.desk-deckhead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 0 4px 2px;
+  border-bottom: 2px solid var(--deck-c, var(--line));
+}
+.desk-deck.a {
+  --deck-c: var(--a);
+}
+.desk-deck.b {
+  --deck-c: var(--b);
+}
+.desk-deckhead em {
+  color: var(--deck-c);
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.desk-deckhead small {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 9px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.desk-strips {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(64px, 1fr));
+  flex: 1;
+}
+.desk-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px 0;
+  min-width: 0;
+}
+.desk-strip + .desk-strip {
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+.desk-strip.off {
+  opacity: 0.4;
+}
+.desk-name {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.desk-strip.muted .desk-name {
+  color: var(--dim);
+  text-decoration: line-through;
+}
+.desk-sends {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 4px 8px;
+}
+.app .bottom .desk-send .knob-dial {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+}
+.app .bottom .desk-send .knob span {
+  font-size: 9px;
+  font-weight: 800;
+}
+.desk-send.aux1 .knob span { color: var(--aux1); }
+.desk-send.aux2 .knob span { color: var(--aux2); }
+.desk-send.aux3 .knob span { color: var(--aux3); }
+.desk-send.aux4 .knob span { color: var(--aux4); }
+.desk-send.aux1 .knob-ring .value { stroke: var(--aux1); }
+.desk-send.aux2 .knob-ring .value { stroke: var(--aux2); }
+.desk-send.aux3 .knob-ring .value { stroke: var(--aux3); }
+.desk-send.aux4 .knob-ring .value { stroke: var(--aux4); }
+.desk-send.empty {
+  opacity: 0.3;
+}
+.desk-level {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 80px;
+  width: 100%;
+}
+.desk-fader {
+  position: relative;
+  width: 26px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.desk-fader:focus-visible {
+  outline: 2px solid var(--on-c);
+  outline-offset: 2px;
+}
+.desk-slot {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: #0a0907;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+.desk-cap {
+  position: absolute;
+  left: 0;
+  width: 26px;
+  height: 14px;
+  border-radius: 3px;
+  background: linear-gradient(#5a554b, #3a362f 45%, #2a2721 55%, #4a453c);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+.desk-cap::after {
+  content: '';
+  position: absolute;
+  inset: 6px 3px auto;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.desk-meter {
+  position: relative;
+  width: 4px;
+  border-radius: 2px;
+  background: #0a0907;
+  overflow: hidden;
+}
+.desk-meter i {
+  position: absolute;
+  inset: 0;
+  transform-origin: bottom;
+  transform: scaleY(0);
+  background: linear-gradient(to top, #4fae6a 0%, #4fae6a 70%, #d9b03a 85%, #e5484d 100%);
+  background-size: 100% 100%;
+}
+.desk-ms {
+  display: flex;
+  gap: 4px;
+  padding-bottom: 4px;
+}
+.desk-key {
+  min-width: 24px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: #1b1914;
+  color: var(--text);
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.desk-key:not(:disabled):active {
+  scale: 0.96;
+}
+.desk-key:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.desk-key.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+@media (hover: hover) {
+  .desk-key:not(:disabled):not(.on):hover {
+    background: #24211b;
+  }
+}
+
+/* AUX returns */
+.desk-aux {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+}
+.desk-ret {
+  padding: 6px 0 7px;
+}
+.desk-ret + .desk-ret {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.desk-ret-top {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.desk-ret-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.desk-ret-name i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aux-c);
+  opacity: 0.35;
+}
+.desk-ret.live .desk-ret-name i {
+  opacity: 1;
+  box-shadow: 0 0 6px var(--aux-c);
+}
+.desk-ret.aux1 { --aux-c: var(--aux1); }
+.desk-ret.aux2 { --aux-c: var(--aux2); }
+.desk-ret.aux3 { --aux-c: var(--aux3); }
+.desk-ret.aux4 { --aux-c: var(--aux4); }
+.desk-ret.empty .desk-ret-name {
+  color: var(--dim);
+}
+.app .bottom .desk-pick .plg2-pick-now {
+  width: 100%;
+  justify-content: space-between;
+}
+.app .bottom .desk-ret .knob-dial {
+  width: 26px;
+  height: 26px;
+  padding: 2px;
+}
+.app .bottom .desk-ret .knob span {
+  font-size: 9px;
+}
+.desk-ret-edit {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  margin: 6px 0 0 60px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.desk-ret-edit .desk-key {
+  margin-left: auto;
+  align-self: center;
+}
+/* The dub column keeps its look beside the desk. */
+.app .bottom .desk .plg2-dub {
+  padding: 0 12px;
+}
+
+/* ── The decks and mixer never get shorter than they need (STAGE_MIN in ui.ts; +24 in Pro for the pad
+   tabs). On a window too short for all three parts, the window scrolls instead of squeezing them. ── */
+.app {
+  --stage-min: 386px;
+  grid-template-rows: auto var(--track-h, 60px) 7px minmax(var(--stage-min), 1fr) 7px var(--bottom-h, 300px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.app.mode-pro {
+  --stage-min: 410px;
+}
+/* Desk: stem presets beside each deck's name, and BYPASS on AUX 1 and 2. */
+.desk-presets {
+  display: flex;
+  gap: 3px;
+  margin-left: auto;
+  flex: none;
+}
+.desk-presets .desk-key {
+  height: 18px;
+  padding: 0 6px;
+  font-size: 9px;
+}
+.desk-ret-top {
+  grid-template-columns: 52px minmax(0, 1fr) auto auto auto;
+}
+.desk-ret.bypassed .desk-pick,
+.desk-ret.bypassed .knob {
+  opacity: 0.45;
+}
+/* AUX returns with BYP: a little more room, and a fixed place for RETURN so it never runs into the effect name. */
+.app .bottom .desk {
+  grid-template-columns: minmax(0, 1fr) 320px 200px;
+}
+.app .bottom .desk.one {
+  grid-template-columns: minmax(0, 1fr) 300px 190px;
+}
+.desk-ret-top {
+  grid-template-columns: 46px minmax(72px, 1fr) 46px auto auto;
+  gap: 6px;
+}
+.desk-ret-top .knob {
+  width: 46px;
+  overflow: hidden;
+}
+.desk-ret-edit {
+  margin-left: 52px;
+}
+/* AUX rows: every part on one centre line (RETURN's label hangs under its dial instead of pushing the
+   dial up), and the four rows share the column's height evenly. */
+.desk-ret-top .knob {
+  position: relative;
+}
+.desk-ret-top .knob > span {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.desk-ret {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1;
+  padding: 4px 0 14px;
+}
+.desk-ret-top .knob {
+  overflow: visible;
+}
+
+/* ═════════ Master as a channel strip (Review 02) ═════════
+   VU on top; under it the isolator (HIGH · MID · LOW, each with KILL) in one column beside the master
+   meter and fader, like a deck's EQ; PHONES under. The AUTO switches sit in the narrow column beside. */
+.app .mixer .mx-out {
+  width: auto;
+  min-width: 0;
+}
+.app .mixer.centre-mixer .mx-out {
+  width: 150px;
+}
+.mx-out-body {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-height: 0;
+}
+.mx-out-body > .fader-row {
+  flex: 1;
+  min-width: 0;
+}
+.mx-isocol {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  flex: none;
+  width: 44px;
+  padding: 2px 0;
+}
+.mx-isoband {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.app .mixer .mx-isocol .knob-dial {
+  width: 24px;
+  height: 24px;
+}
+.app .mixer .mx-isocol .knob span {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+.mx-isocol .mx-kill {
+  width: 36px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid #312d27;
+  border-radius: 4px;
+  background: #1b1914;
+  color: #a39b8a;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.mx-isocol .mx-kill:active {
+  scale: 0.96;
+}
+.mx-isocol .mx-kill.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.mx-isoband.killed .knob {
+  opacity: 0.5;
+}
+
+/* AUTO column: three switches stacked, each with its light. */
+.app .mixer.centre-mixer .mx-master-side {
+  width: 96px;
+  flex: none;
+}
+.app .mixer .mx-auto .mx-sec-body {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-top: 4px;
+}
+.app .mixer .mx-auto .mx-dyn-btn {
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* Master tab: the isolator / weight unit. */
+.app .bottom .mf2 .mf2-title {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.app .bottom .mf2 .mf2-knobs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 6px 4px;
+}
+/* The master strip takes the room the old side panels had; the AUTO column keeps just what it needs. */
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: none;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 112px;
+  width: 112px;
+}
+.app .mixer.centre-mixer .mx-out-body {
+  gap: 10px;
+  padding: 0 4px;
+}
+.app .mixer.centre-mixer .mx-isocol {
+  width: 48px;
+}
+.app .mixer.centre-mixer .mx-out .mx-vu {
+  width: 100%;
+  max-width: 140px;
+  margin: 0 auto;
+}
+.app .mixer .mx-isocol .knob {
+  gap: 0;
+}
+.app .mixer .mx-isocol .knob span {
+  line-height: 10px;
+}
+.app .mixer .mx-isoband {
+  gap: 2px;
+}
+.app .mixer .mx-isocol .mx-kill {
+  height: 14px;
+}
+.app .mixer .mx-isocol {
+  justify-content: space-around;
+  padding: 0;
+}
+/* Each isolator band on one line: knob, KILL beside it, so HIGH · MID · LOW fit the master's height
+   even at the stage's minimum. */
+.app .mixer.centre-mixer .mx-isocol {
+  width: 70px;
+}
+.app .mixer .mx-isoband {
+  flex-direction: row;
+  gap: 4px;
+}
+.app .mixer .mx-isocol .mx-kill {
+  width: 32px;
+}
+
+/* Mixer page: the deck channels take the width, the master keeps what it needs (no empty middle). */
+.app .mixer.centre-mixer {
+  grid-template-columns: minmax(110px, 1fr) auto minmax(110px, 1fr);
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 0 0 150px;
+  width: 150px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 104px;
+  width: 104px;
+}
+.app .mixer.centre-mixer .mx-out-body {
+  gap: 4px;
+  padding: 0 2px;
+}
+.app .mixer.centre-mixer .mx-out .mx-vu {
+  max-width: 132px;
+}
+/* Inside each deck channel: EQ column and fader spread over the wider strip. */
+.app .mixer.centre-mixer .strip-wrap {
+  min-width: 0;
+}
+.app .mixer.centre-mixer .strip-body {
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.app .mixer.centre-mixer .strip .eq-grid .knob-dial {
+  width: 30px;
+  height: 30px;
+}
+.app .mixer.centre-mixer .strip-head {
+  justify-content: space-evenly;
+}
+/* The deck channel's body fills the wider strip: EQ column and fader each centred in half of it. */
+.app .mixer.centre-mixer .strip .strip-body {
+  width: 100%;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+  gap: 4px;
+}
+/* A little more air for the master strip and the AUTO column. */
+.app .mixer.centre-mixer .mx-master {
+  gap: 10px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 0 0 166px;
+  width: 166px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 116px;
+  width: 116px;
+}
+.app .mixer.centre-mixer .mx-out-body {
+  gap: 8px;
+  padding: 0 6px;
+}
+.app .mixer .mx-auto .mx-sec-body {
+  gap: 8px;
+}
+/* More side room inside the master strip and the AUTO column. */
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 0 0 178px;
+  width: 178px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 128px;
+  width: 128px;
+}
+.app .mixer.centre-mixer .mx-master-side .mx-sec {
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.app .mixer.centre-mixer .mx-out-body {
+  padding: 0;
+}
+/* Master strip wider; KILL keys stand clear of their knobs. */
+.app .mixer.centre-mixer {
+  grid-template-columns: minmax(92px, 1fr) auto minmax(92px, 1fr);
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 0 0 200px;
+  width: 200px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 120px;
+  width: 120px;
+}
+.app .mixer.centre-mixer .mx-master-side .mx-sec {
+  padding-left: 11px;
+  padding-right: 11px;
+}
+.app .mixer.centre-mixer .mx-isocol {
+  width: 86px;
+}
+.app .mixer.centre-mixer .mx-isoband {
+  gap: 12px;
+}
+
+/* Decks wider: the mixer keeps just what its pages need (master 180, AUTO 110, channels at their minimum),
+   the rest goes to the two decks. */
+@media (min-width: 901px) {
+  .app.mode-pro .stage,
+  .app.mode-simple .stage {
+    grid-template-columns: minmax(0, 1fr) clamp(526px, 36.5vw, 900px) minmax(0, 1fr);
+  }
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 0 0 180px;
+  width: 180px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 110px;
+  width: 110px;
+}
+.app .mixer.centre-mixer .mx-master-side .mx-sec {
+  padding-left: 7px;
+  padding-right: 7px;
+}
+.app .mixer.centre-mixer .mx-isocol {
+  width: 80px;
+}
+.app .mixer.centre-mixer .mx-isoband {
+  gap: 10px;
+}
+/* Narrower mixer: the FIRE sound name keeps room to be read in full. */
+.app .mixer .cp-dub .cp-firehead .cp-menu {
+  flex: 1 0 auto;
+  min-width: 118px;
+}
+.app .mixer .cp-dub .cp-firehead {
+  gap: 4px;
+}
+/* Other centre pages: the master keeps its old narrow size, the page gets the rest. */
+.app .mixer:not(.centre-mixer) .mx-out {
+  flex: 0 0 100px;
+  width: 100px;
+}
+.app .mixer .cp-dub > .cp-row:first-child button:not(.cp-sq) {
+  padding: 0 5px;
+}
+.app .mixer .cp-dub > .cp-row.cp-firehead {
+  gap: 3px;
+}
+.app .mixer .cp-dub .cp-menu .dbx-pick {
+  padding: 0 5px;
+  gap: 3px;
+}
+.app .mixer .cp-dub > .cp-row.cp-firehead .cp-grp.fire {
+  padding-right: 0;
+}
+.app .mixer .cp-dub > .cp-row.cp-firehead .cp-seg button {
+  padding: 0 6px;
+}
+.app .mixer.centre-dub .cp-dub > .cp-row.cp-firehead.cp-row .cp-sq {
+  width: 20px;
+  min-width: 20px;
+}
+.app .mixer.centre-dub .cp-dub .cp-menu .dbx-pick {
+  padding: 0 4px;
+  gap: 2px;
+}
+
+/* Mixer page: deck channels only as wide as their EQ + fader, with small even edges (B mirrors A);
+   the master strip and AUTO take the rest. */
+.app .mixer.centre-mixer {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.app .mixer.centre-mixer .strip-wrap.a,
+.app .mixer.centre-mixer .strip-wrap.b {
+  padding-left: 4px;
+  padding-right: 4px;
+}
+.app .mixer.centre-mixer .strip .strip-body {
+  width: auto;
+  grid-template-columns: auto auto;
+  gap: 6px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 180px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-master-side {
+  flex: 0 0 118px;
+  width: 118px;
+}
+.app .mixer.centre-mixer .mx-master-side .mx-sec {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+.app .mixer.centre-mixer {
+  grid-template-columns: 98px minmax(0, 1fr) 98px;
+}
+.app .mixer.centre-mixer .strip-wrap .strip {
+  width: 100%;
+}
+.app .mixer.centre-mixer .strip .strip-body {
+  justify-content: center;
+}
+.app .mixer.centre-mixer {
+  grid-template-columns: 94px minmax(0, 1fr) 94px;
+}
+.app .mixer.centre-mixer .strip-wrap.a,
+.app .mixer.centre-mixer .strip-wrap.b {
+  padding-left: 3px;
+  padding-right: 3px;
+}
+.app .mixer.centre-mixer .strip .strip-body {
+  gap: 4px;
+}
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  min-width: 0;
+}
+
+/* ═════════ One master element in the middle ═════════
+   VU · AUTO row (COMP · LIMIT · LUFS · ⋯) · isolator + meter + fader · PHONES, all in the master strip. */
+.app .mixer.centre-mixer .mx-master > .mx-out {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.mx-autorow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin: 2px 0 4px;
+}
+.mx-autocap {
+  flex: none;
+  margin-right: 2px;
+  color: #7d7563;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.app .mixer .mx-autorow .mx-dyn-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.app .mixer .mx-autorow .mx-auto-more {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.mx-autorow {
+  margin: 1px 0 2px;
+}
+
+/* ═════════ Mixer page, responsive ═════════
+   Channel A · master · channel B keep the same proportions on every screen (1 : 2.6 : 1), never under
+   94 px a channel; edges and gaps grow with the window. The isolator's three bands stand side by side
+   (knob over its KILL), beside the master meter and fader. */
+.app .mixer.centre-mixer {
+  grid-template-columns: minmax(94px, 1fr) minmax(0, 2.6fr) minmax(94px, 1fr);
+}
+.app .mixer.centre-mixer .strip-wrap.a,
+.app .mixer.centre-mixer .strip-wrap.b {
+  padding-left: clamp(3px, 0.7vw, 16px);
+  padding-right: clamp(3px, 0.7vw, 16px);
+}
+.app .mixer.centre-mixer .strip .strip-body {
+  gap: clamp(4px, 0.9vw, 20px);
+}
+.app .mixer.centre-mixer .mx-out-body {
+  gap: clamp(8px, 1vw, 24px);
+}
+.app .mixer.centre-mixer .mx-isocol {
+  flex: 1 1 auto;
+  flex-direction: row;
+  justify-content: space-evenly;
+  align-items: center;
+  width: auto;
+  min-width: 0;
+}
+.app .mixer.centre-mixer .mx-isoband {
+  flex-direction: column;
+  gap: 6px;
+}
+.app .mixer.centre-mixer .mx-isocol .mx-kill {
+  width: 34px;
+}
+.app .mixer.centre-mixer .mx-out-body > .fader-row {
+  flex: 0 0 auto;
+}
+/* Proportions by the stage's own width (not the window's vw), so they hold the same in the desktop app
+   (window zoom) and in a browser (the app's own scale) on every screen size. */
+@media (min-width: 901px) {
+  .app.mode-pro .stage,
+  .app.mode-simple .stage {
+    grid-template-columns: minmax(0, 1fr) clamp(526px, 36.5%, 900px) minmax(0, 1fr);
+  }
+}
+.app .mixer.centre-mixer .strip-wrap.a,
+.app .mixer.centre-mixer .strip-wrap.b {
+  padding-left: clamp(3px, 6%, 16px);
+  padding-right: clamp(3px, 6%, 16px);
+}
+.app .mixer.centre-mixer .strip .strip-body {
+  gap: clamp(4px, 8%, 20px);
+}
+.app .mixer.centre-mixer .mx-out-body {
+  gap: clamp(8px, 4%, 24px);
+}
+
+/* Master, one strip: no divider left over from the old AUTO column; the fader runs top to bottom like
+   the decks' (isolator and PHONES in the column beside it); bigger VU needles; AUTO is a key. */
+.app .mixer .mx-out {
+  border-right: 0;
+}
+.mx-out-body {
+  align-items: stretch;
+}
+.mx-out-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px;
+}
+.app .mixer.centre-mixer .mx-out-left .mx-isocol {
+  flex: 1 1 auto;
+}
+.app .mixer.centre-mixer .mx-out-left .phones-knobs {
+  justify-content: center;
+}
+.app .mixer.centre-mixer .mx-out-body > .fader-row {
+  align-self: stretch;
+}
+/* Other centre pages (narrow master): fader on top, PHONES under it, as before. */
+.app .mixer:not(.centre-mixer) .mx-out-body {
+  flex-direction: column;
+}
+.app .mixer:not(.centre-mixer) .mx-out-left {
+  order: 2;
+  flex: none;
+}
+.app .mixer:not(.centre-mixer) .mx-out-body > .fader-row {
+  flex: 1 1 auto;
+}
+/* VU: bigger needles. */
+.app .mixer.centre-mixer .mx-out .mx-vu {
+  max-width: 220px;
+}
+/* AUTO as a key: lit when all three are on, half-lit when some are. */
+.mx-autorow .mx-autocap {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: #1b1914;
+  color: #a39b8a;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.mx-autorow .mx-autocap:active {
+  scale: 0.96;
+}
+.mx-autorow .mx-autocap.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.mx-autorow .mx-autocap.part {
+  border-color: #f2c230;
+  color: #f2c230;
+}
+.app .mixer .mx-out-left .mx-autorow {
+  gap: 3px;
+  margin: 0;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn {
+  gap: 3px;
+  padding: 0 3px;
+  letter-spacing: 0.02em;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-autocap {
+  padding: 0 6px;
+}
+/* PHONES in the master strip: same knob size and spacing as the isolator above it, the caption on the
+   left like a group title. */
+.app .mixer.centre-mixer .mx-out-left .phones-knobs {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 16px;
+  height: auto;
+  padding: 6px 0 2px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.app .mixer.centre-mixer .mx-out-left .phones-knobs .phones-cap {
+  position: static;
+  width: auto;
+  flex: none;
+  color: #7d7563;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.app .mixer.centre-mixer .mx-out-left .phones-knobs .knob {
+  width: auto;
+  gap: 2px;
+}
+.app .mixer.centre-mixer .mx-out-left .phones-knobs .knob-dial {
+  width: 24px;
+  height: 24px;
+}
+.app .mixer.centre-mixer .mx-out-left .phones-knobs .knob span {
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+/* No headphone output picked: the knobs stay readable (just quieter), the caption says why. */
+.app .mixer.centre-mixer .mx-out-left .phones-knobs.bypassed {
+  opacity: 0.6;
+}
+/* Master fader the same as the decks' faders: same top and bottom, so the three line up across the mixer. */
+.app .stage > .mixer.centre-mixer .mx-master > .mx-out {
+  border-right: 0;
+}
+.app .mixer.centre-mixer .mx-out-body > .fader-row {
+  margin-top: 31px;
+}
+
+/* Isolator (bigger knobs, like the decks' EQ) and the master display beside it. */
+.mx-isorow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.app .mixer.centre-mixer .mx-isorow .mx-isocol {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+.app .mixer.centre-mixer .mx-isocol .knob-dial {
+  width: 30px;
+  height: 30px;
+}
+.app .mixer.centre-mixer .mx-isocol .mx-kill {
+  width: 32px;
+}
+.mx-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  width: 76px;
+  padding: 6px 7px;
+  border-radius: 4px;
+  background: #0a0907;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 2px 6px rgba(0, 0, 0, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+.mx-lufs {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+}
+.mx-lufs b {
+  color: #f2c230;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.mx-lufs small {
+  color: #8f8776;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.mx-readout > em {
+  color: #8f8776;
+  font-size: 9px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.mx-readout > em.far {
+  color: #f2a33a;
+}
+.mx-grrow {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 3px;
+}
+.mx-grrow span {
+  color: #8f8776;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.mx-grrow b {
+  color: #c9c0aa;
+  font-size: 9px;
+  font-weight: 600;
+  text-align: right;
+}
+.mx-grbar {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: #1f1c17;
+  overflow: hidden;
+}
+.mx-grbar i {
+  position: absolute;
+  inset: 0;
+  transform-origin: right;
+  transform: scaleX(0);
+  background: #f2a33a;
+}
+
+/* ═════════ AUTO row as hardware switches ═════════
+   Not tabs: one recessed rail with four latching switches. Each switch is a dark key with an LED on
+   its left that glows in the app's yellow when on (the COMP / LIMIT LED brightens with how hard it works); the label
+   brightens, nothing turns yellow. AUTO, at the start of the rail, switches all three. */
+.app .mixer .mx-out-left .mx-autorow {
+  gap: 0;
+  padding: 2px;
+  border-radius: 7px;
+  background: #0b0a08;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 2px 5px rgba(0, 0, 0, 0.7);
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn,
+.app .mixer .mx-out-left .mx-autorow .mx-autocap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: #7d7563;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-autocap {
+  flex: 0 0 auto;
+  padding: 0 7px;
+}
+.app .mixer .mx-out-left .mx-autorow > * + * {
+  box-shadow: -1px 0 0 rgba(255, 255, 255, 0.04);
+}
+@media (hover: hover) {
+  .app .mixer .mx-out-left .mx-autorow .mx-dyn-btn:hover,
+  .app .mixer .mx-out-left .mx-autorow .mx-autocap:hover {
+    background: rgba(255, 255, 255, 0.04);
+    color: #c9c0aa;
+  }
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn:active,
+.app .mixer .mx-out-left .mx-autorow .mx-autocap:active {
+  scale: 0.96;
+}
+/* On: a lit key (slightly raised), bright label, yellow LED. */
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn.on,
+.app .mixer .mx-out-left .mx-autorow .mx-autocap.on {
+  background: linear-gradient(180deg, #2a2620 0%, #1e1b16 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.6);
+  color: #efe8d8;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-autocap.part {
+  color: #c9a24a;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-gr {
+  width: 6px;
+  height: 6px;
+  background: #2c2a26;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.app .mixer .mx-out-left .mx-autorow .mx-dyn-btn.on .mx-gr:not(.off) {
+  background: #f2c230;
+  box-shadow: 0 0 calc(3px + var(--gr, 0.4) * 6px) rgba(242, 194, 48, calc(0.35 + var(--gr, 0.4) * 0.5));
+}
+/* AUTO's own LED (drawn, as it has no light element): on, part-on or off. */
+.app .mixer .mx-out-left .mx-autorow .mx-autocap::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2c2a26;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+}
+.app .mixer .mx-out-left .mx-autorow .mx-autocap.on::before {
+  background: #f2c230;
+  box-shadow: 0 0 7px rgba(242, 194, 48, 0.75);
+}
+.app .mixer .mx-out-left .mx-autorow .mx-autocap.part::before {
+  background: #8a6a2c;
+}
+.app .mixer .mx-out-left .mx-autorow .mx-auto-more {
+  flex: 0 0 22px;
+  width: 22px;
+  background: transparent;
+  box-shadow: none;
+  color: #7d7563;
+}
+
+/* ═════════ Engine panels (Review 03 / 04) ═════════
+   DUB ENGINE (from the DUB page's gear) and TAPE ENGINE (from a deck's gear beside THROW): settings that
+   float over the interface only while open. */
+.engine-panel {
+  position: fixed;
+  z-index: 900;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #3a352b;
+  border-radius: 0;
+  background: linear-gradient(180deg, #1d1b17 0%, #161511 100%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.5);
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 160ms ease-out, translate 160ms ease-out;
+}
+@starting-style {
+  .engine-panel {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .engine-panel {
+    transition: opacity 120ms ease;
+    translate: none;
+  }
+}
+.engine-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.engine-head b {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.engine-tag {
+  color: var(--dim);
+  font-size: 10px;
+}
+.engine-tag i {
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.engine-tag.from-a i {
+  color: var(--a);
+}
+.engine-tag.from-b i {
+  color: var(--b);
+}
+.engine-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dim);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .engine-x:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text);
+  }
+}
+.engine-body {
+  padding: 10px 14px 12px;
+}
+.engine-body .cp {
+  height: auto;
+}
+/* The gear beside a deck's THROW: a small key, lit while its panel is open. */
+.dk-fx-gear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  align-self: stretch;
+  padding: 0;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: #1b1914;
+  color: #a39b8a;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.dk-fx-gear:active {
+  scale: 0.96;
+}
+.dk-fx-gear.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+.app .mixer .cp-dub .cp-engine-key.on {
+  background: linear-gradient(#f7d35f, #f2c230);
+  color: #1a1c1e;
+}
+.engine-body .cp-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.engine-body .cp-echo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.engine-body .cp-knobs {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+.engine-panel {
+  --on-c: #f2c230;
+}
+/* Lit keys inside an engine panel: the app's yellow (the panel sits outside the mixer's own rules). */
+.engine-panel .engine-body button.on,
+.engine-panel .engine-body button[aria-checked='true'] {
+  background: linear-gradient(#f7d35f, #f2c230);
+  border-color: #f2c230;
+  color: #1a1c1e;
+}
+/* Engine panels are widgets: dragged by the title bar, lifted while moving. */
+.engine-head {
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.engine-panel.dragging .engine-head {
+  cursor: grabbing;
+}
+.engine-panel.dragging {
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.7), 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+.engine-grip {
+  display: grid;
+  grid-template-columns: repeat(3, 3px);
+  gap: 2px;
+  margin-right: 2px;
+}
+.engine-grip i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #5c564a;
+  box-shadow: 0 5px 0 #5c564a;
+}
+.engine-head .engine-x {
+  cursor: pointer;
+}
+/* Placed in the app's own coordinates (the app is a size container, maybe zoomed and scrolled). */
+.engine-panel {
+  position: absolute;
 }

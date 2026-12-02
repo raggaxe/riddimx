@@ -1,12 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { mixer } from '../engine/mixer'
 import { isolator } from '../engine/isolator'
-import { outboard } from '../engine/outboard'
-import { mic } from '../engine/mic'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
 import { compGr, limGr } from './MasterPanel'
+import { LUFS_TARGET, masterLoudness } from '../engine/loudness'
 
 /**
  * The master section of the mixer, the way a sound system desk has it: VU needles on top, the
@@ -15,7 +14,6 @@ import { compGr, limGr } from './MasterPanel'
  * left alone (band splits, PESO frequency, compressor preset, limiter ceiling) open with a right click.
  */
 
-const hzText = (hz: number) => (hz >= 1000 ? (hz / 1000).toFixed(1) + ' kHz' : Math.round(hz) + ' Hz')
 /** dB of an isolator band level (0..1.5), −∞ when off. */
 const bandDb = (v: number) => (v < 0.02 ? '−∞' : (20 * Math.log10(v) > 0 ? '+' : '') + (20 * Math.log10(v)).toFixed(1) + ' dB')
 
@@ -55,18 +53,22 @@ export function MixSection({
   )
 }
 
-/** Bass, mid and top of the whole dance, each with a KILL; then where the bands split. */
-export function MasterIsolator() {
+/**
+ * The isolator as part of the master channel strip, like a deck's EQ: HIGH, MID and LOW of the whole
+ * mix in one column beside the master fader, each with its own KILL. Where the bands split is set in
+ * the Master tab.
+ */
+export function MasterIsoColumn() {
   const i = useStore(isolator)
   const bands = [
-    { key: 'low', label: 'LOW', kill: i.killLow },
-    { key: 'mid', label: 'MID', kill: i.killMid },
     { key: 'top', label: 'HIGH', kill: i.killTop },
+    { key: 'mid', label: 'MID', kill: i.killMid },
+    { key: 'low', label: 'LOW', kill: i.killLow },
   ] as const
   return (
-    <MixSection title="Isolator" className="mx-iso bus">
+    <div className="mx-isocol" role="group" aria-label="Master isolator">
       {bands.map((b) => (
-        <div key={b.key} className={'mx-iso-band' + (b.kill ? ' killed' : '')}>
+        <div key={b.key} className={'mx-isoband' + (b.kill ? ' killed' : '')}>
           <Knob
             label={b.label}
             value={i[b.key]}
@@ -80,34 +82,76 @@ export function MasterIsolator() {
             className={'mx-kill' + (b.kill ? ' on' : '')}
             aria-pressed={b.kill}
             onClick={() => isolator.kill(b.key, !b.kill)}
-            title={'KILL: cuts the ' + b.label.toLowerCase() + ' of the whole mix (press again to bring back)'}
+            title={'KILL: cuts the ' + b.label.toLowerCase() + ' of the whole mix (press again to bring it back)'}
           >
             KILL
           </button>
         </div>
       ))}
-      <i className="mx-div" aria-hidden="true" />
-      <div className="mx-cuts" title="Where the lows end and the highs begin">
-        <Knob
-          label="CUT ↓"
-          value={i.lowHz}
-          min={60}
-          max={400}
-          reset={200}
-          format={hzText}
-          onChange={(v) => isolator.update({ lowHz: v })}
-        />
-        <Knob
-          label="CUT ↑"
-          value={i.highHz}
-          min={1500}
-          max={8000}
-          reset={3000}
-          format={hzText}
-          onChange={(v) => isolator.update({ highHz: v })}
-        />
+    </div>
+  )
+}
+
+/**
+ * The master's little display: live loudness (short-term LUFS, against the AUTO LUFS target) and how
+ * many dB COMP and LIMIT are taking off right now. Updated ten times a second, without re-rendering.
+ */
+export function MasterReadout() {
+  const lufs = useRef<HTMLElement>(null)
+  const delta = useRef<HTMLElement>(null)
+  const comp = useRef<HTMLElement>(null)
+  const lim = useRef<HTMLElement>(null)
+  const compDb = useRef<HTMLElement>(null)
+  const limDb = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const meter = masterLoudness(mixer.ctx, mixer.masterOut)
+    const stop = meter.watch()
+    let shownC = 0
+    let shownL = 0
+    const t = window.setInterval(() => {
+      const v = meter.value
+      if (lufs.current) lufs.current.textContent = v === null ? '—' : v.toFixed(1)
+      if (delta.current) {
+        const off = v === null ? null : v - LUFS_TARGET
+        delta.current.textContent = off === null ? 'target ' + LUFS_TARGET : (off > 0 ? '+' : '') + off.toFixed(1) + ' vs ' + LUFS_TARGET
+        delta.current.className = off !== null && Math.abs(off) > 3 ? 'far' : ''
+      }
+      const c = -Math.min(0, compGr())
+      const l = -Math.min(0, limGr())
+      shownC = c > shownC ? c : shownC * 0.8 + c * 0.2
+      shownL = l > shownL ? l : shownL * 0.8 + l * 0.2
+      comp.current?.style.setProperty('transform', `scaleX(${Math.min(1, shownC / 12)})`)
+      lim.current?.style.setProperty('transform', `scaleX(${Math.min(1, shownL / 12)})`)
+      if (compDb.current) compDb.current.textContent = shownC < 0.05 ? '0.0' : '−' + shownC.toFixed(1)
+      if (limDb.current) limDb.current.textContent = shownL < 0.05 ? '0.0' : '−' + shownL.toFixed(1)
+    }, 100)
+    return () => {
+      window.clearInterval(t)
+      stop()
+    }
+  }, [])
+  return (
+    <div className="mx-readout" role="group" aria-label="Master loudness and gain reduction" title="Live loudness of the master (last 3 s) and how much COMP and LIMIT are taking off">
+      <div className="mx-lufs">
+        <b ref={lufs}>—</b>
+        <small>LUFS</small>
       </div>
-    </MixSection>
+      <em ref={delta}>target {LUFS_TARGET}</em>
+      <div className="mx-grrow">
+        <span>COMP</span>
+        <i className="mx-grbar">
+          <i ref={comp} />
+        </i>
+        <b ref={compDb}>0.0</b>
+      </div>
+      <div className="mx-grrow">
+        <span>LIM</span>
+        <i className="mx-grbar">
+          <i ref={lim} />
+        </i>
+        <b ref={limDb}>0.0</b>
+      </div>
+    </div>
   )
 }
 
@@ -235,102 +279,72 @@ function GrLight({ read }: { read: () => number }) {
   return <i ref={dot} className="mx-gr" aria-hidden="true" />
 }
 
-/** Sound system: PESO (sub) with its frequency, DROP, and the COMP and LIM switches. "⋯": the Master tab. */
-export function SoundSystem() {
-  const o = useStore(outboard)
-  const d = useStore(mixer).dynamics
-  const set = mixer.setDynamics.bind(mixer)
-  return (
-    <MixSection
-      title="Sound system"
-      className="mx-ss bus"
-      more={() => ui.open('master')}
-      moreLabel="Compressor and limiter in detail (Master tab, below)"
-    >
-      <Knob
-        label="WEIGHT"
-        value={o.weight}
-        min={0}
-        max={1}
-        reset={0.3}
-        format={(v) => '+' + (v * 9).toFixed(1) + ' dB'}
-        onChange={(v) => outboard.update({ weight: v })}
-      />
-      <Knob
-        label="FREQ"
-        value={o.weightHz}
-        min={40}
-        max={120}
-        reset={60}
-        format={(v) => Math.round(v) + ' Hz'}
-        onChange={(v) => outboard.update({ weightHz: v })}
-      />
-      <button
-        className={'mx-drop' + (o.dropping ? ' on' : '')}
-        onClick={() => outboard.drop()}
-        title="DROP: takes the bass out for a bar and brings it back on the one"
-      >
-        DROP
-      </button>
-      <div className="mx-dyn">
-        <button
-          className={'mx-dyn-btn' + (d.comp ? ' on' : '')}
-          aria-pressed={d.comp}
-          onClick={() => set({ comp: !d.comp })}
-          title="COMP: a fuller, steadier mix (the light shows how much it squeezes)"
-        >
-          {d.comp ? <GrLight read={compGr} /> : <i className="mx-gr off" aria-hidden="true" />}
-          COMP
-        </button>
-        <button
-          className={'mx-dyn-btn' + (d.lim ? ' on' : '')}
-          aria-pressed={d.lim}
-          onClick={() => set({ lim: !d.lim })}
-          title="LIM: the master never goes over the ceiling (the light shows when it holds)"
-        >
-          {d.lim ? <GrLight read={limGr} /> : <i className="mx-gr off" aria-hidden="true" />}
-          LIM
-        </button>
-      </div>
-    </MixSection>
-  )
-}
-
-const pct = (v: number) => Math.round(v * 100) + '%'
-
 /**
- * The MC's microphone: FALAR opens it to the dance (the music dips while someone speaks), then the
- * voice level, its echo and spring, and how much the music dips.
+ * Automatic processing of the master, each switched on its own: AUTO COMP (compressor whose make-up
+ * gain follows by itself, so a preset change never jumps the level), AUTO LIMIT (the peaks never pass
+ * the ceiling) and AUTO LUFS (every track brought to the same loudness, gliding while it plays).
+ * Their settings are in the Master tab ("⋯").
  */
-export function MicSection() {
-  const m = useStore(mic)
+export function AutoSection() {
+  const m = useStore(mixer)
+  const d = m.dynamics
+  const set = mixer.setDynamics.bind(mixer)
+  const allOn = d.comp && d.lim && m.loudMatch
+  const anyOn = d.comp || d.lim || m.loudMatch
   return (
-    <MixSection title={m.source === 'phone' ? 'Mic input · phone' : 'Mic input'} className="mx-mic" more={() => ui.open('voice')} moreLabel="All mic effects (Voice tab)">
+    <div className="mx-autorow" role="group" aria-label="Automatic processing">
+      {/* AUTO itself is a toggle: all three on at once, or all off. */}
       <button
-        className={'mx-talk' + (m.talk ? ' on' : '') + (m.speaking ? ' speaking' : '') + (m.error ? ' err' : '')}
-        aria-pressed={m.talk}
+        className={'mx-autocap' + (allOn ? ' on' : anyOn ? ' part' : '')}
+        aria-pressed={allOn}
         onClick={() => {
-          // After a "no" from the Mac, the button leads to where it is fixed; then it tries again.
-          if (m.error && /Privacidade/.test(m.error)) mic.openSettings()
-          mic.setTalk(!m.talk)
+          const on = !anyOn
+          set(on ? { comp: true, autoGain: true, lim: true } : { comp: false, lim: false })
+          mixer.setLoudMatch(on)
         }}
-        title={m.error ?? (m.talk ? 'Close the mic' : 'Open the mic to the floor (the first time the Mac asks for permission)')}
+        title={anyOn ? 'AUTO: switch all three off' : 'AUTO: switch COMP, LIMIT and LUFS on together'}
       >
-        <i aria-hidden="true" />
-        {m.talk ? 'ON AIR' : m.error ? 'NO MIC' : 'TALK'}
+        AUTO
       </button>
-      <Knob label="LEVEL" value={m.level} min={0} max={1.5} reset={1} format={pct} onChange={(v) => mic.update({ level: v })} />
-      <Knob label="ECHO" value={m.echo} min={0} max={1} reset={0.4} format={pct} onChange={(v) => mic.update({ echo: v })} />
-      <Knob label="SPRING" value={m.spring} min={0} max={1} reset={0.25} format={pct} onChange={(v) => mic.update({ spring: v })} />
-      <Knob
-        label="DUCK"
-        value={m.duck}
-        min={0}
-        max={1}
-        reset={0.5}
-        format={(v) => (v < 0.02 ? 'never' : '−' + Math.round(-20 * Math.log10(1 - v * 0.75)) + ' dB')}
-        onChange={(v) => mic.update({ duck: v })}
-      />
-    </MixSection>
+      <button
+        className={'mx-dyn-btn' + (d.comp ? ' on' : '')}
+        aria-pressed={d.comp}
+        onClick={() => set(d.comp ? { comp: false } : { comp: true, autoGain: true })}
+        title="AUTO COMP: a fuller, steadier mix; its make-up gain follows by itself, so changing the preset never jumps the volume (the light shows how much it squeezes)"
+      >
+        {d.comp ? <GrLight read={compGr} /> : <i className="mx-gr off" aria-hidden="true" />}
+        COMP
+      </button>
+      <button
+        className={'mx-dyn-btn' + (d.lim ? ' on' : '')}
+        aria-pressed={d.lim}
+        onClick={() => set({ lim: !d.lim })}
+        title="AUTO LIMIT: holds the peaks so the master never goes over its ceiling (the light shows when it holds)"
+      >
+        {d.lim ? <GrLight read={limGr} /> : <i className="mx-gr off" aria-hidden="true" />}
+        LIMIT
+      </button>
+      <button
+        className={'mx-dyn-btn' + (m.loudMatch ? ' on' : '')}
+        aria-pressed={m.loudMatch}
+        onClick={() => mixer.setLoudMatch(!m.loudMatch)}
+        title="AUTO LUFS: every track is measured as it loads and brought to the same loudness on its deck; a change while it plays glides over a few seconds"
+      >
+        <i className={'mx-gr' + (m.loudMatch ? '' : ' off')} aria-hidden="true" />
+        LUFS
+      </button>
+      <button
+        className="mx-sec-more mx-auto-more"
+        aria-label="Compressor, limiter, loudness and isolator settings (Master tab, below)"
+        title="Compressor, limiter, loudness and isolator settings (Master tab, below)"
+        onClick={() => ui.open('master')}
+      >
+        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+          <circle cx="3" cy="8" r="1.6" fill="currentColor" />
+          <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+          <circle cx="13" cy="8" r="1.6" fill="currentColor" />
+        </svg>
+      </button>
+    </div>
   )
 }

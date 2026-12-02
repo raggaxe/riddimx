@@ -9,7 +9,7 @@ import { liveDeck } from './outboard'
  * into either one, after the deck's fader; each AUX runs one effect and returns into the master.
  * So a reverb can sit on the vocal only, or a flanger on the hats only, while the rest stays dry.
  */
-export type AuxFx = 'reverb' | 'flanger' | 'delay' | 'phaser' | 'dubecho' | 'spring' | 'sweep' | 'plate'
+export type AuxFx = 'reverb' | 'flanger' | 'delay' | 'phaser' | 'dubecho' | 'spring' | 'sweep' | 'plate' | 'none'
 
 /** Echo times on the beat, in beats: 1/8, dotted 1/8 (the dub one), 1/4, dotted 1/4, 1/2, 3/4 of a bar. */
 const DUB_BEATS = [0.5, 0.75, 1, 1.5, 2, 3]
@@ -41,6 +41,7 @@ export const AUX_FX: { id: AuxFx; label: string; a: string; b: string; hint: str
   },
   { id: 'flanger', label: 'Flanger', a: 'RATE', b: 'DEPTH', hint: 'The jet sweep: how fast and how deep' },
   { id: 'phaser', label: 'Phaser', a: 'RATE', b: 'DEPTH', hint: 'A swirling notch sweep: how fast and how deep' },
+  { id: 'none', label: 'Empty slot', a: '—', b: '—', hint: 'No effect: this AUX is free (its sends go nowhere)' },
 ]
 
 /** The tempo on air, as seconds per beat (half a second when unknown). */
@@ -50,6 +51,8 @@ function beatSeconds(): number {
 }
 
 export interface AuxState {
+  /** Nothing new goes into the effect (what is ringing in it fades out by itself); the effect stays loaded. */
+  bypass?: boolean
   fx: AuxFx
   a: number // 0..1, the effect's first knob
   b: number // 0..1, its second knob
@@ -126,6 +129,8 @@ function saved(): Partial<PluginState> {
 const DEFAULT_AUX: AuxState[] = [
   { fx: 'reverb', a: 0.5, b: 0.5, ret: 0.7 },
   { fx: 'flanger', a: 0.3, b: 0.6, ret: 0.7 },
+  { fx: 'dubecho', a: 0.2, b: 0.5, ret: 0.7 },
+  { fx: 'delay', a: 0.3, b: 0.4, ret: 0.7 },
 ]
 
 /** One AUX: in ─► effect ─► return ─► master. The effect is rebuilt when its type changes. */
@@ -147,6 +152,8 @@ class Aux {
     if (s.fx !== this.built) this.build(s.fx)
     this.set(s)
     this.ret.gain.setTargetAtTime(s.ret, this.ctx.currentTime, 0.02)
+    // Bypass closes the way in, not the way out: echoes and reverb already running finish their tail.
+    this.input.gain.setTargetAtTime(s.bypass ? 0 : 1, this.ctx.currentTime, 0.01)
   }
 
   private build(fx: AuxFx): void {
@@ -158,6 +165,10 @@ class Aux {
     this.nodes = []
     this.built = fx
     const to = (p: AudioParam, v: number) => p.setTargetAtTime(v, ctx.currentTime, 0.03)
+    if (fx === 'none') {
+      this.set = () => undefined // an empty slot: nothing runs, nothing comes back
+      return
+    }
     if (fx === 'reverb') {
       const conv = ctx.createConvolver()
       const tone = ctx.createBiquadFilter()
@@ -185,9 +196,10 @@ class Aux {
         const fb = ctx.createGain()
         fb.gain.value = 0.5
         depth.connect(delay.delayTime)
+        // Wet only: just the moving delay comes back. The deck's own dry sound on the master meets it
+        // there, and the two together make the sweeping comb (no doubled dry stem).
         this.input.connect(delay).connect(this.ret)
         delay.connect(fb).connect(delay)
-        this.input.connect(this.ret) // dry + delayed: the comb that sweeps
         this.nodes = [delay, fb, depth]
         this.set = (s) => {
           to(lfo.frequency, 0.05 * Math.pow(4 / 0.05, s.a))
@@ -204,8 +216,7 @@ class Aux {
         })
         let node: AudioNode = this.input
         for (const f of stages) node = node.connect(f)
-        node.connect(this.ret)
-        this.input.connect(this.ret)
+        node.connect(this.ret) // wet only: the notches appear against the dry sound already on the master
         this.nodes = [...stages, depth]
         this.set = (s) => {
           to(lfo.frequency, 0.05 * Math.pow(3 / 0.05, s.a))
@@ -374,27 +385,44 @@ class Plugin extends Store<PluginState> {
 
   constructor() {
     const s = saved()
+    // AUX 4 first came out empty: a desk saved then gets the Delay once (an empty slot picked later stays).
+    let migrate = false
+    try {
+      migrate = !localStorage.getItem(LS + '_aux4_delay') && s.aux?.[3]?.fx === 'none'
+      localStorage.setItem(LS + '_aux4_delay', '1')
+    } catch {
+      /* not remembered */
+    }
     const aux = DEFAULT_AUX.map((d, i) => {
-      const x = s.aux?.[i]
+      const x = migrate && i === 3 ? undefined : s.aux?.[i]
       return {
         fx: AUX_FX.some((f) => f.id === x?.fx) ? (x!.fx as AuxFx) : d.fx,
         a: clamp(x?.a ?? d.a, 0, 1),
         b: clamp(x?.b ?? d.b, 0, 1),
         ret: clamp(x?.ret ?? d.ret, 0, 1),
+        bypass: !!x?.bypass,
       }
     })
-    const send = [0, 1].map((i) => ({
+    const send = DEFAULT_AUX.map((_, i) => ({
       A: { ...zero(), ...(s.send?.[i]?.A ?? {}) },
       B: { ...zero(), ...(s.send?.[i]?.B ?? {}) },
     }))
     const base = s.sceneBase
-    const baseOk = !!base && Array.isArray(base.aux) && base.aux.length === 2 && Array.isArray(base.send) && base.send.length === 2
+    const baseOk = !!base && Array.isArray(base.aux) && base.aux.length >= 2 && Array.isArray(base.send) && base.send.length >= 2
     const scene = baseOk && DUB_SCENES.some((x) => x.id === s.scene) ? (s.scene as DubSceneId) : null
-    super({ aux, send, scene, sceneBase: scene ? base! : null })
+    // A desk saved with fewer AUX (before AUX 3 and 4) gets the missing ones as they come.
+    const fullBase = scene
+      ? {
+          aux: aux.map((a, i) => ({ ...a, ...(base!.aux[i] ?? {}) })),
+          send: send.map((x, i) => ({ A: { ...x.A, ...(base!.send[i]?.A ?? {}) }, B: { ...x.B, ...(base!.send[i]?.B ?? {}) } })),
+        }
+      : null
+    super({ aux, send, scene, sceneBase: fullBase })
     this.units = aux.map(() => new Aux(mixer.ctx))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
     this.units.forEach((u, i) => u.apply(aux[i]))
     this.pushSends()
+    if (migrate) this.persist() // the Delay on AUX 4 is kept from now on
     // A synced delay follows the tempo of what is on air.
     window.setInterval(() => this.state.aux.forEach((a, i) => (a.fx === 'delay' || a.fx === 'dubecho') && this.units[i].apply(a)), 2000)
   }
@@ -431,8 +459,8 @@ class Plugin extends Store<PluginState> {
     const scene = DUB_SCENES.find((x) => x.id === id)
     if (!scene) return
     const base = this.state.sceneBase ?? { aux: this.state.aux.map((a) => ({ ...a })), send: structuredClone(this.state.send) }
-    const aux = scene.aux ? scene.aux.map((a, i) => ({ ...base.aux[i], ...a })) : this.state.aux
-    const send = [0, 1].map((i) => {
+    const aux = scene.aux ? base.aux.map((a, i) => ({ ...a, ...(scene.aux![i] ?? {}) })) : this.state.aux
+    const send = this.state.send.map((_, i) => {
       const both = { ...zero(), ...(scene.send[i] ?? {}) }
       return { A: { ...both }, B: { ...both } }
     })

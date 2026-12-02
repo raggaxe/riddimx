@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { EnginePanel, GearIcon } from './EnginePanel'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
@@ -104,6 +105,8 @@ export function DubPage() {
   const o = useStore(outboard)
   const pro = useStore(ui).mode === 'pro'
   const [sounds, setSounds] = useState(false)
+  const [engine, setEngine] = useState(false)
+  const engineKey = useRef<HTMLButtonElement>(null)
   const [padPage, setPadPage] = useState(0)
   const p = d.patch
   const [pLo, pHi] = PATCH_LIMITS.pitch
@@ -137,7 +140,28 @@ export function DubPage() {
             LATCH
           </button>
         </div>
+        <button
+          ref={engineKey}
+          className={'cp-b cp-sq cp-engine-key' + (engine ? ' on' : '')}
+          aria-expanded={engine}
+          aria-label="DUB engine: the decks' DUB echo settings"
+          title="ENGINE: the decks' DUB echo — presets, time, feedback, tone, low cut, spring, level and how the DUB key behaves"
+          onClick={() => setEngine(!engine)}
+        >
+          <GearIcon />
+        </button>
       </div>
+      {engine && (
+        <EnginePanel
+          anchor={engineKey.current}
+          title="DUB ENGINE"
+          tag={<span className="engine-tag">the DUB key of deck A and B</span>}
+          onClose={() => setEngine(false)}
+          width={520}
+        >
+          <DubEngine />
+        </EnginePanel>
+      )}
 
       <div className="cp-big">
         <AiFireSay />
@@ -340,6 +364,11 @@ export function TapePage() {
   return <EffectsPage part="tape" />
 }
 
+/** DUB ENGINE (opened from the DUB page): the decks' DUB echo — presets, knobs and behaviour. */
+export function DubEngine() {
+  return <EffectsPage part="echo" />
+}
+
 /** The effects, split over three pages so none of them has to scroll. */
 function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
   const dub = useStore(dubSettings)
@@ -451,11 +480,11 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
           </div>
           {/* The DUB key on each deck: how it is held, what the music does meanwhile and after. */}
           <div className="cp-row cp-ghead cp-gsep">
-            <span className="cp-grp">DUB KEY</span>
-            <span className="cp-note">on each deck</span>
+            <span className="cp-grp">BEHAVIOUR</span>
+            <span className="cp-note">trigger · dry signal · release</span>
           </div>
           <div className="cp-row cp-keyrows" style={{ flexWrap: 'wrap' }}>
-            <div className="cp-seg" role="radiogroup" aria-label="DUB button">
+            <div className="cp-seg" role="radiogroup" aria-label="Trigger mode" title="Trigger mode: HOLD echoes while the DUB key is held, LATCH stays on until pressed again">
               <button
                 role="radio"
                 aria-checked={dub.mode === 'hold'}
@@ -473,14 +502,14 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
                 LATCH
               </button>
             </div>
-            <div className="cp-seg" role="radiogroup" aria-label="While DUB is held, the music">
+            <div className="cp-seg" role="radiogroup" aria-label="Dry signal" title="Dry signal: the music KEEPs playing under the echo, or CUTs out">
               <button
                 role="radio"
                 aria-checked={dub.dry === 'keep'}
                 className={dub.dry === 'keep' ? 'on' : ''}
                 onClick={() => dubSettings.update({ dry: 'keep' })}
               >
-                MUSIC KEEPS
+                KEEP
               </button>
               <button
                 role="radio"
@@ -488,17 +517,17 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
                 className={dub.dry === 'cut' ? 'on' : ''}
                 onClick={() => dubSettings.update({ dry: 'cut' })}
               >
-                MUSIC CUTS
+                CUT
               </button>
             </div>
-            <div className="cp-seg" role="radiogroup" aria-label="On release, the echo">
+            <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the echo rings out with its NATURAL TAIL, or FAST CUT">
               <button
                 role="radio"
                 aria-checked={dub.release === 'ring'}
                 className={dub.release === 'ring' ? 'on' : ''}
                 onClick={() => dubSettings.update({ release: 'ring' })}
               >
-                RINGS ON
+                NATURAL TAIL
               </button>
               <button
                 role="radio"
@@ -506,7 +535,7 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
                 className={dub.release === 'fade' ? 'on' : ''}
                 onClick={() => dubSettings.update({ release: 'fade' })}
               >
-                DIES FAST
+                FAST CUT
               </button>
             </div>
           </div>
@@ -540,7 +569,7 @@ function AuxBands() {
   const p = useStore(plugin)
   return (
     <>
-      {p.aux.map((aux, i) => {
+      {p.aux.slice(0, 2).map((aux, i) => {
         const fx = AUX_FX.find((f) => f.id === aux.fx)!
         const sending = (['A', 'B'] as const).some((d) => STEMS.some((st) => p.send[i][d][st] > 0))
         return (
@@ -643,7 +672,7 @@ export function FxSide({ deck }: { deck: Deck }) {
     <div className={'cp cp-fxside ' + d.toLowerCase()}>
       <DeckFx deck={deck} />
       {pro &&
-        p.aux.map((aux, i) => {
+        p.aux.slice(0, 2).map((aux, i) => {
           const fx = AUX_FX.find((f) => f.id === aux.fx)!
           return (
             <section key={i} className="cp-sec cp-sendrow" aria-label={'Deck ' + d + ' stems into AUX ' + (i + 1)}>
@@ -655,8 +684,8 @@ export function FxSide({ deck }: { deck: Deck }) {
                 <button
                   className="mx-sec-more"
                   onClick={() => ui.open('plugin')}
-                  aria-label={'AUX ' + (i + 1) + ' effect and settings (FX tab, below)'}
-                  title={'AUX ' + (i + 1) + ': effect, its settings and LEVEL (FX tab, below)'}
+                  aria-label={'AUX ' + (i + 1) + ' effect and settings (Stem mixer tab, below)'}
+                  title={'AUX ' + (i + 1) + ': effect, its settings and LEVEL (Stem mixer tab, below)'}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <circle cx="3" cy="8" r="1.6" fill="currentColor" />
@@ -694,7 +723,7 @@ export function AuxStrip() {
   const p = useStore(plugin)
   return (
     <div className="cp cp-auxstrip">
-      {p.aux.map((aux, i) => {
+      {p.aux.slice(0, 2).map((aux, i) => {
         const fx = AUX_FX.find((f) => f.id === aux.fx)!
         return (
           <section key={i} className="cp-sec cp-auxcol" aria-label={'AUX ' + (i + 1)}>

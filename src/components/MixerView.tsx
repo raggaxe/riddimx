@@ -1,5 +1,5 @@
 import { mixer } from '../engine/mixer'
-import { MasterIsolator, MicSection, SoundSystem, VuPair } from './MasterStrip'
+import { AutoSection, MasterIsoColumn, MasterReadout, VuPair } from './MasterStrip'
 import { deckA, deckB, type Deck } from '../engine/deck'
 import { useStore } from '../store'
 import { Knob } from './Knob'
@@ -7,7 +7,7 @@ import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox } from '../engine/dubbox'
 import { sampler } from '../engine/sampler'
 import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
-import { DubPage, EchoPage, FxSide, MicPage, TapePage } from './CentrePages'
+import { DubPage, FxSide, MicPage } from './CentrePages'
 import { DubSoundMenu } from './DubSoundMenu'
 import { useState } from 'react'
 import logo from '../assets/riddimx-x.svg'
@@ -465,11 +465,9 @@ export function DubBoxStrip() {
 }
 
 const PAGES: { id: Centre; label: string; hint: string }[] = [
-  { id: 'mixer', label: 'MIXER', hint: 'Channels, EQ and filters (in Pro also isolator, sound system, mic, transitions)' },
-  { id: 'dub', label: 'DUB', hint: 'Dub Box: FIRE, its sounds, DROP' },
+  { id: 'mixer', label: 'MIXER', hint: 'Channels, EQ and filters; the master with its isolator and the AUTO switches (in Pro also transitions)' },
+  { id: 'dub', label: 'DUB', hint: "Dub Box: FIRE, its sounds, DROP, the pads; ENGINE (gear) sets the decks' DUB echo" },
   { id: 'fx', label: 'FX', hint: "Each deck's effect and THROW; in Pro the two AUX effects fed by the stems" },
-  { id: 'echo', label: 'DECK DUB', hint: "The echo of the decks' DUB button: presets, time, feedback, tone, hold / latch" },
-  { id: 'tape', label: 'TAPE', hint: 'The tape echo on the master: throw, time, tape, spring, output' },
   { id: 'mic', label: 'MIC', hint: 'The microphone: TALK, level, duck, presets, colour, echo and spring' },
 ]
 
@@ -510,7 +508,7 @@ export function MixerView() {
       )}
 
       {!onMixer && centre !== 'fx' && (
-        <div className="ctr-page">{centre === 'dub' ? <DubPage /> : centre === 'echo' ? <EchoPage /> : centre === 'mic' ? <MicPage /> : <TapePage />}</div>
+        <div className="ctr-page">{centre === 'mic' ? <MicPage /> : <DubPage />}</div>
       )}
       <div className="mx-master">
         <section className="mx-sec mx-out" aria-label="Master output">
@@ -518,7 +516,47 @@ export function MixerView() {
             <img className="rx-logo" src={logo} alt="" aria-hidden="true" />
             MASTER
           </span>
-          <VuPair />
+          {!onMixer && <VuPair />}
+          <div className="mx-out-body">
+            {/* Like a deck channel: the controls in a column, the meter and fader from top to bottom beside them. */}
+            <div className="mx-out-left">
+              {onMixer && <VuPair />}
+              {onMixer && <AutoSection />}
+              {onMixer && (
+                <div className="mx-isorow">
+                  <MasterIsoColumn />
+                  <MasterReadout />
+                </div>
+              )}
+              <div
+                className={'phones-knobs' + (m.hpDevice ? '' : ' bypassed')}
+                title={
+                  m.hpDevice
+                    ? 'Headphones: VOL is their volume, MIX goes from the cue to the master'
+                    : 'Pick the headphone output in Settings › Audio'
+                }
+              >
+                <span className="phones-cap">PHONES</span>
+                <Knob
+                  label="VOL"
+                  value={m.hpVolume}
+                  min={0}
+                  max={1}
+                  reset={0.8}
+                  format={pct}
+                  onChange={(v) => mixer.setHeadphoneVolume(v)}
+                />
+                <Knob
+                  label="MIX"
+                  value={m.cueMix}
+                  min={0}
+                  max={1}
+                  reset={0}
+                  format={(v) => (v < 0.03 ? 'CUE' : v > 0.97 ? 'MASTER' : pct(1 - v) + ' cue')}
+                  onChange={(v) => mixer.setCueMix(v)}
+                />
+              </div>
+            </div>
           <div className="fader-row">
             <Meter node={mixer.masterOut} label="Master level (left and right)" stereo />
             <Scale marks={DB_MARKS} className="db" bare />
@@ -535,42 +573,8 @@ export function MixerView() {
             />
             <Scale marks={FADER_MARKS} className="right" bare />
           </div>
-          <div
-            className={'phones-knobs' + (m.hpDevice ? '' : ' bypassed')}
-            title={
-              m.hpDevice
-                ? 'Headphones: VOL is their volume, MIX goes from the cue to the master'
-                : 'Pick the headphone output in Settings › Audio'
-            }
-          >
-            <span className="phones-cap">PHONES</span>
-            <Knob
-              label="VOL"
-              value={m.hpVolume}
-              min={0}
-              max={1}
-              reset={0.8}
-              format={pct}
-              onChange={(v) => mixer.setHeadphoneVolume(v)}
-            />
-            <Knob
-              label="MIX"
-              value={m.cueMix}
-              min={0}
-              max={1}
-              reset={0}
-              format={(v) => (v < 0.03 ? 'CUE' : v > 0.97 ? 'MASTER' : pct(1 - v) + ' cue')}
-              onChange={(v) => mixer.setCueMix(v)}
-            />
           </div>
         </section>
-        {onMixer && (
-          <div className="mx-master-side">
-            <MasterIsolator />
-            <SoundSystem />
-            <MicSection />
-          </div>
-        )}
       </div>
       {centre === 'fx' && (
         <div className="ctr-page fx-b">

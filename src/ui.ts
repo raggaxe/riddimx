@@ -17,9 +17,13 @@ export interface Layout {
  * Decks and mixer: never shorter than STAGE_MIN, never taller than STAGE_FIT (what their controls
  * need). Every height here is in base pixels, before the global scale.
  */
-/** The stage (decks and the centre's pages) needs this much to keep the turntable and the DUB page usable. */
-const STAGE_MIN = 330
-const STAGE_FIT = 380
+/**
+ * The stage (decks and the centre's pages) never gets less than this: measured so the tallest centre
+ * pages (MIC, FX, DECK DUB) and the decks' pads fit without anything squeezed or overlapping.
+ * Keep it in step with --stage-min in styles.css.
+ */
+export const STAGE_MIN = 386
+const STAGE_FIT = 420
 /** Pro shows a row of pad mode tabs over the pads: the decks need this much more. */
 const PRO_EXTRA = 24
 const CHROME = 30 + 14 // top bar and the two dividers
@@ -100,9 +104,9 @@ export type UiMode = 'simple' | 'pro'
 const LS_MODE = 'vx_ui_mode'
 /**
  * Put away for now: Spotify (its protected audio needs the app signed by castLabs EVS before it plays
- * on the decks) and Download. Their code stays; true brings each back.
+ * on the decks). Download is back: direct audio links, and YouTube through the DJ's own MeTube server.
  */
-export const FEATURES = { spotify: false, download: false }
+export const FEATURES = { spotify: false, download: true }
 /** Tabs that exist in this build. */
 export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' ? FEATURES.download : true)
 /** Tabs shown in Simple mode. */
@@ -125,7 +129,8 @@ function savedCentre(): Centre {
   try {
     // ?centre=dub opens that page (handy for links and screenshots).
     const c = new URLSearchParams(location.search).get('centre') ?? localStorage.getItem(LS_CENTRE)
-    return c === 'dub' || c === 'fx' || c === 'echo' || c === 'tape' || c === 'mic' ? c : c === 'aux' ? 'fx' : 'mixer'
+    // DECK DUB now opens from the DUB page (ENGINE) and TAPE from each deck's THROW gear.
+    return c === 'dub' || c === 'fx' || c === 'mic' ? c : c === 'echo' ? 'dub' : c === 'aux' ? 'fx' : 'mixer'
   } catch {
     return 'mixer'
   }
@@ -173,7 +178,9 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
     }
   }
 
-  setCentre(centre: Centre): void {
+  setCentre(asked: Centre): void {
+    // DECK DUB and TAPE are no longer pages: their settings open from DUB's ENGINE and the decks' THROW gear.
+    const centre: Centre = asked === 'echo' ? 'dub' : asked === 'tape' ? 'mixer' : asked
     // A Pro page asked from Simple mode (a MIDI button, a shortcut) switches to Pro so it can show.
     if (this.state.mode === 'simple' && !SIMPLE_CENTRES.includes(centre)) this.setMode('pro')
     this.set({ centre })

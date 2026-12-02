@@ -11,6 +11,7 @@ export interface Download extends DownloadState {
 interface DownloadsState {
   list: Download[] // newest first
   folder: string | null
+  server: string // the DJ's MeTube server for YouTube links, '' when none
 }
 
 /** Audio files from direct links, downloaded by the desktop app and put in the library when done. */
@@ -18,10 +19,20 @@ class Downloads extends Store<DownloadsState> {
   readonly available = !!desktop?.dlStart
 
   constructor() {
-    super({ list: [], folder: null })
+    super({ list: [], folder: null, server: '' })
     if (!this.available) return
     desktop!.onDownload!((d) => this.onState(d))
     void desktop!.dlFolder?.().then((folder) => this.set({ folder }))
+    void desktop!.dlServer?.().then((server) => this.set({ server: server ?? '' }))
+  }
+
+  /** Sets (or, with '', turns off) the MeTube server; the error to show when it does not answer. */
+  async setServer(url: string): Promise<string | null> {
+    const r = await desktop?.dlSetServer?.(url)
+    if (!r) return 'Needs the RiddimX desktop app.'
+    if (!r.ok) return r.error ?? "Couldn't use that server."
+    this.set({ server: r.server ?? '' })
+    return null
   }
 
   /** Starts a download; false when the link was refused before it began. */

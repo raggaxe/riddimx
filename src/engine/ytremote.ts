@@ -34,6 +34,7 @@ export interface DownloadState {
   id: number
   url: string
   status: 'downloading' | 'done' | 'error' | 'cancelled'
+  stage?: 'server' // still being fetched by the DJ's MeTube server (received / total = percent)
   name?: string
   received?: number
   total?: number
@@ -51,10 +52,14 @@ interface DesktopBridge {
   musicScan?(): Promise<MusicScan | null>
   musicPick?(): Promise<MusicScan | null>
   musicForget?(): Promise<MusicScan | null>
+  soundsPick?(): Promise<string[]>
+  soundsScan?(folders: string[]): Promise<{ folder: string; missing: boolean; files: string[] }[]>
   dlStart?(url: string): Promise<number | null>
   dlCancel?(id: number): Promise<void>
   dlReveal?(file: string): Promise<void>
   dlFolder?(): Promise<string | null>
+  dlServer?(): Promise<string | null> // the MeTube server's address, '' when none
+  dlSetServer?(url: string): Promise<{ ok: boolean; server?: string; error?: string } | null>
   onDownload?(callback: (state: DownloadState) => void): () => void
   capture(webContentsId: number): Promise<boolean>
   pathOf(file: File): string | null

@@ -22,7 +22,7 @@ import { sampler } from './sampler'
 import { spotify, type SpotifyOwner } from './spotify'
 import { bpmStore } from './bpm'
 import { stemsFor } from './ai/stems'
-import { ALL_STEMS, FULL_LEVELS, STEMS, createStems, setStems, type Stem, type StemLevels, type StemState } from './stems'
+import { ALL_STEMS, AUX_COUNT, FULL_LEVELS, STEMS, createStems, setStems, type Stem, type StemLevels, type StemState } from './stems'
 
 export type AiPart = 'vocals' | 'drums' | 'bass' | 'other'
 /** What a cut for a drop is taken from: the whole track or one AI stem. */
@@ -61,6 +61,7 @@ export interface DeckState {
   stemVol: StemLevels // each part's own volume, 0..1 (the pad above mutes it, this sets how loud)
   processed: boolean // desktop app: YouTube sound runs through this deck's EQ, filter and stems
   pfl: boolean // pre-listen: this deck is sent to the headphones, whatever its fader says
+  stemCue: Stem | null // one stem alone in the headphones (the desk's S key), never on the master
   gain: number // channel trim, -1..1 (= -12..+12 dB)
   lufs: number | null // integrated loudness of the loaded file (null: not measured, links)
   fx: FxType
@@ -136,6 +137,29 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   readonly auxSend: Record<Stem, GainNode>[] = []
   /** What this deck sends into each AUX, after its channel fader and the crossfader. */
   readonly auxPost: GainNode[] = []
+  private stemCueSend!: Record<Stem, GainNode>
+  private stemMeter!: Record<Stem, AnalyserNode>
+  private meterBuf = new Float32Array(1024)
+
+  /** How loud a stem is right now (0..1, about), for the desk's meters. */
+  stemLevel(stem: Stem): number {
+    const m = this.stemMeter?.[stem]
+    if (!m) return 0
+    m.getFloatTimeDomainData(this.meterBuf)
+    let sum = 0
+    for (let i = 0; i < this.meterBuf.length; i++) sum += this.meterBuf[i] * this.meterBuf[i]
+    const rms = Math.sqrt(sum / this.meterBuf.length)
+    // -48 dB … 0 dB on the meter
+    return rms <= 0 ? 0 : Math.max(0, Math.min(1, 1 + (20 * Math.log10(rms)) / 48))
+  }
+
+  /** The desk's S key: that stem alone in the headphones (again: off). The public never hears it. */
+  cueStem(stem: Stem | null): void {
+    const next = stem && this.state.stemCue !== stem ? stem : null
+    this.set({ stemCue: next })
+    for (const st of STEMS) this.stemCueSend[st].gain.setTargetAtTime(st === next ? 1 : 0, mixer.ctx.currentTime, 0.01)
+  }
+
   /** Each stem as heard (pads applied, before the fader): what the AI dub pads listen to. */
   stemTap!: Record<Stem, GainNode>
   private fileId: string | null = null
@@ -188,6 +212,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       stemVol: { ...FULL_LEVELS },
       processed: false,
       pfl: false,
+      stemCue: null,
       gain: 0,
       lufs: null,
       fx: 'echo',
@@ -1699,11 +1724,17 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
 
   private trimShown = NaN
   /** The trim stage: the DJ's GAIN plus the loudness match. */
+  private matchShown = NaN
   private applyTrim(): void {
-    const db = this.state.gain * 12 + this.matchDb
+    const match = this.matchDb
+    const db = this.state.gain * 12 + match
     if (db === this.trimShown) return
+    // AUTO LUFS moving the level of a track that is playing (switched on, or measured late) glides over
+    // a few seconds, never a jump; the DJ's own GAIN knob still answers at once.
+    const glide = match !== this.matchShown && this.state.playing && Number.isFinite(this.matchShown)
     this.trimShown = db
-    this.input.gain.setTargetAtTime(Math.pow(10, db / 20), mixer.ctx.currentTime, 0.05)
+    this.matchShown = match
+    this.input.gain.setTargetAtTime(Math.pow(10, db / 20), mixer.ctx.currentTime, glide ? 1.2 : 0.05)
   }
 
   // ───────────────────────── effects ─────────────────────────
@@ -1825,7 +1856,21 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       this.tapAi[stem].gain.value = 0
     }
     this.stemTap = tap
-    for (let aux = 0; aux < 2; aux++) {
+    // One stem alone to the headphones (pre-fader, like the deck's own headphone key), and a meter per stem.
+    this.stemCueSend = {} as Record<Stem, GainNode>
+    this.stemMeter = {} as Record<Stem, AnalyserNode>
+    for (const stem of STEMS) {
+      const cue = gain()
+      cue.gain.value = 0
+      tap[stem].connect(cue).connect(mixer.cueBus)
+      this.stemCueSend[stem] = cue
+      const meter = mixer.ctx.createAnalyser()
+      meter.fftSize = 1024
+      meter.smoothingTimeConstant = 0
+      tap[stem].connect(meter)
+      this.stemMeter[stem] = meter
+    }
+    for (let aux = 0; aux < AUX_COUNT; aux++) {
       const post = gain()
       const sends = {} as Record<Stem, GainNode>
       for (const stem of STEMS) {
