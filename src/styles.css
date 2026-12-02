@@ -25514,39 +25514,6 @@ body {
   justify-content: space-between;
   padding: 0 4px;
 }
-.app .mixer .cp-dubv2 .dp-behave {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-}
-.app .mixer .cp-dubv2 .dp-opt {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.app .mixer .cp-dubv2 .dp-opt small {
-  color: #9b927f;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
-.app .mixer .cp-dubv2 .dp-opt .cp-seg {
-  display: flex;
-  width: 100%;
-}
-.app .mixer .cp-dubv2 .dp-opt .cp-seg button {
-  flex: 1;
-  min-width: 0;
-  height: 22px;
-  padding: 0 4px;
-  font-size: 9.5px;
-}
-
 /* PADS: four neutral pads, yellow while they play. */
 .app .mixer .cp-dubv2 .dp-pads {
   flex: 1;
@@ -26105,4 +26072,122 @@ body {
 .app .topbar .tb-end .tb-status {
   justify-content: safe center;
   overflow: hidden;
+}
+
+/* ═════════ DUB page: FIRE 1 and FIRE 2, each with the name of its sound; the second a quieter red ═════════ */
+.app .mixer .cp-dubv2 .dp-fire,
+.app .mixer .cp-dubv2 .dp-fire2 {
+  align-content: center;
+  gap: 1px;
+  padding: 0 2px;
+  font-size: 11.5px;
+}
+.app .mixer .cp-dubv2 .dp-fire2 {
+  border-color: color-mix(in srgb, #e5484d 30%, #353027);
+  background: linear-gradient(180deg, #2f201d 0%, #221916 100%);
+  color: #e69a90;
+}
+.app .mixer .cp-dubv2 .dp-fire b,
+.app .mixer .cp-dubv2 .dp-fire2 b {
+  font-weight: 800;
+  line-height: 1.1;
+}
+.app .mixer .cp-dubv2 .dp-fire small,
+.app .mixer .cp-dubv2 .dp-fire2 small {
+  display: -webkit-box;
+  justify-self: stretch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  color: #b58a82;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.1;
+  text-align: center;
+}
+.app .mixer .cp-dubv2 .dp-fire.on small,
+.app .mixer .cp-dubv2 .dp-fire2.on small {
+  color: inherit;
+}
+.app .mixer .cp-dubv2 .dp-fire2.over {
+  outline: 1px dashed #f2c230;
+  outline-offset: 1px;
+}
+.app .fire-pop {
+  z-index: 60;
+  width: 300px;
+  max-height: 320px;
+  border-radius: 6px;
+}
+.app .fire-pop button {
+  overflow: hidden;
+  border-radius: 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ═════════ DUB ENGINE: one line per FIRE key to pick its sound ═════════ */
+.app .mixer .cp-dubv2 .dp-firecell {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.app .mixer .cp-dubv2 .dp-fire.over {
+  outline: 1px dashed #f2c230;
+  outline-offset: 1px;
+}
+.app .mixer .cp-dubv2 .dp-knobsof {
+  color: #8d8574;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+}
+.app .mixer .cp-dubv2 .dp-sounds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.app .mixer .cp-dubv2 .dp-soundrow {
+  display: grid;
+  grid-template-columns: 46px 24px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 4px;
+}
+.app .mixer .cp-dubv2 .dp-soundrow > b {
+  color: #9b927f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+.app .mixer .cp-dubv2 .dp-soundrow .cp-sq {
+  height: 22px;
+}
+.app .mixer .cp-dubv2 .dp-soundrow .dp-menu,
+.app .mixer .cp-dubv2 .dp-soundrow .dbx-menu {
+  max-width: none;
+  min-width: 0;
+}
+.app .mixer .cp-dubv2 .dp-soundrow .dbx-menu,
+.app .mixer .cp-dubv2 .dp-soundrow .dbx-pick {
+  width: 100%;
+  height: 22px;
+}
+.app .mixer .cp-dubv2 .dp-soundrow .dbx-pop {
+  z-index: 60;
+  width: 300px;
+  max-height: 440px;
+  border-radius: 6px;
+  translate: -50% 0;
+}
+.app .mixer .cp-dubv2 .dp-soundrow .dbx-pop button {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

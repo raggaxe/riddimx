@@ -266,6 +266,8 @@ export interface DubBoxState {
   followKey: boolean // siren snaps to the key of the playing deck
   slots: ({ name: string; patch: Patch } | null)[] // 4 quick buttons on the mixer, each a whole sound
   slotPlaying: number | null
+  fire2: { name: string; patch: Patch } // the second FIRE key: its own sound, whatever FIRE has
+  fire2Playing: boolean // it has a voice of its own: it sounds over FIRE and the pads
   rehearse: boolean // the Dub Box is heard only in the headphones (to try sounds off-air)
   basePreset: string | null // last preset chosen, for the Repor button
   surprise: Patch | null // the last SURPRISE sound, kept as a temporary preset so FIRE can come back to it
@@ -292,6 +294,8 @@ function restore(): DubBoxState {
     sampler: false,
     slots: ['Classic siren', 'Laser', 'Whoosh', 'Spring'].map((name) => ({ name, patch: FACTORY.find((f) => f.name === name)!.patch })),
     slotPlaying: null,
+    fire2: { name: 'Spring', patch: FACTORY.find((f) => f.name === 'Spring')!.patch },
+    fire2Playing: false,
     rehearse: false,
     basePreset: FACTORY[0].name,
     surprise: null,
@@ -309,6 +313,7 @@ function restore(): DubBoxState {
       ...fresh,
       ...saved,
       slots,
+      fire2: saved.fire2?.patch ? { name: renamed(String(saved.fire2.name)), patch: { ...base, ...saved.fire2.patch } } : fresh.fire2,
       // Before the pads had their own HOLD / LATCH they followed FIRE's.
       padMode: saved.padMode === 'latch' || saved.padMode === 'hold' ? saved.padMode : saved.mode === 'latch' ? 'latch' : 'hold',
       patch: { ...base, ...saved.patch },
@@ -317,6 +322,7 @@ function restore(): DubBoxState {
       throwing: false,
       rehearse: false,
       slotPlaying: null,
+      fire2Playing: false,
     }
   } catch {
     return fresh
@@ -486,6 +492,8 @@ class DubBox extends Store<DubBoxState> {
   private springIr: AudioBuffer
   private noises = new Map<NoiseColor, AudioBuffer>()
   private voice: Sounding | null = null
+  private second: Sounding | null = null // FIRE 2's voice
+  private lead: Patch | null = null // set while the box's one echo is FIRE 2's way (the last key pressed), tail included
   private samples = new Map<string, AudioBuffer>()
   private reversedCache = new Map<string, AudioBuffer>()
   private toMaster: GainNode
@@ -541,7 +549,7 @@ class DubBox extends Store<DubBoxState> {
     this.applyPatch()
     if (this.state.sampler) sampler.route(this.input)
     // Decode every sample in use up front, so the first press already plays.
-    for (const ref of [this.state.patch, ...this.state.user.map((u) => u.patch), ...this.state.slots.map((x) => x?.patch)]) {
+    for (const ref of [this.state.patch, ...this.state.user.map((u) => u.patch), ...this.state.slots.map((x) => x?.patch), this.state.fire2.patch]) {
       if (ref?.sample) void this.ensureSample(ref.sample)
     }
     // Keep the echo on the beat of whatever is playing.
@@ -596,35 +604,85 @@ class DubBox extends Store<DubBoxState> {
     else if (this.state.slotPlaying === index) this.release()
   }
 
+  /** FIRE 2: its own sound and its own voice, with FIRE's hold / latch. It never cuts FIRE or a pad. */
+  fireSecond(down: boolean): void {
+    if (this.state.mode === 'latch') {
+      if (down) this.state.fire2Playing ? this.releaseSecond() : this.triggerSecond()
+    } else if (down) this.triggerSecond()
+    else this.releaseSecond()
+  }
+
   trigger(p: Patch = this.state.patch, slot: number | null = null): void {
     mixer.resume()
-    this.release()
+    this.stopMain()
+    this.lead = null
     this.applyEcho(p)
-    this.retime(p)
-    let sound: Sounding | null
-    if (p.voice === 'siren') sound = this.siren(p)
-    else if (p.voice === 'noise') sound = this.noise(p)
-    else if (p.voice === 'spring') sound = this.springHit(p)
-    else {
-      sound = this.sampleVoice(p)
-      if (!sound) {
-        // Not decoded yet (first use after starting the app): play it as soon as it is ready.
-        const epoch = this.epoch
-        void this.ensureSample(p.sample).then((ok) => ok && epoch === this.epoch && this.trigger(p, slot))
-        return
-      }
-    }
+    const sound = this.sound(p, () => this.trigger(p, slot))
+    if (!sound) return
     this.voice = sound
-    // The spring and one-shot samples play out on their own; the rest sound while held.
-    const sustained = p.voice === 'siren' || p.voice === 'noise' || (p.voice === 'sample' && p.loop)
+    const sustained = DubBox.sustained(p)
     this.set({ playing: sustained && slot === null, slotPlaying: sustained ? slot : null })
   }
 
+  private triggerSecond(): void {
+    mixer.resume()
+    this.stopSecond()
+    const p = this.state.fire2.patch
+    this.lead = p
+    this.applyEcho(p)
+    const sound = this.sound(p, () => this.triggerSecond())
+    if (!sound) return
+    this.second = sound
+    this.set({ fire2Playing: DubBox.sustained(p) })
+  }
+
+  /** The voice a patch makes now. A sample not decoded yet (first use) is played as soon as it is ready. */
+  private sound(p: Patch, again: () => void): Sounding | null {
+    if (p.voice === 'siren') return this.siren(p)
+    if (p.voice === 'noise') return this.noise(p)
+    if (p.voice === 'spring') return this.springHit(p)
+    const sound = this.sampleVoice(p)
+    if (!sound) {
+      const epoch = this.epoch
+      void this.ensureSample(p.sample).then((ok) => ok && epoch === this.epoch && again())
+    }
+    return sound
+  }
+
+  /** The spring and one-shot samples play out on their own; the rest sound while held. */
+  private static sustained(p: Patch): boolean {
+    return p.voice === 'siren' || p.voice === 'noise' || (p.voice === 'sample' && p.loop)
+  }
+
+  /** Lets go of FIRE (or the pad sounding). FIRE 2, if still sounding, has the echo to itself again. */
   release(): void {
+    this.stopMain()
+    if (this.state.fire2Playing && this.second) {
+      this.lead = this.second.patch
+      this.applyEcho(this.lead)
+    }
+  }
+
+  private releaseSecond(): void {
+    this.stopSecond()
+    if ((this.state.playing || this.state.slotPlaying !== null) && this.voice) {
+      this.lead = null
+      this.applyEcho(this.voice.patch)
+    }
+  }
+
+  private stopMain(): void {
     const v = this.voice
     this.voice = null
     if (v) v.stop(this.ctx.currentTime)
     if (this.state.playing || this.state.slotPlaying !== null) this.set({ playing: false, slotPlaying: null })
+  }
+
+  private stopSecond(): void {
+    const v = this.second
+    this.second = null
+    if (v) v.stop(this.ctx.currentTime)
+    if (this.state.fire2Playing) this.set({ fire2Playing: false })
   }
 
   /**
@@ -636,7 +694,7 @@ class DubBox extends Store<DubBoxState> {
     this.trigger(p)
     const mine = this.voice
     const restore = () => {
-      if (this.voice && this.voice !== mine) return // the DJ fired something since: theirs now
+      if ((this.voice && this.voice !== mine) || this.state.fire2Playing) return // the DJ fired something since: theirs now
       this.applyEcho(this.state.patch)
     }
     const stop = () => {
@@ -653,7 +711,9 @@ class DubBox extends Store<DubBoxState> {
   panic(): void {
     this.epoch++
     window.clearTimeout(this.aiTimer)
-    this.release()
+    this.stopSecond()
+    this.lead = null
+    this.stopMain()
     if (this.state.throwing) this.throw(false)
     const voices = this.voiceBus
     this.voiceBus = this.ctx.createGain()
@@ -905,6 +965,7 @@ class DubBox extends Store<DubBoxState> {
       lfo.stop()
       tone.disconnect()
       if (this.voice?.frequency === src.playbackRate) this.voice = null
+      if (this.second?.frequency === src.playbackRate) this.second = null
     }
     return {
       kind: 'sample',
@@ -943,16 +1004,29 @@ class DubBox extends Store<DubBoxState> {
 
   /** Makes an audio file of the DJ's the Dub Box voice, keeping it for next time. */
   async loadSampleFile(file: File): Promise<boolean> {
+    const kept = await this.keepFile(file)
+    if (kept) this.useSample(kept.key, kept.name)
+    return !!kept
+  }
+
+  /** The same, onto FIRE 2. */
+  async loadFire2File(file: File): Promise<boolean> {
+    const kept = await this.keepFile(file)
+    if (kept) this.sampleOnFire2(kept.key, kept.name)
+    return !!kept
+  }
+
+  /** An audio file of the DJ's, decoded and kept for next time. */
+  private async keepFile(file: File): Promise<{ key: string; name: string } | null> {
     try {
       const data = await file.arrayBuffer()
       const buffer = await this.ctx.decodeAudioData(data.slice(0))
       const key = 'file:' + crypto.randomUUID()
       await idb('readwrite', (st) => st.put({ name: file.name, data }, key))
       this.samples.set(key, trimmed(this.ctx, buffer))
-      this.useSample(key, file.name.replace(/\.[^.]+$/, ''))
-      return true
+      return { key, name: file.name.replace(/\.[^.]+$/, '') }
     } catch {
-      return false
+      return null
     }
   }
 
@@ -964,26 +1038,37 @@ class DubBox extends Store<DubBoxState> {
 
   private useSample(key: string, name: string): void {
     this.release()
-    const p = this.state.patch
-    const keep = p.voice === 'sample' // already on a sample: keep how it is set up, change only the sound
-    this.updatePatch(
-      keep
-        ? { sample: key, sampleName: name }
-        : {
-            voice: 'sample',
-            sample: key,
-            sampleName: name,
-            pitch: 440,
-            lfoDepth: 0,
-            sweep: 0,
-            attack: 0.003,
-            release: 0.3,
-            loop: false,
-            reverse: false,
-            start: 0,
-            tone: 12000,
-          },
-    )
+    this.updatePatch(DubBox.withSample(this.state.patch, key, name))
+  }
+
+  /** One of the app's sound-system effects on FIRE 2. */
+  async setFire2Sfx(id: string): Promise<void> {
+    const key = 'sfx:' + id
+    if (await this.ensureSample(key)) this.sampleOnFire2(key, sfxLabel(id))
+  }
+
+  private sampleOnFire2(key: string, name: string): void {
+    const p = this.state.fire2.patch
+    this.putFire2({ name, patch: { ...p, ...DubBox.withSample(p, key, name) } })
+  }
+
+  /** What a patch changes to play a sample. Already on a sample: how it is set up stays, only the sound changes. */
+  private static withSample(p: Patch, key: string, name: string): Partial<Patch> {
+    if (p.voice === 'sample') return { sample: key, sampleName: name }
+    return {
+      voice: 'sample',
+      sample: key,
+      sampleName: name,
+      pitch: 440,
+      lfoDepth: 0,
+      sweep: 0,
+      attack: 0.003,
+      release: 0.3,
+      loop: false,
+      reverse: false,
+      start: 0,
+      tone: 12000,
+    }
   }
 
   // ───────────────────────── settings ─────────────────────────
@@ -1142,6 +1227,35 @@ class DubBox extends Store<DubBoxState> {
     this.save()
   }
 
+  /** FIRE 2 gets a preset by name (picked or dragged onto it), or, with no name, the sound FIRE has now. */
+  setFire2(name?: string): void {
+    let fire2: DubBoxState['fire2'] | undefined
+    if (name === undefined) {
+      const { patch, preset } = this.state
+      fire2 = { name: preset ?? (patch.voice === 'sample' && patch.sampleName ? patch.sampleName : 'My sound'), patch }
+    } else if (name === SURPRISE_PRESET) {
+      fire2 = this.state.surprise ? { name, patch: { ...base, ...this.state.surprise } } : undefined
+    } else {
+      const found = [...FACTORY, ...this.state.user].find((x) => x.name === renamed(name))
+      fire2 = found && { name: found.name, patch: { ...base, ...found.patch } }
+    }
+    if (fire2) this.putFire2(fire2)
+  }
+
+  /** Next / previous preset on FIRE 2 (factory first, then the DJ's own). */
+  stepFire2(dir: 1 | -1): void {
+    const all = [...FACTORY, ...this.state.user]
+    const at = all.findIndex((p) => p.name === this.state.fire2.name)
+    this.setFire2(all[at < 0 ? (dir > 0 ? 0 : all.length - 1) : (at + dir + all.length) % all.length].name)
+  }
+
+  private putFire2(fire2: DubBoxState['fire2']): void {
+    this.releaseSecond()
+    if (fire2.patch.sample) void this.ensureSample(fire2.patch.sample)
+    this.set({ fire2 })
+    this.save()
+  }
+
   /** Ensaiar: hear the Dub Box only in the headphones, to try sounds without the crowd hearing. */
   setRehearse(on: boolean): void {
     this.set({ rehearse: on })
@@ -1169,6 +1283,7 @@ class DubBox extends Store<DubBoxState> {
 
   setMode(mode: DubBoxState['mode']): void {
     if (this.state.playing) this.release()
+    if (this.state.fire2Playing) this.releaseSecond()
     this.set({ mode })
     this.save()
   }
@@ -1218,6 +1333,7 @@ class DubBox extends Store<DubBoxState> {
   }
 
   private applyPatch(): void {
+    this.lead = null // editing FIRE 1's sound: the echo follows it
     const p = this.state.patch
     const now = this.ctx.currentTime
     this.applyEcho(p)
@@ -1244,7 +1360,7 @@ class DubBox extends Store<DubBoxState> {
   }
 
   /** Echo time from the BPM of the deck that is playing (louder one wins), or 120 BPM. */
-  private retime(p: Patch = this.voice?.patch ?? this.state.patch): void {
+  private retime(p: Patch = this.lead ?? this.voice?.patch ?? this.state.patch): void {
     const playing = decks.filter((d) => d.get().playing && d.get().bpm).sort((a, b) => b.get().volume - a.get().volume)
     const s = playing[0]?.get()
     const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
@@ -1273,6 +1389,7 @@ class DubBox extends Store<DubBoxState> {
         surprise: this.state.surprise,
         sampler: this.state.sampler,
         slots: this.state.slots,
+        fire2: this.state.fire2,
         basePreset: this.state.basePreset,
       }),
     )
