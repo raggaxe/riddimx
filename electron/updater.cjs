@@ -13,6 +13,9 @@ const crypto = require('node:crypto')
 const { once } = require('node:events')
 const { spawn, execFile } = require('node:child_process')
 const fs = require('node:fs')
+// Electron's fs treats .asar files as folders, so removing an unpacked RiddimX.app (whose Resources hold
+// app.asar) fails with ENOTEMPTY. original-fs sees them as the plain files they are.
+const rawFs = require('original-fs')
 const path = require('node:path')
 
 const REPO = 'raggaxe/riddimx'
@@ -125,7 +128,7 @@ function setupUpdater(win) {
     try {
       send({ status: 'downloading', ...info, progress: 0 })
 
-      await fs.promises.rm(dir, { recursive: true, force: true })
+      await rawFs.promises.rm(dir, { recursive: true, force: true })
       await fs.promises.mkdir(dir, { recursive: true })
       const sumFile = path.join(dir, asset + '.sha256')
       await download(sum.browser_download_url, sumFile, 0)
