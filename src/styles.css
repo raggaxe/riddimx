@@ -18827,8 +18827,8 @@ textarea {
   --aux3: #a58fb6;
   --aux4: #b48a7c;
   /* The framed strip under the tempo fader: a quiet lift from the deck surface (#1a1915). */
-  --pitch-well: color-mix(in srgb, #2a2720 75%, #1a1915);
-  --pitch-well-edge: color-mix(in srgb, #6a6252 75%, #1a1915);
+  --pitch-well: color-mix(in srgb, #2a2720 40%, #1a1915);
+  --pitch-well-edge: color-mix(in srgb, #6a6252 62%, #1a1915);
   --pitch-well-ink: #a49b88;
 }
 .mixer .cp-b.on,
@@ -25947,9 +25947,13 @@ body {
   border: 2px solid transparent;
   border-radius: 50%;
 }
+/* Ready is no longer a circle: a plain green check, so the finished rows go quiet. */
 .proc-dot.done {
-  border-color: var(--ok);
+  border: 0;
+  border-radius: 0;
   background: var(--ok);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.4 6.3l2.4 2.4 4.8-5.2' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
 }
 .proc-dot.processing {
   border: 2.5px solid rgba(242, 194, 48, 0.25);
@@ -25980,6 +25984,10 @@ body {
   padding: 0 12px 0 4px; /* clear of the edge and of an overlay scrollbar */
   text-align: right;
   line-height: 0;
+}
+/* Room for the whole word SOURCE in its header. */
+.library .lib-tracks .c-kind {
+  width: 72px;
 }
 .library tr.played td.c-proc {
   opacity: 1;
@@ -26052,6 +26060,8 @@ body {
 .app .deck.dv2 .pc-fader {
   isolation: isolate;
   grid-template-columns: minmax(0, 1fr) 20px 5px;
+  margin: 4px 0; /* air between the frame and ±range above, the bend arrows below */
+  padding: 11px 0; /* air between the first and last number (and the cap at either end) and the frame */
 }
 .app .deck.dv2 .pc-b .pc-fader {
   grid-template-columns: 5px 20px minmax(0, 1fr);
