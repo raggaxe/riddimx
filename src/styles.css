@@ -2231,31 +2231,6 @@ button.lib-list,
   opacity: 0.45;
 }
 
-/* Waiting for its AI stems: loadable once they are done. */
-.library tbody tr.waiting {
-  opacity: 0.6;
-}
-
-.library .stem-wait {
-  display: inline-block;
-  min-width: 30px;
-  margin-right: 6px;
-  padding: 0 4px;
-  border-radius: 0;
-  font-size: 10px;
-  line-height: 14px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  color: #9aa;
-  background: rgba(255, 255, 255, 0.06);
-  vertical-align: 1px;
-}
-
-.library .stem-wait.on {
-  color: #fff;
-  background: linear-gradient(90deg, rgba(240, 190, 60, 0.55) calc(var(--p) * 100%), rgba(255, 255, 255, 0.06) 0);
-}
-
 /* ───────── Dub Box channel (under the crossfader) ───────── */
 
 .mixer {
@@ -18827,6 +18802,34 @@ textarea {
   --on-c: #f2c230;
   --on-hi: #f7d35f;
   --on-ink: #1a1c1e;
+  /* A function that is on or picked (tabs alone stay solid yellow): see "Navigation tab vs function". */
+  --sel-bg: color-mix(in srgb, #f2c230 16%, #1d1a15);
+  --sel-ring: inset 0 0 0 1px color-mix(in srgb, #f2c230 42%, transparent);
+  --sel-ink: #f7d35f;
+  --sel-sub: #c4a74e;
+  /* Isolator KILL while on: the two ends of its pulse. */
+  --kill-hot: #e0454a;
+  --kill-low: #a92c32;
+  /* Warm keys and fields: Add Music, Make & play, the library search and its summary. */
+  --cream-key: #d8d2c4;
+  --cream-ink: #17140f;
+  --warm-grey: #575046;
+  --warm-grey-hover: #635b50;
+  --warm-grey-edge: #786f61;
+  --field-bg: #39362f;
+  --field-edge: #615a4c;
+  --field-ink: #d0c6b4;
+  --stat-icon: #c9a65a;
+  --stat-ink: #a39b89;
+  /* The four AUX buses, the same on every send, return and number. */
+  --aux1: #c9a46a;
+  --aux2: #8fa9a0;
+  --aux3: #a58fb6;
+  --aux4: #b48a7c;
+  /* The framed strip under the tempo fader: a quiet lift from the deck surface (#1a1915). */
+  --pitch-well: color-mix(in srgb, #2a2720 75%, #1a1915);
+  --pitch-well-edge: color-mix(in srgb, #6a6252 75%, #1a1915);
+  --pitch-well-ink: #a49b88;
 }
 .mixer .cp-b.on,
 .mixer .cp-seg button.on,
@@ -18903,8 +18906,8 @@ textarea {
   width: 7px;
   height: 7px;
   box-sizing: border-box;
-  border: 1.5px solid var(--on-ink);
-  background: color-mix(in srgb, var(--on-ink) calc(var(--gr, 1) * 100%), transparent);
+  border: 1.5px solid var(--on-c);
+  background: color-mix(in srgb, var(--on-c) calc(var(--gr, 1) * 100%), transparent);
   box-shadow: none;
 }
 
@@ -22750,14 +22753,10 @@ button.lv-chip {
 }
 
 /* ═════════ FX tab: the stem desk ═════════
-   Each stem of each deck is a channel strip (sends 1–4, fader + meter, M / S); AUX returns on the right,
-   then the dub scenes. One surface, hairline seams, no boxes inside boxes. AUX are told apart by their
-   number and a quiet tint of their own, never the deck colours or the yellow of a lit key. */
+   Each stem of each deck is a channel strip (sends 1–4, fader + meter, ON/OFF name plate, CUE); AUX
+   returns on the right, then the dub scenes. Flat metal, no boxes inside boxes. Each AUX keeps one
+   quiet colour of its own (--aux1…4) on its number, sends, return lamp and return ring. */
 .app .bottom .desk {
-  --aux1: #c9a46a;
-  --aux2: #8fa9a0;
-  --aux3: #a58fb6;
-  --aux4: #b48a7c;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px 210px;
   min-height: 100%;
@@ -22856,38 +22855,70 @@ button.lv-chip {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Five strips and their printed dB scale. Strips share the rows (subgrid), so the scale, the faders
+   and the plates line up across the deck. */
 .desk-strips {
   display: grid;
-  grid-template-columns: repeat(5, minmax(64px, 1fr));
+  grid-template-columns: 20px repeat(5, minmax(0, 1fr));
+  grid-template-rows: auto minmax(70px, 1fr) auto auto;
+  column-gap: 3px;
+  row-gap: 4px;
   flex: 1;
+  padding-top: 4px;
 }
+.desk-scale {
+  position: relative;
+  grid-column: 1;
+  grid-row: 2;
+}
+.desk-scale > span {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+.desk-scale i {
+  position: absolute;
+  right: 1px;
+  transform: translateY(50%);
+  color: #948c7b;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 9px;
+  font-variant-numeric: tabular-nums;
+}
+/* A short fader has no room for every figure; its tick stays. */
+@container (max-height: 97px) {
+  .desk-scale i:nth-child(5) {
+    display: none;
+  }
+}
+@container (max-height: 62px) {
+  .desk-scale i:nth-child(2),
+  .desk-scale i:nth-child(3) {
+    display: none;
+  }
+}
+/* One channel: a flat strip of metal, parted from the next by a dark seam. */
 .desk-strip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 4px 0;
+  display: grid;
+  grid-row: 1 / span 4;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  justify-items: center;
   min-width: 0;
-}
-.desk-strip + .desk-strip {
-  border-left: 1px solid rgba(255, 255, 255, 0.06);
+  padding: 5px 2px;
+  margin-top: -4px;
+  background: #1e1b16;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 1px 0 0 rgba(255, 255, 255, 0.03), 0 0 0 1px #0b0a08;
 }
 .desk-strip.off {
   opacity: 0.4;
 }
-.desk-name {
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-}
-.desk-strip.muted .desk-name {
-  color: var(--dim);
-  text-decoration: line-through;
-}
 .desk-sends {
   display: grid;
   grid-template-columns: repeat(2, auto);
-  gap: 4px 8px;
+  gap: 3px 8px;
 }
 .app .bottom .desk-send .knob-dial {
   width: 24px;
@@ -22895,31 +22926,43 @@ button.lv-chip {
   padding: 2px;
 }
 .app .bottom .desk-send .knob span {
+  color: var(--aux-c);
   font-size: 9px;
   font-weight: 800;
 }
-.desk-send.aux1 .knob span { color: var(--aux1); }
-.desk-send.aux2 .knob span { color: var(--aux2); }
-.desk-send.aux3 .knob span { color: var(--aux3); }
-.desk-send.aux4 .knob span { color: var(--aux4); }
-.desk-send.aux1 .knob-ring .value { stroke: var(--aux1); }
-.desk-send.aux2 .knob-ring .value { stroke: var(--aux2); }
-.desk-send.aux3 .knob-ring .value { stroke: var(--aux3); }
-.desk-send.aux4 .knob-ring .value { stroke: var(--aux4); }
+.desk-send.aux1, .desk-ret.aux1 { --aux-c: var(--aux1); }
+.desk-send.aux2, .desk-ret.aux2 { --aux-c: var(--aux2); }
+.desk-send.aux3, .desk-ret.aux3 { --aux-c: var(--aux3); }
+.desk-send.aux4, .desk-ret.aux4 { --aux-c: var(--aux4); }
+/* Pointer, arc and passed marks in the bus colour: they light only as far as the value goes. */
+.app .bottom .desk-send .knob-ring .value,
+.app .bottom .desk-ret .knob-ring .value {
+  stroke: var(--aux-c);
+  stroke-width: 1.8;
+  opacity: 1;
+}
+.app .bottom .desk-send .knob-ring .tick.lit,
+.app .bottom .desk-ret .knob-ring .tick.lit {
+  fill: var(--aux-c);
+}
+.app .bottom .desk-send .knob-cap i,
+.app .bottom .desk-ret .knob-cap i {
+  background: var(--aux-c);
+  box-shadow: none;
+}
 .desk-send.empty {
   opacity: 0.3;
 }
 .desk-level {
   display: flex;
   justify-content: center;
-  gap: 8px;
-  flex: 1;
-  min-height: 80px;
+  gap: 7px;
+  min-height: 0;
   width: 100%;
 }
 .desk-fader {
   position: relative;
-  width: 26px;
+  width: 24px;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -22927,36 +22970,47 @@ button.lv-chip {
   outline: 2px solid var(--on-c);
   outline-offset: 2px;
 }
+.desk-tick {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  margin-bottom: -0.5px;
+  background: rgba(255, 255, 255, 0.17);
+}
 .desk-slot {
   position: absolute;
   inset: 0 auto 0 50%;
   width: 4px;
   margin-left: -2px;
   border-radius: 2px;
-  background: #0a0907;
+  background: #070605;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
+/* Console fader cap: aged ivory plastic, finger ridges, a dark reference line across the middle. */
 .desk-cap {
   position: absolute;
-  left: 0;
-  width: 26px;
-  height: 14px;
+  left: 1px;
+  width: 22px;
+  height: 26px;
   border-radius: 3px;
-  background: linear-gradient(#5a554b, #3a362f 45%, #2a2721 55%, #4a453c);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-}
-.desk-cap::after {
-  content: '';
-  position: absolute;
-  inset: 6px 3px auto;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.55);
+  background:
+    linear-gradient(#4a3d28, #4a3d28) center / 100% 2px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 3px, rgba(92, 74, 44, 0.34) 3px 4px) center 2px / 14px 8px no-repeat,
+    repeating-linear-gradient(to top, transparent 0 3px, rgba(92, 74, 44, 0.34) 3px 4px) center calc(100% - 2px) / 14px 8px no-repeat,
+    #d9ceb0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 252, 238, 0.85),
+    inset 0 -3px 0 #b3a582,
+    inset 1px 0 0 rgba(255, 252, 238, 0.4),
+    inset -1px 0 0 rgba(92, 74, 44, 0.35),
+    0 3px 5px rgba(0, 0, 0, 0.7);
 }
 .desk-meter {
   position: relative;
   width: 4px;
   border-radius: 2px;
-  background: #0a0907;
+  background: #070605;
   overflow: hidden;
 }
 .desk-meter i {
@@ -22967,10 +23021,74 @@ button.lv-chip {
   background: linear-gradient(to top, #4fae6a 0%, #4fae6a 70%, #d9b03a 85%, #e5484d 100%);
   background-size: 100% 100%;
 }
-.desk-ms {
-  display: flex;
-  gap: 4px;
-  padding-bottom: 4px;
+/* The stem's name: a small backlit acrylic plate that is also the channel's ON / OFF switch. */
+.app .bottom .desk-plate {
+  width: min(100%, 68px);
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: #121110;
+  box-shadow: inset 0 0 0 1px #34302a, inset 0 2px 0 rgba(255, 255, 255, 0.03);
+  color: #7f786a;
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.app .bottom .desk-plate.lit {
+  background: #463a17;
+  box-shadow: inset 0 0 0 1px rgba(242, 194, 48, 0.58), inset 0 0 9px rgba(247, 211, 95, 0.28), inset 0 1px 0 rgba(255, 244, 200, 0.22);
+  color: #ffe188;
+  text-shadow: 0 0 6px rgba(247, 211, 95, 0.55);
+}
+/* CUE: smaller and quieter than the plate; lit like any function that is on, with a firmer edge. */
+.app .bottom .desk-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: clamp(44px, 62%, 48px);
+  height: 16px;
+  padding: 0;
+  border: 1px solid #3b362d;
+  border-radius: 4px;
+  background: transparent;
+  color: #9d9483;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.desk-cue svg {
+  width: 9px;
+  height: 9px;
+}
+.app .bottom .desk-cue.lit {
+  border-color: var(--sel-ink);
+  background: var(--sel-bg);
+  color: var(--sel-ink);
+}
+.app .bottom .desk-plate:not(:disabled):active,
+.app .bottom .desk-cue:not(:disabled):active {
+  scale: 0.95;
+}
+.app .bottom .desk-plate:disabled,
+.app .bottom .desk-cue:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  .app .bottom .desk-plate:not(:disabled):hover {
+    filter: brightness(1.18);
+  }
+  .app .bottom .desk-cue:not(:disabled):not(.lit):hover {
+    border-color: #5a5345;
+    color: var(--text);
+  }
 }
 .desk-key {
   min-width: 24px;
@@ -23040,16 +23158,12 @@ button.lv-chip {
   height: 7px;
   border-radius: 50%;
   background: var(--aux-c);
-  opacity: 0.35;
+  opacity: 0.7;
 }
 .desk-ret.live .desk-ret-name i {
   opacity: 1;
   box-shadow: 0 0 6px var(--aux-c);
 }
-.desk-ret.aux1 { --aux-c: var(--aux1); }
-.desk-ret.aux2 { --aux-c: var(--aux2); }
-.desk-ret.aux3 { --aux-c: var(--aux3); }
-.desk-ret.aux4 { --aux-c: var(--aux4); }
 .desk-ret.empty .desk-ret-name {
   color: var(--dim);
 }
@@ -23080,7 +23194,138 @@ button.lv-chip {
 }
 /* The dub column keeps its look beside the desk. */
 .app .bottom .desk .plg2-dub {
-  padding: 0 12px;
+  gap: 9px;
+  padding: 0 4px 0 12px;
+}
+.app .bottom .desk .plg2-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 -3px;
+}
+.app .bottom .desk .plg2-head > b {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.app .bottom .desk .plg2-sub {
+  flex: 1;
+}
+/* The DUB lamp: ON or OFF, spelled out. */
+.plg2-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: #121110;
+  box-shadow: inset 0 0 0 1px #34302a;
+  color: #8a8373;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.plg2-state i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #45403a;
+}
+.plg2-state.on {
+  background: var(--sel-bg);
+  box-shadow: var(--sel-ring);
+  color: var(--sel-ink);
+}
+.plg2-state.on i {
+  background: var(--on-c);
+  box-shadow: 0 0 6px rgba(242, 194, 48, 0.8);
+}
+/* SCENES and AI DUB: two titled groups, each under its own seam. */
+.app .bottom .desk .plg2-group {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+.app .bottom .desk .plg2-group > small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px;
+  color: #b0a794;
+}
+.plg2-group > small svg {
+  width: 11px;
+  height: 11px;
+}
+.app .bottom .desk .plg2-group .plg2-grid {
+  gap: 5px;
+}
+/* Flat hardware keys: a lit top edge, a shaded lip underneath. */
+.app .bottom .desk .plg2-group .plg2-key {
+  height: 26px;
+  background: #282520;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), inset 0 -2px 0 rgba(0, 0, 0, 0.38), 0 0 0 1px #0b0a08, 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+@media (hover: hover) {
+  .app .bottom .desk .plg2-group .plg2-key:not(.on):not(:disabled):hover {
+    background: #322e27;
+  }
+}
+/* Laptop heights (1280×800): the whole desk, returns and dub column still fit without scrolling. */
+@media (max-height: 850px) {
+  .app .bottom .desk {
+    padding-top: 5px;
+    padding-bottom: 4px;
+  }
+  .app .bottom .desk .desk-head,
+  .app .bottom .desk .plg2-head {
+    min-height: 19px;
+    margin-bottom: 3px;
+  }
+  .app .bottom .desk .desk-deckhead {
+    padding-bottom: 2px;
+  }
+  .app .bottom .desk .desk-strips {
+    row-gap: 3px;
+  }
+  .app .bottom .desk .desk-strip {
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+  .app .bottom .desk .desk-sends {
+    gap: 1px 8px;
+  }
+  .app .bottom .desk-send .knob {
+    gap: 0;
+  }
+  .app .bottom .desk-send .knob-dial {
+    width: 21px;
+    height: 21px;
+  }
+  .app .bottom .desk-send .knob > span {
+    line-height: 10px;
+  }
+  .app .bottom .desk .desk-ret {
+    padding: 2px 0 12px;
+  }
+  .app .bottom .desk .plg2-dub {
+    gap: 5px;
+  }
+  .app .bottom .desk .plg2-head {
+    margin-bottom: -2px;
+  }
+  .app .bottom .desk .plg2-group {
+    padding-top: 5px;
+  }
+  .app .bottom .desk .plg2-group > small {
+    margin-bottom: 4px;
+  }
+  .app .bottom .desk .plg2-group .plg2-key {
+    height: 22px;
+  }
 }
 
 /* ── The decks and mixer never get shorter than they need (STAGE_MIN in ui.ts; +24 in Pro for the pad
@@ -23121,8 +23366,16 @@ button.lv-chip {
   grid-template-columns: minmax(0, 1fr) 300px 190px;
 }
 .desk-ret-top {
-  grid-template-columns: 46px minmax(72px, 1fr) 46px auto auto;
+  grid-template-columns: 46px minmax(72px, 1fr) 46px 40px 40px;
   gap: 6px;
+}
+.app .bottom .desk .desk-ret-top .knob > span {
+  color: #a29a89;
+}
+.desk-ret-top > .desk-key {
+  width: 40px;
+  height: 22px;
+  padding: 0;
 }
 .desk-ret-top .knob {
   width: 46px;
@@ -24938,23 +25191,116 @@ body {
   font-size: 0;
 }
 
-/* ═════════ Picked option vs lit key ═════════
-   Solid yellow is for what is ON (tabs, playing keys, KILL…). A picked option in a segmented choice
-   (SOUNDS / SAMPLER, HOLD / LATCH, DJ / PRO…) is a quiet amber tint with amber text, so the page shows
-   one bright tab and the choices read as settings, not as alarms. */
+/* ═════════ Navigation tab vs function that is on ═════════
+   Solid yellow is only for the tabs (bottom pages, MIXER / DUB / FX / MIC): where you are. Any function
+   that is on or picked (keys, presets, toggles, menus) is a dark key with a quiet gold tint, a gold
+   edge and gold text. One list, so every such control reads the same. Deck units keep their deck
+   colour, KILL pulses red, and kind colours (hot cues, deck letters) are not touched.
+   :not(#x) only lifts these over the page rules above, whatever their length. */
 .app .cp-seg button.on:not(#x),
 .app .seg button.on:not(#x),
 .app .tb-mode button.on:not(#x),
 .app .cp-seg button[aria-checked='true']:not(#x),
-.app .seg button[aria-checked='true']:not(#x) {
-  background: color-mix(in srgb, #f2c230 16%, #1d1a15);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 42%, transparent);
-  color: #f7d35f;
+.app .seg button[aria-checked='true']:not(#x),
+.mixer .cp-b.on:not(.cp-deckfx *):not(#x),
+.mixer .cp-fxpick button.on:not(.cp-deckfx *):not(#x),
+.mixer .mx-drop.on:not(#x),
+.mx-dyn-btn.on:not(#x),
+.mx-talk.on:not(#x),
+.mx-tr-quant.on:not(#x),
+.mx-autorow .mx-autocap.on:not(#x),
+.md-pfl.on:not(#x),
+.md-lufskey.on:not(#x),
+.md-gear.on:not(#x),
+.dk-fx-gear.on:not(#x),
+.topbar .tb-gear.on:not(#x),
+.tb-notes-btn.on:not(#x),
+.tb-pop button.on:not(#x),
+.set-widget button.on:not(#x),
+.lv-btn.on:not(#x),
+.lv-chip.on:not(#x),
+.gp-key.on:not(#x),
+.ph-where button.on:not(#x),
+.app .btn.on:not(.deck *):not(#x),
+.cp-dub .cp-engine-key.on:not(#x),
+.centre-dub .cp-dub .cp-big > .cp-drop.on:not(#x),
+.centre-dub .cp-dub .cp-big > .cp-fxb.on:not(#x),
+.centre-dub .cp-dub .cp-sound.on:not(#x),
+.cp-dubv2 .dp-key.on:not(#x),
+.cp-dubv2 .dp-pad.on:not(#x),
+.engine-panel .engine-body button.on:not(#x),
+.engine-panel .engine-body button[aria-checked='true']:not(#x),
+.sampler .sample.playing:not(#x),
+.sampler .sfx.on:not(#x),
+.sp-banks button.on:not(#x),
+.dbp button.on:not(#x),
+.dbp .sub-tabs button[aria-selected='true']:not(#x),
+.echo-panel button.on:not(#x),
+.app .dr button.now:not(#x),
+.app .dr button.on:not(#x),
+.mf2 .mf2-presets button.now:not(#x),
+.mf2 .mf2-gain button.on:not(#x),
+.plg2-pick-list button.on:not(#x),
+.plg2-key.on:not(#x),
+.desk-key.on:not(#x) {
+  background: var(--sel-bg);
+  border-color: transparent;
+  box-shadow: var(--sel-ring);
+  color: var(--sel-ink);
 }
 .app .cp-seg button.on:not(#x) svg,
 .app .seg button.on:not(#x) svg,
 .app .tb-mode button.on:not(#x) svg {
-  color: #f7d35f;
+  color: var(--sel-ink);
+}
+/* Words inside a lit pad had dark ink for the old solid fill. */
+.centre-dub .cp-dub .cp-sound.on:not(#x) span,
+.cp-dubv2 .dp-pad.on:not(#x) span {
+  color: var(--sel-ink);
+}
+.centre-dub .cp-dub .cp-sound.on:not(#x) small,
+.cp-dubv2 .dp-pad.on:not(#x) small {
+  color: var(--sel-sub);
+}
+.app .sampler .sample.playing:not(#x) * {
+  color: var(--sel-ink) !important;
+}
+
+/* An isolator KILL that is on: red, breathing between two reds, so it never reads as off. */
+.mx-kill.on:not(#x),
+.md-kill.on:not(#x),
+.mx-isocol .mx-kill.on:not(#x) {
+  background: var(--kill-hot);
+  border-color: var(--kill-hot);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 11px rgba(229, 72, 77, 0.55);
+  color: #fff;
+  animation: kill-pulse 1.2s ease-in-out infinite;
+}
+@keyframes kill-pulse {
+  50% {
+    background-color: var(--kill-low);
+    border-color: var(--kill-low);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 3px rgba(229, 72, 77, 0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mx-kill.on:not(#x),
+  .md-kill.on:not(#x),
+  .mx-isocol .mx-kill.on:not(#x) {
+    animation: none;
+  }
+}
+
+/* Drops: the one main action is a warm grey key with light text. */
+.app .dr .dr-make:not(.on):not(#x) {
+  background: var(--warm-grey);
+  box-shadow: inset 0 0 0 1px var(--warm-grey-edge), inset 0 2px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #f6f1e4;
+}
+@media (hover: hover) {
+  .app .dr .dr-make:not(.on):not(:disabled):not(#x):hover {
+    background: var(--warm-grey-hover);
+  }
 }
 
 /* ═════════ DUB page: wider, closer to the master; monitoring beside the knobs ═════════ */
@@ -25365,4 +25711,398 @@ body {
   padding-left: 4px;
   padding-right: 4px;
   letter-spacing: 0.04em;
+}
+
+/* ═════════ Importing music (ADD MUSIC, empty library, drop area) and processing circles ═════════ */
+
+/* The first thing a new DJ does: a warm white key, the brightest in the library. */
+.btn.lib-add:not(#x) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--cream-key);
+  border-radius: 6px;
+  background: var(--cream-key);
+  color: var(--cream-ink);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.btn.lib-add:not(#x):hover:not(:disabled) {
+  background: #e6e0d3;
+}
+.btn.lib-add svg {
+  width: 11px;
+  height: 11px;
+}
+.lib-start .btn.lib-add.big:not(#x) {
+  height: 44px;
+  padding: 0 34px;
+  font-size: 15px;
+}
+.lib-start .btn.lib-add.big svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* The library's bar on the tab row: separator, Add Music, search, Suggest, summary. One row, always. */
+.tab-tools .lib-bar.lib-top {
+  flex-wrap: nowrap;
+  gap: 8px;
+  height: 28px;
+}
+.lib-top .lib-sep {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin-right: 2px;
+  background: #4a4437;
+}
+/* Add Music and Suggest: one size. */
+.tab-tools .lib-top .btn.lib-add:not(#x),
+.tab-tools .lib-top .btn.lib-suggest:not(#x) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 108px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.tab-tools .lib-top .lib-search {
+  flex: 1 1 0;
+  min-width: 96px;
+  max-width: none;
+  height: 28px;
+  padding: 0 10px;
+  gap: 8px;
+  border: 1px solid var(--field-edge);
+  border-radius: 6px;
+  background: var(--field-bg);
+  color: var(--field-ink);
+}
+.tab-tools .lib-top .lib-search:focus-within {
+  border-color: #8a8069;
+}
+.tab-tools .lib-top .lib-search svg {
+  display: block;
+  flex: none;
+}
+.tab-tools .lib-top .lib-search input {
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: #f1ebdd;
+  font-size: 11px;
+  line-height: 26px;
+  text-overflow: ellipsis;
+}
+.tab-tools .lib-top .lib-search input::placeholder {
+  color: var(--field-ink);
+  opacity: 1;
+}
+.tab-tools .lib-top .lib-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 6px;
+  color: var(--stat-ink);
+  font-size: 10.5px;
+  line-height: 1;
+}
+.lib-count .lib-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.lib-count .lib-stat svg {
+  width: 12px;
+  height: 12px;
+  color: var(--stat-icon);
+}
+.lib-count .lib-stat.busy {
+  gap: 10px;
+}
+/* Less room: the summary stays, everything around it tightens. */
+@media (max-width: 1359px) {
+  .bottom .tabs .tab {
+    padding: 0 6px;
+  }
+  .tab-tools:has(.lib-top) {
+    margin-left: 4px;
+  }
+  .tab-tools .lib-bar.lib-top {
+    gap: 6px;
+  }
+  .tab-tools .lib-top .btn.lib-add:not(#x),
+  .tab-tools .lib-top .btn.lib-suggest:not(#x) {
+    width: 94px;
+    font-size: 10px;
+  }
+  .tab-tools .lib-top .lib-count {
+    display: flex;
+    gap: 8px;
+    margin-left: 2px;
+    font-size: 10px;
+  }
+}
+
+/* Empty library: the whole track area is the invitation (and, like the rest of the window, takes drops). */
+.lib-start {
+  container: lib-start / size;
+  flex: 1;
+  min-height: 0;
+  margin: 8px;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  overflow: auto;
+  border: 2px dashed #4a4335;
+  border-radius: 6px;
+  text-align: center;
+}
+.lib-start > * {
+  flex: none;
+}
+.lib-start > svg {
+  width: 44px;
+  height: 44px;
+  color: var(--dim);
+}
+.lib-start strong {
+  font-size: 20px;
+  letter-spacing: 0.01em;
+}
+.lib-start p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--dim);
+  font-size: 11px;
+}
+/* A library dragged short: the drawing, then the words, step aside before the key does. */
+@container lib-start (max-height: 200px) {
+  .lib-start > svg {
+    display: none;
+  }
+}
+@container lib-start (max-height: 120px) {
+  .lib-start > p,
+  .lib-start > strong {
+    display: none;
+  }
+}
+
+/* Files dragged over the window: the whole library says where they can land. */
+.library {
+  position: relative;
+}
+.lib-dropping {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2px dashed var(--text);
+  border-radius: 6px;
+  background: #100e0b;
+  text-align: center;
+  pointer-events: none; /* the drop goes to the library under it */
+}
+.lib-dropping strong {
+  font-size: 24px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lib-dropping span {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+/* Processing circle: 16 px, at the far right of a library row and in the deck's head. */
+.proc {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+.proc-dot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+}
+.proc-dot.done {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.proc-dot.processing {
+  border: 2.5px solid rgba(242, 194, 48, 0.25);
+  border-top-color: #f2c230;
+  border-right-color: #f2c230;
+  animation: proc-spin 0.9s linear infinite;
+}
+.proc-dot.queued {
+  border-color: #7d7563;
+}
+.proc-dot.error {
+  border-color: var(--err);
+  background: var(--err);
+}
+@keyframes proc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proc-dot.processing {
+    animation-duration: 2.4s;
+  }
+}
+.lib-tracks th.c-proc,
+.lib-tracks td.c-proc {
+  width: 36px;
+  padding: 0 12px 0 4px; /* clear of the edge and of an overlay scrollbar */
+  text-align: right;
+  line-height: 0;
+}
+.library tr.played td.c-proc {
+  opacity: 1;
+}
+/* A row that cannot be played stays dim, but its red circle does not. */
+.library tbody tr.stale {
+  opacity: 1;
+}
+.library tbody tr.stale td:not(.c-proc) {
+  opacity: 0.45;
+}
+
+.proc-tip {
+  position: fixed;
+  z-index: 400;
+  min-width: 150px;
+  max-width: 230px;
+  padding: 7px 10px;
+  border: 1px solid #3a352a;
+  border-radius: 6px;
+  background: #1b1813;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+  transform: translate(-100%, -50%);
+}
+.proc-tip.right {
+  transform: translate(0, -50%);
+}
+/* On the deck: on the line above the title, without making the head taller. */
+.deck .deck-title .proc {
+  display: inline-grid;
+  margin: -3px 0 -3px 6px;
+  overflow: visible;
+}
+.proc-tip p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 2px 0;
+}
+.proc-tip .proc-dot {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+.proc-tip b {
+  min-width: 36px;
+}
+.proc-tip span {
+  margin-left: auto;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.proc-tip small {
+  display: block;
+  margin-top: 4px;
+  color: var(--err);
+  font-size: 10px;
+}
+
+/* ═════════ Tempo fader strip ═════════
+   The tempo slot and its scale sit on a framed strip, so they can't be taken for the channel volume
+   beside them. Only the fader: readout, range, bend and KEY stay on the deck surface. Drawn behind,
+   5 px wider than the column on each side, so the column itself keeps its size. */
+.app .deck.dv2 .pc-fader {
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1fr) 20px 5px;
+}
+.app .deck.dv2 .pc-b .pc-fader {
+  grid-template-columns: 5px 20px minmax(0, 1fr);
+}
+.app .deck.dv2 .pc-fader::before {
+  content: '';
+  position: absolute;
+  inset: 0 -5px;
+  z-index: -1;
+  border: 1px solid var(--pitch-well-edge);
+  border-radius: 6px;
+  background: var(--pitch-well);
+  pointer-events: none;
+}
+.app .deck.dv2 .pc-scale span:not(.zero) b {
+  color: var(--pitch-well-ink);
+}
+/* Numbers: a 5 px mark, 2 px of air, then the number; the widest (−50) still clears the frame. */
+.app .deck.dv2 .pc-scale span.major::after {
+  width: 5px;
+}
+.app .deck.dv2 .pc-scale b {
+  right: 7px;
+}
+.app .deck.dv2 .pc-b .pc-scale b {
+  right: auto;
+  left: 7px;
+}
+/* − and + lifted onto the line of their mark. */
+.app .deck.dv2 .pc-scale b i {
+  position: relative;
+  top: -0.5px;
+  margin-right: -0.5px;
+  font-style: normal;
+}
+
+/* ═════════ Top bar, right half ═════════
+   From just past the bar counter (centred on the bar) to the edge: the busy line takes what the controls
+   leave, so it never runs under the counter or the controls. */
+.app .topbar .tb-end {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% + 68px);
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.app .topbar .tb-end .tb-status {
+  justify-content: safe center;
+  overflow: hidden;
 }

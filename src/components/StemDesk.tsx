@@ -10,6 +10,23 @@ import { RIDDIM_PADS, riddimOn, riddimPad } from '../padmode'
 const pct = (v: number) => Math.round(v * 100) + '%'
 const STEM_NAME: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HATS' }
 
+const CAP = 26 // height of the fader cap, as in .desk-cap
+/** A point of the fader's travel, measured to the middle of the cap. */
+const capAt = (value: number) => `calc(${value * 100}% - ${value * CAP}px + ${CAP / 2}px)`
+/** The printed scale. A stem fader is a plain gain from silence to full, so its top is 0 dB. */
+const DB_MARKS = ['0', '−3', '−6', '−12', '−18', '−∞'].map((label) => ({
+  label,
+  at: label === '−∞' ? 0 : Math.pow(10, Number(label.replace('−', '-')) / 20),
+}))
+
+const headphones = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M2.8 10V8a5.2 5.2 0 0110.4 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <rect x="2" y="9" width="3.4" height="5" rx="1.4" fill="currentColor" />
+    <rect x="10.6" y="9" width="3.4" height="5" rx="1.4" fill="currentColor" />
+  </svg>
+)
+
 /** Vertical channel fader: drag, arrows for fine steps, double-click back to full. */
 function Fader({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const track = useRef<HTMLDivElement>(null)
@@ -39,8 +56,11 @@ function Fader({ value, onChange, label }: { value: number; onChange: (v: number
         if (e.key === 'ArrowDown') onChange(clamp(value - 0.025, 0, 1))
       }}
     >
+      {DB_MARKS.map((m) => (
+        <i key={m.label} className="desk-tick" style={{ bottom: capAt(m.at) }} aria-hidden="true" />
+      ))}
       <i className="desk-slot" aria-hidden="true" />
-      <b className="desk-cap" style={{ bottom: `calc(${value * 100}% - ${value * 14}px)` }} aria-hidden="true" />
+      <b className="desk-cap" style={{ bottom: `calc(${value * 100}% - ${value * CAP}px)` }} aria-hidden="true" />
     </div>
   )
 }
@@ -52,16 +72,16 @@ function Send({ i, deck, stem }: { i: number; deck: 'A' | 'B'; stem: Stem }) {
   return <Knob label={String(i + 1)} value={value} min={0} max={1} reset={0} format={pct} onChange={(v) => plugin.setSend(i, deck, stem, v)} />
 }
 
-/** One stem of one deck: its sends into the four AUX, its level, mute and headphone cue. */
+/** One stem of one deck: its sends into the four AUX, its level, the ON/OFF name plate and headphone cue. */
 function Strip({ deck, stem, meter }: { deck: Deck; stem: Stem; meter: (el: HTMLElement | null) => void }) {
   const s = useStore(deck)
   const p = useStore(plugin)
   const d = deck.name as 'A' | 'B'
   const can = deck.canStems
   const muted = !s.stems[stem]
+  const cued = s.stemCue === stem
   return (
-    <div className={'desk-strip' + (can ? '' : ' off') + (muted ? ' muted' : '')} aria-label={'Deck ' + d + ' ' + STEM_NAME[stem]}>
-      <b className="desk-name">{STEM_NAME[stem]}</b>
+    <div className={'desk-strip' + (can ? '' : ' off') + (muted ? ' muted' : '')} role="group" aria-label={'Deck ' + d + ' ' + STEM_NAME[stem]}>
       <div className="desk-sends" role="group" aria-label={STEM_NAME[stem] + ' sends'}>
         {p.aux.map((aux, i) => (
           <div key={i} className={'desk-send aux' + (i + 1) + (aux.fx === 'none' ? ' empty' : '')}>
@@ -75,26 +95,28 @@ function Strip({ deck, stem, meter }: { deck: Deck; stem: Stem; meter: (el: HTML
           <i ref={meter} />
         </span>
       </div>
-      <div className="desk-ms">
-        <button
-          className={'desk-key m' + (muted ? ' on' : '')}
-          aria-pressed={muted}
-          disabled={!can}
-          onClick={() => deck.toggleStem(stem)}
-          title={muted ? STEM_NAME[stem] + ' is muted: click to bring it back' : 'Mute ' + STEM_NAME[stem] + ' (same as the deck pad)'}
-        >
-          M
-        </button>
-        <button
-          className={'desk-key s' + (s.stemCue === stem ? ' on' : '')}
-          aria-pressed={s.stemCue === stem}
-          disabled={!can}
-          onClick={() => deck.cueStem(stem)}
-          title={'Listen to ' + STEM_NAME[stem] + ' alone in the headphones (the public does not hear it)'}
-        >
-          S
-        </button>
-      </div>
+      {/* The name plate is the channel's switch: lit = playing, dark = muted. */}
+      <button
+        className={'desk-plate' + (can && !muted ? ' lit' : '')}
+        aria-pressed={!muted}
+        aria-label={'Deck ' + d + ' ' + STEM_NAME[stem] + ' channel on'}
+        disabled={!can}
+        onClick={() => deck.toggleStem(stem)}
+        title={muted ? STEM_NAME[stem] + ' is off: click to bring it back' : STEM_NAME[stem] + ' is on: click to mute it (same as the deck pad)'}
+      >
+        {STEM_NAME[stem]}
+      </button>
+      <button
+        className={'desk-cue' + (cued ? ' lit' : '')}
+        aria-pressed={cued}
+        aria-label={'Deck ' + d + ' ' + STEM_NAME[stem] + ' headphone cue'}
+        disabled={!can}
+        onClick={() => deck.cueStem(stem)}
+        title={'Listen to ' + STEM_NAME[stem] + ' alone in the headphones (the public does not hear it)'}
+      >
+        {headphones}
+        CUE
+      </button>
     </div>
   )
 }
@@ -131,12 +153,21 @@ function DeckStrips({ deck }: { deck: Deck }) {
               title={r.hint + (i < 3 ? '. Press again: the whole track comes back' : '')}
               onClick={() => riddimPad(deck, i)}
             >
-              {r.label}
+              {r.label === 'VERSION' ? 'INST' : r.label}
             </button>
           ))}
         </span>
       </header>
       <div className="desk-strips">
+        <div className="desk-scale" aria-hidden="true">
+          <span>
+            {DB_MARKS.map((m) => (
+              <i key={m.label} style={{ bottom: capAt(m.at) }}>
+                {m.label}
+              </i>
+            ))}
+          </span>
+        </div>
         {STEMS.map((st) => (
           <Strip key={st} deck={deck} stem={st} meter={(el) => (bars.current[st] = el)} />
         ))}
@@ -209,7 +240,17 @@ function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit
           AUX {i + 1}
         </span>
         <FxPicker i={i} fx={aux.fx} />
-        <Knob label="RETURN" value={aux.ret} min={0} max={1} reset={0.7} format={pct} onChange={(v) => plugin.updateAux(i, { ret: v })} />
+        {/* The ring shows the real return level, from zero; double-click still goes back to 70%. */}
+        <Knob label="RETURN" value={aux.ret} min={0} max={1} reset={0.7} origin={0} format={pct} onChange={(v) => plugin.updateAux(i, { ret: v })} />
+        <button
+          className={'desk-key edit' + (editing ? ' on' : '')}
+          aria-expanded={editing}
+          disabled={empty}
+          onClick={onEdit}
+          title={empty ? 'Pick an effect first' : fx.label + ' settings'}
+        >
+          EDIT
+        </button>
         <button
           className={'desk-key byp' + (!empty && aux.bypass ? ' on' : '')}
           aria-pressed={!!aux.bypass}
@@ -222,15 +263,6 @@ function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit
           }
         >
           BYP
-        </button>
-        <button
-          className={'desk-key edit' + (editing ? ' on' : '')}
-          aria-expanded={editing}
-          disabled={empty}
-          onClick={onEdit}
-          title={empty ? 'Pick an effect first' : fx.label + ' settings'}
-        >
-          EDIT
         </button>
       </div>
       {editing && !empty && (
@@ -264,7 +296,7 @@ function AuxReturns() {
 
 /**
  * The desk (FX tab): each stem of each deck is a channel strip with sends into four AUX, a fader, a
- * meter, mute and a headphone cue; the AUX returns sit on the right, each with an effect that can be
+ * meter, an ON/OFF name plate and a headphone cue; the AUX returns sit on the right, each with an effect that can be
  * swapped. Both decks side by side when they fit; on a narrow window, DECK A / DECK B picks one (it
  * follows the deck on air until one is picked).
  */
@@ -305,7 +337,7 @@ export function StemDesk({ children }: { children?: React.ReactNode }) {
               ))}
             </div>
           )}
-          <span className="desk-legend">sends 1–4 · level · M mute · S headphones</span>
+          <span className="desk-legend">sends 1–4 · level · lit name = channel ON · CUE = headphones only</span>
         </header>
         <div className="desk-decksrow">
           {shown.map((deck) => (

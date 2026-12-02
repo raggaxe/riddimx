@@ -99,9 +99,9 @@ export function App() {
           {tabButton('library', 'Library')}
           {tabButton('sampler', 'Sampler')}
           {tabButton('dubbox', 'Dub Box')}
-          {tabButton('echo', 'Tape echo')}
+          {tabButton('echo', 'Tape Echo')}
           {tabButton('voice', 'Drops')}
-          {tabButton('plugin', 'Stem mixer')}
+          {tabButton('plugin', 'Stem Mixer')}
           {tabButton('master', 'Master')}
           {tabButton('spotify', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'Download')}

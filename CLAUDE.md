@@ -5,7 +5,7 @@ App de DJ para reggae, dub e sound system (macOS). Electron, React, TypeScript, 
 ## Preparar um computador
 
 1. `npm install`
-2. Modelo de stems em `public/models/htdemucs.onnx` (166 MB, fora do git). Sem ele a separação de stems não roda, e a música só pode ir para o deck depois de separada.
+2. Modelo de stems em `public/models/htdemucs.onnx` (166 MB, fora do git). Sem ele a separação de stems não roda; a música toca com o som original.
    - Com a RiddimX instalada em Aplicativos, dá para copiar de lá:
      ```bash
      mkdir -p public/models && (cd public/models && ../../node_modules/.bin/asar extract-file /Applications/RiddimX.app/Contents/Resources/app.asar dist/models/htdemucs.onnx)
@@ -62,8 +62,9 @@ Desligados no código, ver `docs/ROADMAP.md`: letras (`LYRICS_ON`) e auto dub no
 ## Design
 
 - Teclas com cantos de 6px.
-- Painéis com moldura só no centro do mixer.
+- Painéis com moldura só no centro do mixer. Exceção: a trilha do fader de pitch tem moldura, para não ser confundida com o volume (que fica sem).
 - Deck A vermelho, deck B azul.
-- Pouca cor: teclas neutras, FIRE é a única vermelha, amarelo sólido = ligado ou tocando, âmbar suave = opção escolhida num seletor.
+- Pouca cor: teclas neutras. Amarelo sólido é só das abas de navegação; função ligada ou opção escolhida = tecla escura com dourado discreto (tokens `--sel-*`). Botão novo com estado ligado entra no bloco "Navigation tab vs function that is on" do `styles.css`.
+- Vermelho: FIRE e o KILL do isolador ligado (pulsando).
 - Labels de no mínimo 9px.
 - Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900 e 1280×800).
