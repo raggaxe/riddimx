@@ -217,7 +217,7 @@ export function TopBar() {
           className={'tb-panic' + (pan.busy ? ' busy' : '')}
           onClick={() => void panic.run()}
           disabled={pan.busy}
-          title="PANIC: stops every echo tail and stuck sound, reopens the sound card on the same outputs (fixes a changed sample rate, crackle or silence). The music keeps its place. If the engine is still stuck, the window restarts and the tracks come back on their decks."
+          title="PANIC: cuts every effect, tail and AI move at once (the four AUX stay on BYP until you lift them), then reopens the sound card on the same outputs (fixes a changed sample rate, crackle or silence). The music keeps its place. If the engine is still stuck, the window restarts and the tracks come back on their decks."
         >
           {pan.busy ? 'RESETTING…' : 'PANIC'}
         </button>

@@ -79,7 +79,7 @@ export function AiPanel() {
           </span>
         </div>
         <p className="ap2-hint">
-          Every new track is split as it enters the library, and is only available once its stems are ready. Stems are kept on the Mac: the same track is never split twice.
+          Every new track is split in the background as it enters the library. It plays at once with its original sound, and the deck moves on to the AI stems when they are ready. Stems are kept on the Mac: the same track is never split twice.
         </p>
       </section>
     </div>

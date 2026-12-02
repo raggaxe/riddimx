@@ -2,7 +2,7 @@ import { Store, clamp } from '../store'
 import { mixer } from './mixer'
 import { decks } from './deck'
 import { sampler } from './sampler'
-import { choke } from './choke'
+import { discard, loopCeiling } from './echoloop'
 import { sfx, sfxLabel } from './soundsystem'
 
 /**
@@ -477,9 +477,9 @@ class DubBox extends Store<DubBoxState> {
   private ctx: AudioContext
   private chFilter: BiquadFilterNode
   private echoSend: GainNode
-  private delay: DelayNode
-  private feedbackGain: GainNode
-  private echoDark: BiquadFilterNode
+  private delay!: DelayNode
+  private feedbackGain!: GainNode
+  private echoDark!: BiquadFilterNode
   private springGain: GainNode
   private level: GainNode
   private pflSend: GainNode
@@ -489,6 +489,12 @@ class DubBox extends Store<DubBoxState> {
   private samples = new Map<string, AudioBuffer>()
   private reversedCache = new Map<string, AudioBuffer>()
   private toMaster: GainNode
+  /** Every voice goes in through here; PANIC throws it away, so a sound ringing out stops at once. */
+  private voiceBus: GainNode
+  private mix: GainNode
+  private lowCut: BiquadFilterNode
+  private loop!: { out: GainNode; spring: GainNode; nodes: AudioNode[]; feed: () => void }
+  private epoch = 0 // counts PANICs: a sound still being decoded when one came must not fire
 
   constructor() {
     super(restore())
@@ -503,39 +509,29 @@ class DubBox extends Store<DubBoxState> {
     this.input = gain(1)
     this.chFilter = ctx.createBiquadFilter()
     this.chFilter.type = 'allpass'
-    const mix = gain(1)
+    const mix = (this.mix = gain(1))
     this.level = gain(this.state.level)
     this.meterTap = this.level
+    this.voiceBus = gain(1)
+    this.voiceBus.connect(this.input)
     this.input.connect(this.chFilter)
     this.chFilter.connect(mix)
 
     this.echoSend = gain(0)
-    const lowCut = ctx.createBiquadFilter()
-    lowCut.type = 'highpass'
-    lowCut.frequency.value = 150
-    this.delay = ctx.createDelay(6)
-    this.feedbackGain = gain(0.6)
-    this.echoDark = ctx.createBiquadFilter()
-    this.echoDark.type = 'lowpass'
-    this.echoDark.Q.value = -3 // no resonant bump: the loop must never gain
+    this.lowCut = ctx.createBiquadFilter()
+    this.lowCut.type = 'highpass'
+    this.lowCut.frequency.value = 150
     this.chFilter.connect(this.echoSend)
-    this.echoSend.connect(lowCut)
-    lowCut.connect(this.delay)
-    this.delay.connect(this.echoDark)
-    this.echoDark.connect(this.feedbackGain)
-    this.feedbackGain.connect(this.delay)
-    this.echoDark.connect(mix)
+    this.echoSend.connect(this.lowCut)
 
-    const spring = ctx.createConvolver()
-    spring.buffer = this.springIr
     this.springGain = gain(0)
-    mix.connect(spring)
-    spring.connect(this.springGain)
     this.springGain.connect(this.level)
     mix.connect(this.level)
+    this.buildEcho()
+    this.loop.feed()
     this.toMaster = gain(1)
     this.level.connect(this.toMaster)
-    this.toMaster.connect(mixer.masterGain)
+    this.toMaster.connect(mixer.fxReturn)
 
     this.pflSend = gain(this.state.pfl ? 1 : 0)
     mix.connect(this.pflSend)
@@ -550,6 +546,31 @@ class DubBox extends Store<DubBoxState> {
     }
     // Keep the echo on the beat of whatever is playing.
     window.setInterval(() => this.retime(), 500)
+  }
+
+  /** The echo and the spring of the channel: made at start, and again by PANIC (the old ones thrown away). */
+  private buildEcho(): void {
+    const ctx = this.ctx
+    this.delay = ctx.createDelay(6)
+    this.feedbackGain = ctx.createGain()
+    this.feedbackGain.gain.value = 0
+    this.echoDark = ctx.createBiquadFilter()
+    this.echoDark.type = 'lowpass'
+    this.echoDark.Q.value = -3 // no resonant bump: the loop must never gain
+    const tape = loopCeiling(ctx, 0.9) // long repeats of a loud siren never pile up past this
+    const out = ctx.createGain()
+    const spring = ctx.createConvolver()
+    spring.buffer = this.springIr
+    const springOut = ctx.createGain()
+    const delay = this.delay
+    this.delay.connect(this.echoDark).connect(this.feedbackGain).connect(tape).connect(this.delay)
+    this.echoDark.connect(out).connect(this.mix)
+    spring.connect(springOut).connect(this.springGain)
+    const feed = () => {
+      this.lowCut.connect(delay)
+      this.mix.connect(spring)
+    }
+    this.loop = { out, spring: springOut, nodes: [delay, this.echoDark, this.feedbackGain, tape, spring], feed }
   }
 
   // ───────────────────────── playing ─────────────────────────
@@ -588,7 +609,8 @@ class DubBox extends Store<DubBoxState> {
       sound = this.sampleVoice(p)
       if (!sound) {
         // Not decoded yet (first use after starting the app): play it as soon as it is ready.
-        void this.ensureSample(p.sample).then((ok) => ok && this.trigger(p, slot))
+        const epoch = this.epoch
+        void this.ensureSample(p.sample).then((ok) => ok && epoch === this.epoch && this.trigger(p, slot))
         return
       }
     }
@@ -627,11 +649,31 @@ class DubBox extends Store<DubBoxState> {
   }
   private aiTimer = 0
 
-  /** PANIC: the sound stops, THROW let go, the echo stops repeating. */
+  /** PANIC: the sound cut (not faded out), THROW let go, the echo and the spring emptied. */
   panic(): void {
+    this.epoch++
+    window.clearTimeout(this.aiTimer)
     this.release()
     if (this.state.throwing) this.throw(false)
-    choke(this.feedbackGain.gain, this.ctx)
+    const voices = this.voiceBus
+    this.voiceBus = this.ctx.createGain()
+    this.voiceBus.connect(this.input)
+    discard(this.ctx, [voices], [])
+    const old = this.loop
+    this.lowCut.disconnect()
+    this.mix.disconnect()
+    this.mix.connect(this.level)
+    this.mix.connect(this.pflSend)
+    old.out.disconnect() // at once: while fading it would still be feeding the new spring
+    discard(this.ctx, [old.out, old.spring], old.nodes)
+    this.buildEcho()
+    this.applyEcho(this.state.patch)
+    this.delay.delayTime.value = this.echoSeconds(this.state.patch)
+    // The new echo and spring open a moment later, once the old sound has faded and the channel's filters
+    // have settled: otherwise a high feedback keeps repeating that last fragment after PANIC.
+    const epoch = this.epoch
+    const loop = this.loop
+    window.setTimeout(() => epoch === this.epoch && loop.feed(), 80)
   }
 
   /** Throw: everything goes into the echo while held. */
@@ -685,7 +727,7 @@ class DubBox extends Store<DubBoxState> {
     const tone = this.ctx.createBiquadFilter()
     tone.type = 'lowpass'
     tone.frequency.value = p.tone
-    tone.connect(this.input)
+    tone.connect(this.voiceBus)
     return tone
   }
 

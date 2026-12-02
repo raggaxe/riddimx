@@ -1,7 +1,7 @@
 # Handoff — página DUB (2026-12-02)
 
 Estado do trabalho no centro do mixer (abas MIXER / DUB / FX / MIC) para continuar em outra sessão.
-**Nada disto está commitado** (último commit: `d544fc6 Release 0.7.2`, ainda não enviado com push).
+Está tudo na `main`, no commit `b5c64ce` (posterior ao `Release 0.7.2`). As regras que valem para as duas pessoas estão no `CLAUDE.md`.
 
 ## Como ver
 
@@ -40,9 +40,9 @@ A raiz agora é `.cp cp-dubv2` (antes era `.cp-dub`), porque o `.cp-dub` tem vá
 
 - **DUB FX CHAIN** (DELAY · REVERB · FILTER · CRUSH · SPACE + WET): não existe no engine. Seria trabalho novo em `src/engine/dubbox.ts`: uma cadeia de efeitos no canal da Dub Box depois de `input`, antes do echo e da mola. Também precisa de altura: hoje a página usa cerca de 268 de 276px em 1440×900. Provável que precise tirar altura de outra coisa ou virar um widget.
 - Teste de ouvido no app desktop (Electron) do SURPRISE congelado.
-- Commit / release.
+- Release.
 
-## Outras mudanças não commitadas desta sessão (vão juntas)
+## Outras mudanças da mesma sessão (no mesmo commit)
 
 - **Redesign da página MIXER** (`src/components/MixerDesk.tsx`, novo): DECK A · MASTER · DECK B em canais com moldura, LED meters, LUFS + AUTO LEVEL, fileira de PHONES.
 - **Master estreito** das páginas DUB/FX/MIC: LED L/R centralizado, ícone de fone.

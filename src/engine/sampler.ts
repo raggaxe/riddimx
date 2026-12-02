@@ -186,8 +186,12 @@ class Sampler extends Store<SamplerState> {
     const source = mixer.ctx.createBufferSource()
     source.buffer = buffer
     source.connect(this.out)
+    source.onended = () => this.shouts.delete(source)
+    this.shouts.add(source)
     source.start()
   }
+
+  private shouts = new Set<AudioBufferSourceNode>()
 
   stop(index: number): void {
     const source = this.sources[index]
@@ -200,6 +204,8 @@ class Sampler extends Store<SamplerState> {
 
   /** Silence every pad at once. */
   stopAll(): void {
+    this.shouts.forEach((s) => s.stop())
+    this.shouts.clear()
     for (let i = 0; i < PADS; i++) this.stop(i)
   }
 

@@ -3,6 +3,7 @@ import { AUX_FX, plugin, type AuxFx } from '../engine/plugin'
 import { decks, type Deck } from '../engine/deck'
 import { STEMS, type Stem } from '../engine/stems'
 import { clamp, useStore } from '../store'
+import { useEngineValue } from '../useEngineValue'
 import { Knob } from './Knob'
 import { RIDDIM_PADS, riddimOn, riddimPad } from '../padmode'
 
@@ -44,6 +45,13 @@ function Fader({ value, onChange, label }: { value: number; onChange: (v: number
   )
 }
 
+/** One send knob. It shows what the audio engine has on that send now, so the AI's moves turn it. */
+function Send({ i, deck, stem }: { i: number; deck: 'A' | 'B'; stem: Stem }) {
+  useStore(plugin)
+  const value = useEngineValue(() => plugin.sendNow(i, deck, stem))
+  return <Knob label={String(i + 1)} value={value} min={0} max={1} reset={0} format={pct} onChange={(v) => plugin.setSend(i, deck, stem, v)} />
+}
+
 /** One stem of one deck: its sends into the four AUX, its level, mute and headphone cue. */
 function Strip({ deck, stem, meter }: { deck: Deck; stem: Stem; meter: (el: HTMLElement | null) => void }) {
   const s = useStore(deck)
@@ -57,15 +65,7 @@ function Strip({ deck, stem, meter }: { deck: Deck; stem: Stem; meter: (el: HTML
       <div className="desk-sends" role="group" aria-label={STEM_NAME[stem] + ' sends'}>
         {p.aux.map((aux, i) => (
           <div key={i} className={'desk-send aux' + (i + 1) + (aux.fx === 'none' ? ' empty' : '')}>
-            <Knob
-              label={String(i + 1)}
-              value={p.send[i][d][stem]}
-              min={0}
-              max={1}
-              reset={0}
-              format={pct}
-              onChange={(v) => plugin.setSend(i, d, stem, v)}
-            />
+            <Send i={i} deck={d} stem={stem} />
           </div>
         ))}
       </div>
@@ -192,7 +192,61 @@ function FxPicker({ i, fx }: { i: number; fx: AuxFx }) {
   )
 }
 
-/** Right side: the four AUX returns. Each one: its effect (swap it any time), return level, EDIT for its knobs. */
+/** One AUX return: its effect (swap it any time), return level, BYP, EDIT for its knobs. */
+function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit: () => void }) {
+  const p = useStore(plugin)
+  const aux = p.aux[i]
+  const fx = AUX_FX.find((f) => f.id === aux.fx)!
+  const empty = aux.fx === 'none'
+  const sending = (['A', 'B'] as const).some((d) => STEMS.some((st) => p.send[i][d][st] > 0))
+  // Something going in right now, by the knobs or by a move of the AI.
+  const fed = useEngineValue(() => ((['A', 'B'] as const).some((d) => STEMS.some((st) => plugin.sendNow(i, d, st) > 0.02)) ? 1 : 0)) === 1
+  return (
+    <div className={'desk-ret aux' + (i + 1) + (empty ? ' empty' : '') + (aux.bypass ? ' bypassed' : '') + (fed && !empty && !aux.bypass ? ' live' : '')}>
+      <div className="desk-ret-top">
+        <span className="desk-ret-name">
+          <i aria-hidden="true" />
+          AUX {i + 1}
+        </span>
+        <FxPicker i={i} fx={aux.fx} />
+        <Knob label="RETURN" value={aux.ret} min={0} max={1} reset={0.7} format={pct} onChange={(v) => plugin.updateAux(i, { ret: v })} />
+        <button
+          className={'desk-key byp' + (!empty && aux.bypass ? ' on' : '')}
+          aria-pressed={!!aux.bypass}
+          disabled={empty}
+          onClick={() => plugin.updateAux(i, { bypass: !aux.bypass })}
+          title={
+            aux.bypass
+              ? 'Bypassed: the effect is off and what was ringing in it is gone. Click to bring it back'
+              : 'Bypass: cuts the effect at once, repeats and tail included'
+          }
+        >
+          BYP
+        </button>
+        <button
+          className={'desk-key edit' + (editing ? ' on' : '')}
+          aria-expanded={editing}
+          disabled={empty}
+          onClick={onEdit}
+          title={empty ? 'Pick an effect first' : fx.label + ' settings'}
+        >
+          EDIT
+        </button>
+      </div>
+      {editing && !empty && (
+        <div className="desk-ret-edit" role="group" aria-label={fx.label + ' settings'}>
+          <Knob label={fx.a} value={aux.a} min={0} max={1} reset={0.5} format={fx.fmtA ?? pct} onChange={(v) => plugin.updateAux(i, { a: v })} />
+          <Knob label={fx.b} value={aux.b} min={0} max={1} reset={0.5} format={pct} onChange={(v) => plugin.updateAux(i, { b: v })} />
+          <button className="desk-key" disabled={!sending} onClick={() => plugin.clearSends(i)} title={'Every send into AUX ' + (i + 1) + ' back to zero'}>
+            CLEAR SENDS
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Right side: the four AUX returns. */
 function AuxReturns() {
   const p = useStore(plugin)
   const [edit, setEdit] = useState<number | null>(null)
@@ -201,57 +255,9 @@ function AuxReturns() {
       <header className="desk-head">
         <b>AUX RETURNS</b>
       </header>
-      {p.aux.map((aux, i) => {
-        const fx = AUX_FX.find((f) => f.id === aux.fx)!
-        const empty = aux.fx === 'none'
-        const sending = (['A', 'B'] as const).some((d) => STEMS.some((st) => p.send[i][d][st] > 0))
-        return (
-          <div key={i} className={'desk-ret aux' + (i + 1) + (empty ? ' empty' : '') + (aux.bypass ? ' bypassed' : '') + (sending && !empty && !aux.bypass ? ' live' : '')}>
-            <div className="desk-ret-top">
-              <span className="desk-ret-name">
-                <i aria-hidden="true" />
-                AUX {i + 1}
-              </span>
-              <FxPicker i={i} fx={aux.fx} />
-              <Knob label="RETURN" value={aux.ret} min={0} max={1} reset={0.7} format={pct} onChange={(v) => plugin.updateAux(i, { ret: v })} />
-              {/* Bypass exists on AUX 1 and 2; on 3 and 4 the key is there (off) so every row lines up. */}
-              <button
-                className={'desk-key byp' + (i < 2 && aux.bypass ? ' on' : '')}
-                aria-pressed={i < 2 ? !!aux.bypass : undefined}
-                disabled={i >= 2 || empty}
-                onClick={() => i < 2 && plugin.updateAux(i, { bypass: !aux.bypass })}
-                title={
-                  i >= 2
-                    ? 'Bypass is on AUX 1 and 2'
-                    : aux.bypass
-                      ? 'Bypassed: nothing goes into the effect. Click to bring it back'
-                      : 'Bypass: stop feeding the effect (what is ringing fades out; the effect stays loaded)'
-                }
-              >
-                BYP
-              </button>
-              <button
-                className={'desk-key edit' + (edit === i ? ' on' : '')}
-                aria-expanded={edit === i}
-                disabled={empty}
-                onClick={() => setEdit(edit === i ? null : i)}
-                title={empty ? 'Pick an effect first' : fx.label + ' settings'}
-              >
-                EDIT
-              </button>
-            </div>
-            {edit === i && !empty && (
-              <div className="desk-ret-edit" role="group" aria-label={fx.label + ' settings'}>
-                <Knob label={fx.a} value={aux.a} min={0} max={1} reset={0.5} format={fx.fmtA ?? pct} onChange={(v) => plugin.updateAux(i, { a: v })} />
-                <Knob label={fx.b} value={aux.b} min={0} max={1} reset={0.5} format={pct} onChange={(v) => plugin.updateAux(i, { b: v })} />
-                <button className="desk-key" disabled={!sending} onClick={() => plugin.clearSends(i)} title={'Every send into AUX ' + (i + 1) + ' back to zero'}>
-                  CLEAR SENDS
-                </button>
-              </div>
-            )}
-          </div>
-        )
-      })}
+      {p.aux.map((_, i) => (
+        <AuxReturn key={i} i={i} editing={edit === i} onEdit={() => setEdit(edit === i ? null : i)} />
+      ))}
     </section>
   )
 }

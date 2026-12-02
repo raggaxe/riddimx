@@ -168,6 +168,7 @@ Feita com **Electron**, **React**, **TypeScript** e **Vite**. O áudio é todo e
 ```bash
 npm install
 npm run desktop          # app em modo de desenvolvimento
+npm run desktop:dev      # o mesmo na porta 5174, com a RiddimX instalada aberta
 npm run package          # gera release/RiddimX-darwin-arm64 (Apple Silicon)
 npm run package:intel    # gera release/RiddimX-darwin-x64 (Intel)
 ```
@@ -187,7 +188,7 @@ python3 -m venv .venv-stems
 
 | Função | Motor | Onde está |
 | --- | --- | --- |
-| Stems | Demucs `htdemucs` em ONNX (cada música da biblioteca é separada ao entrar; só fica disponível depois), na GPU (WebGPU) ou na CPU (WebAssembly) | `src/engine/ai/` |
+| Stems | Demucs `htdemucs` em ONNX (cada música é separada em segundo plano ao entrar na biblioteca; até lá toca o som original, e a que vai para um deck passa na frente), na GPU (WebGPU) ou na CPU (WebAssembly) | `src/engine/ai/` |
 | Letras | `whisper.cpp` 1.9.5 compilado para arm64 e x86_64, com Metal | `electron/bin/` |
 
 O modelo de letras (`ggml-large-v3-turbo-q5_0`, 547 MB) é baixado pela própria app, e ela confere o arquivo pelo SHA-256 antes de usar.

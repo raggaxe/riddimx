@@ -108,7 +108,8 @@ async function ensureServer() {
   }
   if (await reachable()) return
   const bin = path.join(__dirname, '..', 'node_modules', '.bin', process.platform === 'win32' ? 'vite.cmd' : 'vite')
-  vite = spawn(bin, [], { cwd: path.join(__dirname, '..'), stdio: 'ignore' })
+  // On the port of ORIGIN, so a VX_ORIGIN run starts its own dev server there.
+  vite = spawn(bin, ['--port', new URL(ORIGIN).port], { cwd: path.join(__dirname, '..'), stdio: 'ignore' })
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => setTimeout(r, 250))
     if (await reachable()) return
@@ -199,14 +200,19 @@ async function saveStems(id, stems, rate) {
   fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(dir, { recursive: true })
   try {
-    for (const name of STEM_NAMES) {
-      const wav = path.join(dir, name + '.wav')
-      fs.writeFileSync(wav, wav16(stems[name], rate))
-      if (process.platform !== 'darwin') continue // no afconvert here: the WAV is kept as it is
-      await run('/usr/bin/afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', wav, path.join(dir, name + '.part')])
-      fs.renameSync(path.join(dir, name + '.part'), path.join(dir, name + '.m4a'))
-      fs.rmSync(wav)
-    }
+    // The four at once: the encoder is one processor core each, so the track is stored that much sooner.
+    const encoded = await Promise.allSettled(
+      STEM_NAMES.map(async (name) => {
+        const wav = path.join(dir, name + '.wav')
+        await fs.promises.writeFile(wav, wav16(stems[name], rate))
+        if (process.platform !== 'darwin') return // no afconvert here: the WAV is kept as it is
+        await run('/usr/bin/afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', wav, path.join(dir, name + '.part')])
+        await fs.promises.rename(path.join(dir, name + '.part'), path.join(dir, name + '.m4a'))
+        await fs.promises.rm(wav)
+      }),
+    )
+    const failed = encoded.find((r) => r.status === 'rejected')
+    if (failed) throw failed.reason
     fs.writeFileSync(path.join(dir, 'model.txt'), STEM_MODEL)
     fs.rmSync(final, { recursive: true, force: true })
     fs.renameSync(dir, final)

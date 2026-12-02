@@ -3,7 +3,7 @@ import { mixer } from './mixer'
 import { decks, type Deck } from './deck'
 import { isolator } from './isolator'
 import { mic } from './mic'
-import { choke } from './choke'
+import { discard, flatFilter, ringOut } from './echoloop'
 
 /**
  * Outboard gear in the rack, on the master: a tape echo with a spring reverb (fed by throws from
@@ -131,18 +131,22 @@ function springImpulse(ctx: BaseAudioContext): AudioBuffer {
 
 class Outboard extends Store<OutboardState> {
   private dampTimer = 0
+  private damping = false
+  private dropTimers: number[] = []
   // tape echo
   private sends: Record<'A' | 'B', GainNode>
   private echoIn: GainNode
-  private delay: DelayNode
-  private tapeIn: WaveShaperNode
-  private toneFilter: BiquadFilterNode
-  private lowCut: BiquadFilterNode
-  private feedbackGain: GainNode
+  private delay!: DelayNode
+  private tapeIn!: WaveShaperNode
+  private toneFilter!: BiquadFilterNode
+  private lowCut!: BiquadFilterNode
+  private feedbackGain!: GainNode
   private wowDepth: GainNode
   private springSend: GainNode
   private springIn: GainNode
   private returnGain: GainNode
+  private springIr: AudioBuffer
+  private loop!: { out: GainNode; springOut: GainNode; nodes: AudioNode[] }
   // weight
   private weightIn: GainNode
   private shelf: BiquadFilterNode
@@ -189,22 +193,6 @@ class Outboard extends Store<OutboardState> {
       d.sendTap.connect(send)
       send.connect(this.echoIn)
     }
-    this.tapeIn = ctx.createWaveShaper()
-    this.tapeIn.curve = tapeCurve()
-    this.delay = ctx.createDelay(4)
-    this.toneFilter = ctx.createBiquadFilter()
-    this.toneFilter.type = 'lowpass'
-    this.lowCut = ctx.createBiquadFilter()
-    this.lowCut.type = 'highpass'
-    this.lowCut.frequency.value = 140
-    this.feedbackGain = ctx.createGain()
-    this.echoIn.connect(this.tapeIn)
-    this.tapeIn.connect(this.delay)
-    this.delay.connect(this.toneFilter)
-    this.toneFilter.connect(this.lowCut)
-    this.lowCut.connect(this.feedbackGain)
-    this.feedbackGain.connect(this.tapeIn)
-
     // Wow and flutter: two slow wobbles on the delay time, like a worn tape.
     const wow = ctx.createOscillator()
     wow.frequency.value = 0.55
@@ -215,7 +203,6 @@ class Outboard extends Store<OutboardState> {
     flutterDepth.gain.value = 0.12
     wow.connect(this.wowDepth)
     flutter.connect(flutterDepth).connect(this.wowDepth)
-    this.wowDepth.connect(this.delay.delayTime)
     wow.start()
     flutter.start()
 
@@ -223,16 +210,9 @@ class Outboard extends Store<OutboardState> {
     this.returnGain = ctx.createGain()
     this.springSend = ctx.createGain()
     this.springIn = ctx.createGain()
-    const spring = ctx.createConvolver()
-    spring.buffer = springImpulse(ctx)
-    const springTone = ctx.createBiquadFilter()
-    springTone.type = 'highpass'
-    springTone.frequency.value = 300
-    this.lowCut.connect(this.returnGain)
-    this.lowCut.connect(this.springSend)
-    this.springSend.connect(this.springIn)
-    this.springIn.connect(springTone).connect(spring).connect(this.returnGain)
-    this.returnGain.connect(mixer.masterGain)
+    this.springIr = springImpulse(ctx)
+    this.returnGain.connect(mixer.fxReturn)
+    this.buildEcho()
 
     // Weight: sub shelf and a bass kill, between the master fader and the compressor.
     this.weightIn = ctx.createGain()
@@ -249,11 +229,71 @@ class Outboard extends Store<OutboardState> {
     isolator.output.connect(mic.duck)
     mixer.insertPreDynamics(this.weightIn, mic.join)
     // The MC's voice has its echo and spring in the mic channel; the spring tank sounds the same.
-    mic.useSpring(spring.buffer!)
+    mic.useSpring(this.springIr)
 
     this.apply()
     // The echo follows the tempo of what is playing.
     window.setInterval(() => this.pushTempo(), 400)
+    // The last deck stopping (or the first one starting) changes how much the echo may repeat.
+    let was = playing()
+    decks.forEach((d) =>
+      d.subscribe(() => {
+        const now = playing()
+        if (now === was) return
+        was = now
+        if (!this.damping) this.pushFeedback()
+      }),
+    )
+  }
+
+  /** The parts of the echo that hold sound: made at start, and again by PANIC (the old ones thrown away). */
+  private buildEcho(): void {
+    const ctx = mixer.ctx
+    this.tapeIn = ctx.createWaveShaper()
+    this.tapeIn.curve = tapeCurve()
+    this.delay = ctx.createDelay(4)
+    this.toneFilter = flatFilter(ctx, 'lowpass', 2000)
+    this.lowCut = flatFilter(ctx, 'highpass', 140)
+    this.feedbackGain = ctx.createGain()
+    this.feedbackGain.gain.value = 0
+    const out = ctx.createGain()
+    const springTone = ctx.createBiquadFilter()
+    springTone.type = 'highpass'
+    springTone.frequency.value = 300
+    const spring = ctx.createConvolver()
+    spring.buffer = this.springIr
+    const springOut = ctx.createGain()
+    this.echoIn.connect(this.tapeIn)
+    this.tapeIn.connect(this.delay)
+    this.delay.connect(this.toneFilter)
+    this.toneFilter.connect(this.lowCut)
+    this.lowCut.connect(this.feedbackGain)
+    this.feedbackGain.connect(this.tapeIn)
+    this.wowDepth.connect(this.delay.delayTime)
+    this.lowCut.connect(out)
+    out.connect(this.returnGain)
+    out.connect(this.springSend)
+    this.springSend.connect(this.springIn)
+    this.springIn.connect(springTone).connect(spring).connect(springOut).connect(this.returnGain)
+    this.loop = { out, springOut, nodes: [this.tapeIn, this.delay, this.toneFilter, this.lowCut, this.feedbackGain, springTone, spring] }
+  }
+
+  /** The echo emptied: what was ringing in the delay line and the spring is gone. */
+  private flushEcho(): void {
+    const old = this.loop
+    this.echoIn.disconnect()
+    this.springSend.disconnect()
+    this.springIn.disconnect()
+    this.wowDepth.disconnect()
+    old.out.disconnect() // at once: while fading it would still be feeding the new spring
+    discard(mixer.ctx, [old.out, old.springOut], old.nodes)
+    this.buildEcho()
+    this.delay.delayTime.value = this.echoTime
+    this.apply()
+  }
+
+  private pushFeedback(timeConstant = 0.03): void {
+    this.feedbackGain.gain.setTargetAtTime(ringOut(this.state.feedback, playing()), mixer.ctx.currentTime, timeConstant)
   }
 
   private persist(): void {
@@ -303,7 +343,7 @@ class Outboard extends Store<OutboardState> {
     const now = mixer.ctx.currentTime
     const to = (p: AudioParam, v: number, tc = 0.03) => p.setTargetAtTime(v, now, tc)
     this.pushTempo()
-    to(this.feedbackGain.gain, s.feedback)
+    this.pushFeedback()
     to(this.toneFilter.frequency, 700 * Math.pow(9000 / 700, s.tone))
     to(this.wowDepth.gain, 0.0004 + s.wobble * 0.0035)
     to(this.springSend.gain, s.spring * 1.4)
@@ -376,18 +416,30 @@ class Outboard extends Store<OutboardState> {
    * Closes the echo tail: the repeats fade out over `seconds` (feedback pulled down), then REPETIR is
    * back where the DJ left it. Used at the end of ECO OUT so the old tune does not keep echoing.
    */
-  /** PANIC: both throws let go, the drop undone, the tape echo stops repeating. */
+  /** PANIC: throws let go, the drop undone, both SENDs closed and the echo and spring emptied. */
   panic(): void {
     for (const d of ['A', 'B'] as const) {
       if (this.barThrow[d].length) this.endBarThrow(d)
       else if (this.state.throwing[d]) this.throw(d, false)
     }
-    this.setKill(false)
-    if (this.state.dropping) this.set({ dropping: false })
+    this.dropTimers.forEach((t) => window.clearTimeout(t))
+    this.dropTimers = []
     window.clearTimeout(this.dampTimer)
-    choke(this.feedbackGain.gain, mixer.ctx)
+    this.damping = false
+    const now = mixer.ctx.currentTime
+    for (const send of Object.values(this.sends)) {
+      send.gain.cancelScheduledValues(now)
+      send.gain.setValueAtTime(0, now)
+    }
+    this.set({ dropping: false, send: { A: 0, B: 0 } })
+    this.setKill(false)
+    this.flushEcho()
   }
 
+  /**
+   * Closes the echo tail: the repeats fade out over `seconds` (feedback pulled down), then FEEDBACK is
+   * back where the DJ left it. Used at the end of ECO OUT so the old tune does not keep echoing.
+   */
   damp(seconds: number): void {
     const now = mixer.ctx.currentTime
     const g = this.feedbackGain.gain
@@ -395,10 +447,12 @@ class Outboard extends Store<OutboardState> {
     g.setValueAtTime(g.value, now)
     g.linearRampToValueAtTime(0.15, now + seconds)
     window.clearTimeout(this.dampTimer)
+    this.damping = true
     this.dampTimer = window.setTimeout(
       () => {
+        this.damping = false
         this.feedbackGain.gain.cancelScheduledValues(mixer.ctx.currentTime)
-        this.feedbackGain.gain.setTargetAtTime(this.state.feedback, mixer.ctx.currentTime, 0.3)
+        this.pushFeedback(0.3)
       },
       (seconds + 2.5) * 1000,
     )
@@ -461,14 +515,16 @@ class Outboard extends Store<OutboardState> {
     const beatLen = beat?.beat ?? 60 / liveBpm()
     const start = beat ? beat.wait : 0
     this.set({ dropping: true })
-    window.setTimeout(() => this.setKill(true), start * 1000)
-    window.setTimeout(
-      () => {
-        this.setKill(false)
-        this.set({ dropping: false })
-      },
-      (start + beatLen * 4) * 1000,
-    )
+    this.dropTimers = [
+      window.setTimeout(() => this.setKill(true), start * 1000),
+      window.setTimeout(
+        () => {
+          this.setKill(false)
+          this.set({ dropping: false })
+        },
+        (start + beatLen * 4) * 1000,
+      ),
+    ]
   }
 
   /** The page a unit sits on. */
@@ -496,6 +552,9 @@ class Outboard extends Store<OutboardState> {
     this.update({ units })
   }
 }
+
+/** Whether any deck is playing: an echo that can run away only does so while there is music. */
+const playing = (): boolean => decks.some((d) => d.get().playing)
 
 /** The deck the crowd hears now: playing and loudest through its fader and the crossfader. */
 export function liveDeck(): Deck | null {

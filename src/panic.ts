@@ -5,6 +5,10 @@ import { dubBox } from './engine/dubbox'
 import { sampler } from './engine/sampler'
 import { mic } from './engine/mic'
 import { autoDub } from './engine/autodub'
+import { plugin } from './engine/plugin'
+import { dubAi } from './engine/dubai'
+import { aiFire } from './engine/aifire'
+import { moves } from './engine/moves'
 import { library } from './library'
 import { Store } from './store'
 
@@ -12,11 +16,13 @@ import { Store } from './store'
  * PANIC: when the sound goes wrong mid-set (an interface that changed sample rate, a stuck echo
  * feeding back, crackle, silence), one press puts the audio engine back the way it was last used.
  *
- * 1. Everything that rings on its own stops: DUB and THROW let go, echo tails cut, Dub Box, sampler
- *    and mic throw silenced, AUTO DUB off.
- * 2. The sound card is closed and opened again on the same outputs, with the same master settings.
+ * 1. Every automation stops first (running transition, AI DUB, AI FIRE, AUTO DUB, the dub scene), so
+ *    nothing rides a control or fires afterwards.
+ * 2. Everything that rings is cut and emptied: the four AUX (left on BYP until the DJ lifts them), deck
+ *    DUB and FX, tape echo (its SENDs closed), Dub Box, sampler and the voice's echo.
+ * 3. The sound card is closed and opened again on the same outputs, with the same master settings.
  *    The music keeps its place.
- * 3. If the engine still does not run, the window restarts and the tracks come back on their decks
+ * 4. If the engine still does not run, the window restarts and the tracks come back on their decks
  *    where they were, stopped, with their CUE.
  */
 type PanicState = { busy: boolean; last: 'ok' | 'restart' | null }
@@ -28,15 +34,25 @@ class Panic extends Store<PanicState> {
     super({ busy: false, last: null })
   }
 
-  async run(): Promise<void> {
-    if (this.state.busy) return
-    this.set({ busy: true })
+  /** Cuts every effect and automation, at once. */
+  private silence(): void {
+    moves.cancel()
+    dubAi.panic()
+    aiFire.cancel()
+    if (autoDub.get().on) autoDub.stop()
     for (const d of decks) d.panic()
+    plugin.panic()
     outboard.panic()
     dubBox.panic()
     sampler.stopAll()
-    if (mic.get().throwing) mic.throwVoice(false)
-    if (autoDub.get().on) autoDub.stop()
+    mic.panic()
+  }
+
+  async run(): Promise<void> {
+    // The effects are cut on every press, even while the sound card from the last one is still reopening.
+    this.silence()
+    if (this.state.busy) return
+    this.set({ busy: true })
     const running = await mixer.reopen()
     if (running) {
       this.set({ busy: false, last: 'ok' })

@@ -213,7 +213,7 @@ export class MasterDynamics {
 }
 
 /** Straight up to 85% of the ceiling, then bends smoothly so nothing passes the ceiling. Input spans -2..2. */
-function softClip(ceiling: number): Float32Array<ArrayBuffer> {
+export function softClip(ceiling: number): Float32Array<ArrayBuffer> {
   const n = 4096
   const curve = new Float32Array(n)
   const knee = ceiling * 0.85
