@@ -26201,3 +26201,45 @@ body {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ═════════ Missing files: a tag on the row, and Relink on the library bar ═════════ */
+
+.lib-count .lib-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid #3a352d;
+  border-radius: 6px;
+  background: #1d1a15;
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lib-count .lib-missing:hover {
+  background: #26221b;
+}
+
+.lib-count .lib-missing svg {
+  width: 12px;
+  height: 12px;
+  color: var(--stat-icon);
+}
+
+.library .lib-miss-tag {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 1px 4px;
+  border: 1px solid #4a443a;
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  vertical-align: 1px;
+}

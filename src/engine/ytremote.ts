@@ -52,6 +52,8 @@ interface DesktopBridge {
   musicScan?(): Promise<MusicScan | null>
   musicPick?(): Promise<MusicScan | null>
   musicForget?(): Promise<MusicScan | null>
+  filesExist?(paths: string[]): Promise<boolean[] | null>
+  relinkPick?(): Promise<{ folder: string; files: { path: string; size: number }[] } | null>
   soundsPick?(): Promise<string[]>
   soundsScan?(folders: string[]): Promise<{ folder: string; missing: boolean; files: string[] }[]>
   dlStart?(url: string): Promise<number | null>

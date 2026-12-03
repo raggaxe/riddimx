@@ -48,6 +48,42 @@ function setupMusicFolder({ app, dialog, ipcMain, win }) {
     if (!answer.canceled && answer.filePaths[0]) fs.writeFileSync(store(), JSON.stringify({ folder: answer.filePaths[0] }))
     return scan()
   })
+  // Library files whose place on disk is known: which of them are still there. Only absolute paths to
+  // audio files are looked at, and only whether they exist.
+  ipcMain.handle('vx:files-exist', async (event, paths) => {
+    if (!ours(event) || !Array.isArray(paths)) return null
+    return Promise.all(
+      paths.slice(0, MAX_FILES).map((p) =>
+        typeof p === 'string' && path.isAbsolute(p) && AUDIO.test(p)
+          ? fs.promises.access(p, fs.constants.R_OK).then(
+              () => true,
+              () => false,
+            )
+          : false,
+      ),
+    )
+  })
+
+  // Relink: the DJ points at the folder the missing tracks moved to (system dialog). Its audio files,
+  // with their sizes, so the page can find each missing track by name.
+  ipcMain.handle('vx:relink-pick', async (event) => {
+    if (!ours(event)) return null
+    const answer = await dialog.showOpenDialog(win, {
+      title: 'Find your missing tracks',
+      message: 'Choose the folder your tracks moved to',
+      buttonLabel: 'Relink',
+      properties: ['openDirectory'],
+    })
+    if (answer.canceled || !answer.filePaths[0]) return null
+    const folder = answer.filePaths[0]
+    const files = []
+    for (const file of await list(folder, 0, [])) {
+      const stat = await fs.promises.stat(file).catch(() => null)
+      if (stat) files.push({ path: file, size: stat.size })
+    }
+    return { folder, files }
+  })
+
   ipcMain.handle('vx:music-forget', (event) => {
     if (!ours(event)) return null
     fs.rmSync(store(), { force: true })

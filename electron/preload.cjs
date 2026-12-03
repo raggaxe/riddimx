@@ -17,6 +17,9 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   musicScan: () => ipcRenderer.invoke('vx:music-scan'),
   musicPick: () => ipcRenderer.invoke('vx:music-pick'),
   musicForget: () => ipcRenderer.invoke('vx:music-forget'),
+  // Library files that moved: which are still on disk, and the folder they moved to (picked by the DJ).
+  filesExist: (paths) => ipcRenderer.invoke('vx:files-exist', paths),
+  relinkPick: () => ipcRenderer.invoke('vx:relink-pick'),
   // Audio files from a direct link (Dropbox, Google Drive, a plain .mp3 / .wav URL) into Music/RiddimX Downloads.
   // My sounds: the DJ's own folders of jingles and effects, used where they are.
   soundsPick: () => ipcRenderer.invoke('vx:sounds-pick'),

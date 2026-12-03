@@ -121,7 +121,7 @@ export function LibraryPanel() {
   // The search bar lives on the tab row (App's #tab-tools), so the list gets that row's height.
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
-  const { entries, lists, error, analyzing, onDeck, played, playedAt, riddims, riddimView, checking } = useStore(library)
+  const { entries, lists, error, analyzing, onDeck, played, playedAt, riddims, riddimView, checking, missing } = useStore(library)
   const riddim = riddims.find((r) => r.key === riddimView) ?? null
   const [renaming, setRenaming] = useState<string | null>(null)
   const bpm = useStore(bpmStore)
@@ -425,6 +425,19 @@ export function LibraryPanel() {
             {hours(total)}
           </span>
         )}
+        {missing.length > 0 && (
+          <button
+            className="lib-missing"
+            onClick={() => void library.relink()}
+            title="Files no longer where they were (moved, renamed or deleted). Relink: choose the folder they moved to, and each track is found there by its file name. Stems, BPM and key are kept."
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path d="M6 1.5l4.8 8.5H1.2z" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+              <path d="M6 5v2.3M6 8.6v.1" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+            </svg>
+            {missing.length} missing · Relink…
+          </button>
+        )}
         {(splitting > 0 || analyzing) && (
           <span className="lib-stat busy">
             {splitting > 0 && <span>{splitting} splitting</span>}
@@ -714,7 +727,9 @@ export function LibraryPanel() {
                       onClick={() => setSelected(entry.id)}
                       onDoubleClick={() => !stale && library.loadFree(entry, deckA, deckB)}
                       title={
-                        stale
+                        library.isMissing(entry)
+                          ? 'Missing: the file is no longer at ' + entry.path + '. Use Relink (library bar) to find it.'
+                          : stale
                           ? 'File with no known location: add it again'
                           : broken
                             ? "Can't be played: the file is damaged or not an audio format the app reads"
@@ -743,6 +758,7 @@ export function LibraryPanel() {
                         className={'c-title' + (!riddim && library.riddimOf(entry.id) ? ' has-riddim' : '')}
                         title={entry.title + (entry.artist ? ' · ' + entry.artist : '')}
                       >
+                        {library.isMissing(entry) && <em className="lib-miss-tag">MISSING</em>}
                         {entry.title}
                         {/* Shown here only when the table is too narrow for its own Artist column. */}
                         {entry.artist && <span className="t-artist"> · {entry.artist}</span>}

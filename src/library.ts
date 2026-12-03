@@ -62,6 +62,7 @@ interface LibraryState {
   progress: Record<string, number> // id → 0..1 of every separation under way (one overtaken by a deck waits)
   stemsWaiting: string[] // ids of files not checked yet or with no stems yet, in order
   stemsUpgrade: string[] // ids of files playing with stems by an older model, to separate again when nothing waits
+  missing: string[] // ids of files no longer where they were on disk (moved, renamed or deleted)
 }
 
 /** Drag type of a library row being dragged onto a deck (the data is the entry id). */
@@ -143,8 +144,13 @@ class Library extends Store<LibraryState> {
       progress: {},
       stemsWaiting: [],
       stemsUpgrade: [],
+      missing: [],
     })
     this.regroup()
+    // Files moved away from where they were: shown as missing until the DJ relinks them. Checked again
+    // whenever the app comes back to the front (the DJ may have just moved a folder back).
+    void this.checkMissing()
+    window.addEventListener('focus', () => void this.checkMissing())
     // The same file on disk listed twice (from before duplicates were checked): the first one stays.
     queueMicrotask(() => {
       const seen = new Set<string>()
@@ -285,9 +291,66 @@ class Library extends Store<LibraryState> {
     return entry.kind === 'local' && this.reachable(entry) && !!desktop?.stemsSave && !entry.stems
   }
 
-  /** The track can be reached: links always; files when open in this session or known on disk. */
+  /** The track can be reached: links always; files when open in this session or still where they were on disk. */
   reachable(entry: Entry): boolean {
-    return entry.kind !== 'local' || !!entry.file || !!entry.path
+    return entry.kind !== 'local' || !!entry.file || (!!entry.path && !this.isMissing(entry))
+  }
+
+  /** A file the library knows by its place on disk, and it is not there any more. */
+  isMissing(entry: Entry): boolean {
+    return entry.kind === 'local' && !entry.file && this.state.missing.includes(entry.id)
+  }
+
+  /** Looks on disk for every file known by its place: the ones no longer there are marked missing. */
+  async checkMissing(): Promise<void> {
+    if (!desktop?.filesExist) return
+    const local = this.state.entries.filter((e) => e.kind === 'local' && e.path && !e.file)
+    const there = await desktop.filesExist(local.map((e) => e.path!)).catch(() => null)
+    if (!there) return
+    const missing = local.filter((_, i) => !there[i]).map((e) => e.id)
+    if (missing.join() !== this.state.missing.join()) this.set({ missing })
+  }
+
+  /**
+   * Relink: the DJ picks the folder the missing files moved to (subfolders too). Each missing file is
+   * found there by its file name; when several have that name, the one of the same size. Stems, BPM and
+   * key are kept: they belong to the file's content, not to its place.
+   */
+  async relink(): Promise<void> {
+    if (!desktop?.relinkPick) return
+    await this.checkMissing()
+    const before = this.state.missing.length
+    if (!before) {
+      toast.info('No missing tracks', 'Every file is where the library expects it.')
+      return
+    }
+    const picked = await desktop.relinkPick()
+    if (!picked) return
+    const nameOf = (p: string) => p.split(/[\\/]/).pop()!.toLowerCase()
+    const byName = new Map<string, { path: string; size: number }[]>()
+    for (const f of picked.files) byName.set(nameOf(f.path), [...(byName.get(nameOf(f.path)) ?? []), f])
+    const taken = new Set(this.state.entries.filter((e) => e.path && !this.isMissing(e)).map((e) => e.path!))
+    const moved: string[] = []
+    const entries = this.state.entries.map((e) => {
+      if (!e.path || !this.isMissing(e)) return e
+      let found = (byName.get(nameOf(e.path)) ?? []).filter((f) => !taken.has(f.path))
+      const same = found.filter((f) => f.size === e.size)
+      if (same.length) found = same
+      if (found.length !== 1) return e // not there, or several with that name and none of the same size
+      taken.add(found[0].path)
+      moved.push(e.id)
+      return { ...e, path: found[0].path }
+    })
+    if (moved.length) this.commit(entries, null)
+    await this.checkMissing()
+    const left = this.state.missing.length
+    if (!moved.length) toast.warn('No missing track found there', 'None of their files is in "' + picked.folder + '" or its folders.')
+    else toast.info('Relinked ' + moved.length + ' of ' + before + ' missing tracks', left ? left + ' still missing: their files are not in that folder.' : undefined)
+    // While missing they could not be read: what failed meanwhile is done now.
+    const back = this.state.entries.filter((e) => moved.includes(e.id))
+    this.separate(back.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
+    this.upgrade(back.filter((e) => e.stems && e.stems !== 'error' && e.stems !== MODEL).map((e) => e.id))
+    this.measure(back.filter((e) => e.duration === undefined).map((e) => e.id))
   }
 
   private separate(ids: string[]): void {
@@ -322,7 +385,8 @@ class Library extends Store<LibraryState> {
       const [id, ...rest] = upgrading ? this.state.stemsUpgrade : this.state.stemsWaiting
       this.set(upgrading ? { stemsUpgrade: rest } : { stemsWaiting: rest })
       const entry = this.byId(id)
-      if (!entry || entry.kind !== 'local' || entry.stems === MODEL) continue
+      // A missing file waits for Relink, which puts it back in the queue.
+      if (!entry || entry.kind !== 'local' || entry.stems === MODEL || this.isMissing(entry)) continue
       let result = entry.stems && entry.stems !== 'error' ? entry.stems : 'error'
       try {
         const bytes = await this.bytesOf(entry)
@@ -830,7 +894,8 @@ class Library extends Store<LibraryState> {
   private async reopen(entry: Entry, deck: Deck): Promise<void> {
     const bytes = entry.path && desktop ? await desktop.readAudio(entry.path) : null
     if (!bytes) {
-      this.set({ error: `Couldn't find "${entry.title}". Was it moved or deleted? Add it again.` })
+      this.set({ error: `Couldn't find "${entry.title}". Was it moved or deleted? Use Relink to find it.` })
+      void this.checkMissing()
       return
     }
     const name = entry.path!.split('/').pop()!
@@ -870,6 +935,12 @@ class Library extends Store<LibraryState> {
     }
     if (entry.kind === 'youtube' && entry.ref && knownVerdict(entry.ref) === 'blocked') {
       this.dropBlocked([entry])
+      return
+    }
+    if (this.isMissing(entry)) {
+      const error = `"${entry.title}" is missing: its file is not where it was. Use Relink to find it.`
+      this.set({ error })
+      if (deck.get().kind === 'none') deck.notice(error)
       return
     }
     if (this.unreadable(entry)) {
