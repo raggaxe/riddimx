@@ -1,22 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { myDrops } from '../engine/mydrops'
-import {
-  MicTake,
-  STYLES,
-  SUGGESTIONS,
-  canSpeak,
-  render,
-  speak,
-  toWav,
-  voices,
-  type DropOptions,
-  type Voice,
-} from '../engine/drops'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { myDrops, type DropRecipe } from '../engine/mydrops'
+import { MicTake, STYLES, SUGGESTIONS, canSpeak, render, speak, toWav, voices, type DropOptions, type Voice } from '../engine/drops'
+import { mixer } from '../engine/mixer'
 import { sampler } from '../engine/sampler'
 import { SFX } from '../engine/soundsystem'
-import { useStore } from '../store'
+import { clamp, useStore } from '../store'
 import { Knob } from './Knob'
-import { ClipPicker } from './ClipPicker'
+import { ClipPicker, cut } from './ClipPicker'
+import { Fader } from './StemDesk'
 import { useToastError } from './Toaster'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
@@ -36,7 +27,7 @@ const DEFAULTS: Saved = {
   source: 'mac',
   voice: '',
   rate: 175,
-  options: { style: 'mc', ...STYLES[0].set, sfx: 'airhorn', sfxAt: 'end' },
+  options: { style: 'mc', ...STYLES[0].set, sfx: '', sfxAt: 'end' },
 }
 
 function load(): Saved {
@@ -44,7 +35,11 @@ function load(): Saved {
     const s = JSON.parse(localStorage.getItem(LS) || '{}')
     // Options saved before the knobs existed take their style's values for the new ones.
     const style = STYLES.find((x) => x.id === s.options?.style) ?? STYLES[0]
-    return { ...DEFAULTS, ...s, options: { ...DEFAULTS.options, ...style.set, ...(s.options ?? {}) } }
+    return {
+      ...DEFAULTS,
+      ...s,
+      options: { ...DEFAULTS.options, ...style.set, ...(s.options ?? {}) },
+    }
   } catch {
     return DEFAULTS
   }
@@ -71,56 +66,123 @@ const GROUPS: [string, (v: Voice) => boolean][] = [
 /** Best Brazilian voice the Mac has: Luciana, else any pt_BR. */
 const brazilian = (v: Voice[]) => v.find((x) => x.name.startsWith('Luciana')) ?? v.find((x) => x.lang === 'pt_BR' && natural(x))
 
-/** Small picture of the drop, so you see the voice and its echo tail. */
-function Shape({ buffer }: { buffer: AudioBuffer | null }) {
+/** The drop at its level (the channel fader). */
+function leveled(buffer: AudioBuffer, level: number): AudioBuffer {
+  if (level >= 0.999) return buffer
+  const out = new AudioBuffer({
+    length: buffer.length,
+    numberOfChannels: buffer.numberOfChannels,
+    sampleRate: buffer.sampleRate,
+  })
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const d = buffer.getChannelData(c).slice()
+    for (let i = 0; i < d.length; i++) d[i] *= level
+    out.copyToChannel(d, c)
+  }
+  return out
+}
+
+const play = <path d="M5 3v10l8-5z" fill="currentColor" />
+const stop = <path d="M4 4h8v8H4z" fill="currentColor" />
+const headphones = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M2.8 10V8a5.2 5.2 0 0110.4 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <rect x="2" y="9" width="3.4" height="5" rx="1.4" fill="currentColor" />
+    <rect x="10.6" y="9" width="3.4" height="5" rx="1.4" fill="currentColor" />
+  </svg>
+)
+
+/** The drop's waveform, with two handles that trim its start and end (dragged, or double-click: whole). */
+function Wave({ buffer, trim, onTrim }: { buffer: AudioBuffer | null; trim: [number, number]; onTrim: (t: [number, number]) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const grab = useRef<0 | 1 | null>(null)
   useEffect(() => {
     const c = canvas.current
     if (!c) return
-    const w = (c.width = c.clientWidth * devicePixelRatio)
-    const h = (c.height = c.clientHeight * devicePixelRatio)
+    const w = (c.width = Math.max(1, c.clientWidth * devicePixelRatio))
+    const h = (c.height = Math.max(1, c.clientHeight * devicePixelRatio))
     const g = c.getContext('2d')!
     g.clearRect(0, 0, w, h)
     if (!buffer) return
     const d = buffer.getChannelData(0)
     const step = Math.max(1, Math.floor(d.length / w))
-    g.fillStyle = '#d9d3c7'
     for (let x = 0; x < w; x++) {
       let peak = 0
       for (let i = x * step; i < (x + 1) * step && i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]))
-      const bar = Math.max(1, peak * h * 0.95)
+      const bar = Math.max(1, peak * h * 0.92)
+      const inside = x / w >= trim[0] && x / w <= trim[1]
+      g.fillStyle = inside ? '#d9d3c7' : '#4a453c'
       g.fillRect(x, (h - bar) / 2, 1, bar)
     }
-  }, [buffer])
-  return <canvas ref={canvas} className="dr-shape" aria-hidden="true" />
+  }, [buffer, trim])
+  const at = (clientX: number) => {
+    const r = box.current!.getBoundingClientRect()
+    return clamp((clientX - r.left) / r.width, 0, 1)
+  }
+  const drag = (clientX: number) => {
+    const v = at(clientX)
+    if (grab.current === 0) onTrim([Math.min(v, trim[1] - 0.03), trim[1]])
+    if (grab.current === 1) onTrim([trim[0], Math.max(v, trim[0] + 0.03)])
+  }
+  return (
+    <div
+      ref={box}
+      className={'drk-wave' + (buffer ? '' : ' empty')}
+      onPointerDown={(e) => {
+        if (!buffer) return
+        const v = at(e.clientX)
+        grab.current = Math.abs(v - trim[0]) <= Math.abs(v - trim[1]) ? 0 : 1
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag(e.clientX)
+      }}
+      onPointerMove={(e) => grab.current !== null && e.currentTarget.hasPointerCapture(e.pointerId) && drag(e.clientX)}
+      onPointerUp={() => (grab.current = null)}
+      onDoubleClick={() => onTrim([0, 1])}
+      title={buffer ? 'Drag the handles to trim the start and end. Double-click: the whole drop' : undefined}
+    >
+      <canvas ref={canvas} aria-hidden="true" />
+      {buffer ? (
+        <>
+          <i className="drk-handle" style={{ left: trim[0] * 100 + '%' }} aria-hidden="true" />
+          <i className="drk-handle" style={{ left: trim[1] * 100 + '%' }} aria-hidden="true" />
+        </>
+      ) : (
+        <span>Make a drop: type it, record it or cut it from a track</span>
+      )}
+    </div>
+  )
 }
 
 /**
- * Drop maker: a line of text in one of the Mac's voices, or your own voice from the microphone,
- * shaped into a sound-system drop (MC, dub echo, giant, megaphone…) and put on a sampler pad.
+ * Drops, laid out as a desk like the Stem mixer: the DROP channel (where the voice comes from, its
+ * waveform with trim, the style as presets, its knobs, a level fader, CUE in the headphones), the
+ * sampler PADS beside it like the AUX returns (LOAD puts the drop on one), and MY DROPS on the right:
+ * every drop made here is kept there as it is made, and opens on the desk again with a click.
  */
 export function DropsPanel() {
   const pads = useStore(sampler).pads
+  const hp = !!useStore(mixer).hpDevice
   const [saved, setSaved] = useState(load)
   const { text, source, voice, rate, options } = saved
   const [list, setList] = useState<Voice[]>([])
   const [raw, setRaw] = useState<AudioBuffer | null>(null) // the voice before the style
-  const [drop, setDrop] = useState<AudioBuffer | null>(null)
+  const [drop, setDrop] = useState<AudioBuffer | null>(null) // with the style, before trim and level
+  const [trim, setTrimState] = useState<[number, number]>([0, 1])
+  const [level, setLevelState] = useState(1)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   useToastError('drops', 'Drops', error)
   const [playing, setPlaying] = useState(false)
   const [recording, setRecording] = useState(false)
-  const [pad, setPad] = useState(() =>
-    Math.max(
-      0,
-      pads.findIndex((p) => !p.name),
-    ),
-  )
-  const [placed, setPlaced] = useState<number | null>(null)
+  const [listen, setListen] = useState(true) // play the drop again after each change
+  const [current, setCurrent] = useState<string | null>(null) // its entry in My drops
+  const [onPad, setOnPad] = useState<number | null>(null)
   const take = useRef<MicTake | null>(null)
   const spoken = useRef('') // text|voice|rate of the voice in `raw`
   const clipName = useRef('') // the track a cut came from
+  const heardChange = useRef(false)
+  const dirty = useRef(false) // changed here since it was opened: keep it in My drops
 
   const update = (change: Partial<Saved>) => {
     const next = { ...saved, ...change }
@@ -131,11 +193,25 @@ export function DropsPanel() {
       /* not remembered */
     }
   }
-  const [listen, setListen] = useState(true) // play the drop again after each change
-  const heardChange = useRef(false)
   const setOptions = (change: Partial<DropOptions>) => {
     heardChange.current = listen
+    dirty.current = true
     update({ options: { ...options, ...change } })
+  }
+  const setTrim = (t: [number, number]) => {
+    dirty.current = true
+    setTrimState(t)
+  }
+  const setLevel = (v: number) => {
+    dirty.current = true
+    setLevelState(v)
+  }
+  /** A new voice on the desk (made, recorded or cut): the trim opens up again. */
+  const newVoice = (v: AudioBuffer | null) => {
+    dirty.current = true
+    setTrimState([0, 1])
+    setRaw(v)
+    if (!v) setDrop(null)
   }
 
   useEffect(() => {
@@ -143,8 +219,8 @@ export function DropsPanel() {
       setList(v)
       // Portuguese means Brazilian here: a missing voice, Portugal's, or a robotic "Brazilian" one
       // (they sound European) becomes the real Brazilian voice.
-      const current = v.find((x) => x.name === voice)
-      if ((!current || current.lang === 'pt_PT' || (current.lang === 'pt_BR' && !natural(current))) && v.length) {
+      const now = v.find((x) => x.name === voice)
+      if ((!now || now.lang === 'pt_PT' || (now.lang === 'pt_BR' && !natural(now))) && v.length) {
         const pick = brazilian(v) ?? v.find((x) => x.lang.startsWith('en')) ?? v[0]
         update({ voice: pick.name })
       }
@@ -163,14 +239,11 @@ export function DropsPanel() {
     const timer = window.setTimeout(async () => {
       try {
         const next = await render(raw, options)
-        if (!stale) {
-          setDrop(next)
-          setPlaced(null)
-          // Turning a knob plays the result, so the change is heard without pressing play.
-          if (heardChange.current) {
-            heardChange.current = false
-            play(next)
-          }
+        if (stale) return
+        setDrop(next)
+        if (heardChange.current) {
+          heardChange.current = false
+          cue(final(next, trim, level))
         }
       } catch {
         if (!stale) setError("Couldn't apply the style.")
@@ -180,9 +253,40 @@ export function DropsPanel() {
       stale = true
       window.clearTimeout(timer)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [raw, options])
 
-  const play = (buffer: AudioBuffer | null = drop) => {
+  const final = (d: AudioBuffer, t: [number, number], l: number) => leveled(t[0] > 0.001 || t[1] < 0.999 ? cut(d, t[0] * d.duration, t[1] * d.duration) : d, l)
+  const out = useMemo(() => (drop ? final(drop, trim, level) : null), [drop, trim, level])
+
+  const name =
+    source === 'mic' ? 'My voice' : source === 'track' ? 'Cut ' + clipName.current.slice(0, 20) : (text.trim() || 'Drop').replace(/[!?.,]+$/, '').slice(0, 24)
+
+  // Every drop made or changed here is kept in My drops (one entry per drop, updated as it changes).
+  useEffect(() => {
+    if (!out || !raw || !dirty.current) return
+    setOnPad(null)
+    const timer = window.setTimeout(async () => {
+      dirty.current = false
+      const recipe: DropRecipe = {
+        source,
+        text,
+        options,
+        trim,
+        level,
+        raw: toWav(raw).buffer,
+      }
+      if (current && (await myDrops.update(current, out, recipe))) return
+      const row = await myDrops.save(name, out, recipe)
+      if (row) setCurrent(row.id)
+      else setError("Couldn't keep the drop in the app.")
+    }, 700)
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [out])
+
+  /** Listen to it: in the headphones when they are set up in Settings, else in the mix. */
+  const cue = (buffer: AudioBuffer | null = out) => {
     if (!buffer) return
     setPlaying(true)
     sampler.previewBuffer(buffer, () => setPlaying(false))
@@ -191,18 +295,14 @@ export function DropsPanel() {
   /** Speak the text (only when text, voice or speed changed), then play the result. */
   const make = async () => {
     setError(null)
-    if (source === 'mic') return
     const key = text + '|' + voice + '|' + rate
-    if (raw && spoken.current === key && drop) return play()
-    setBusy('Making the voice…')
+    if (raw && spoken.current === key && out) return cue()
+    setBusy('Making…')
     try {
       const v = await speak(text, voice, rate)
       spoken.current = key
-      setRaw(v)
-      const out = await render(v, options)
-      setDrop(out)
-      setPlaced(null)
-      play(out)
+      heardChange.current = true
+      newVoice(v)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -217,11 +317,8 @@ export function DropsPanel() {
       try {
         const v = await take.current!.stop()
         spoken.current = ''
-        setRaw(v)
-        const out = await render(v, options)
-        setDrop(out)
-        setPlaced(null)
-        play(out)
+        heardChange.current = true
+        newVoice(v)
       } catch (e) {
         setError((e as Error).message)
       }
@@ -237,25 +334,12 @@ export function DropsPanel() {
     }
   }
 
-  const name = (text.trim() || 'Drop').replace(/[!?.,]+$/, '').slice(0, 24)
-
-  const mine = useStore(myDrops).list
-  const [kept, setKept] = useState<AudioBuffer | null>(null) // the drop last saved to My drops
-  const label = source === 'mic' ? 'My voice' : source === 'track' ? 'Cut ' + clipName.current.slice(0, 20) : name
-
-  const keep = async (buffer: AudioBuffer, as: string) => {
-    if (await myDrops.save(as, buffer)) setKept(buffer)
-    else setError("Couldn't save the drop in the app.")
-  }
-
-  // Every drop that goes on a pad is also kept in My drops.
-  const place = async () => {
-    if (!drop) return
-    const ok = await sampler.load(pad, new File([toWav(drop)], label + '.wav', { type: 'audio/wav' }))
-    if (ok) {
-      setPlaced(pad)
-      void keep(drop, dropName.trim() || label)
-    } else setError("The pad didn't take the sound.")
+  /** LOAD: the drop on the desk goes on that pad (it is already kept in My drops). */
+  const loadPad = async (index: number) => {
+    if (!out) return
+    const ok = await sampler.load(index, new File([toWav(out)], name + '.wav', { type: 'audio/wav' }))
+    if (ok) setOnPad(index)
+    else setError("The pad didn't take the sound.")
   }
 
   const exportWav = (wav: Uint8Array<ArrayBuffer>, as: string) => {
@@ -266,332 +350,311 @@ export function DropsPanel() {
     window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
   }
 
+  // ── My drops ──
+  const mine = useStore(myDrops).list
   const [hearing, setHearing] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
   const hear = async (id: string) => {
-    if (hearing === id) {
-      sampler.stopPreview()
-      return
-    }
+    if (hearing === id) return sampler.stopPreview()
     const buffer = await myDrops.buffer(id)
     if (!buffer) return
     setHearing(id)
     sampler.previewBuffer(buffer, () => setHearing((h) => (h === id ? null : h)))
   }
-  const [renaming, setRenaming] = useState<string | null>(null)
-  const [dropName, setDropName] = useState('')
-  const [placedOn, setPlacedOn] = useState<Record<string, number>>({})
-  const toPad = async (d: { id: string; name: string }, index: number) => {
-    const wav = await myDrops.wav(d.id)
-    if (!wav) return
-    const ok = await sampler.load(index, new File([wav.slice()], d.name + '.wav', { type: 'audio/wav' }))
-    if (ok) setPlacedOn((m) => ({ ...m, [d.id]: index }))
-    else setError("The pad didn't take the sound.")
+  /** A kept drop back on the desk, with its voice and settings, to change it. */
+  const open = async (id: string) => {
+    const r = await myDrops.recipe(id)
+    if (!r) return
+    const v = await mixer.ctx.decodeAudioData(r.raw.slice(0))
+    dirty.current = false
+    spoken.current = r.source === 'mac' ? r.text + '|' + voice + '|' + rate : ''
+    update({
+      source: r.source === 'track' ? 'track' : r.source,
+      text: r.text,
+      options: r.options,
+    })
+    setTrimState(r.trim)
+    setLevelState(r.level)
+    setRaw(v)
+    setCurrent(id)
+    setOnPad(null)
+  }
+  /** + NEW: an empty desk; the next drop gets its own entry in My drops. */
+  const fresh = () => {
+    sampler.stopPreview()
+    dirty.current = false
+    setRaw(null)
+    setDrop(null)
+    setTrimState([0, 1])
+    setLevelState(1)
+    setCurrent(null)
+    setOnPad(null)
   }
 
   const style = STYLES.find((x) => x.id === options.style) ?? STYLES[0]
   const groups = GROUPS.map(([label, test]) => [label, list.filter(test)] as const).filter(([, vs]) => vs.length)
-
   const ready = raw && spoken.current === text + '|' + voice + '|' + rate
+  const plate = out ? (mine.find((d) => d.id === current)?.name ?? name) : 'NO DROP'
+
   return (
-    <div className="dr dr2">
-      {/* 1 · SAY IT: what is said and by whom, and the button that makes it and plays it */}
-      <section className="dr-col dr-step" aria-label="1. Say it">
-        <h4 className="dr-step-title">
-          <b>1</b> Say it
-        </h4>
-        <div className="dr-source" role="group" aria-label="Where the voice comes from">
-          <button
-            className={source === 'mac' ? 'now' : ''}
-            aria-pressed={source === 'mac'}
-            onClick={() => update({ source: 'mac' })}
-            title="Type it and a Mac voice says it"
-          >
-            Type
-          </button>
-          <button
-            className={source === 'mic' ? 'now' : ''}
-            aria-pressed={source === 'mic'}
-            onClick={() => update({ source: 'mic' })}
-            title="Say it on your microphone"
-          >
-            Record
-          </button>
-          <button
-            className={source === 'track' ? 'now' : ''}
-            aria-pressed={source === 'track'}
-            onClick={() => update({ source: 'track' })}
-            title="Cut a phrase from a track on a deck"
-          >
-            From a track
-          </button>
-        </div>
-        {source === 'track' ? (
-          <ClipPicker
-            onClip={(clip, title) => {
-              clipName.current = title
-              spoken.current = ''
-              heardChange.current = !!clip && listen
-              setRaw(clip)
-              if (!clip) setDrop(null)
-            }}
-          />
-        ) : source === 'mac' ? (
-          <>
-            <input
-              className="dr-text"
-              value={text}
-              maxLength={160}
-              aria-label="Drop text"
-              placeholder="Type the drop: your sound's name, a shout-out…"
-              onChange={(e) => update({ text: e.target.value })}
-              onKeyDown={(e) => e.key === 'Enter' && void make()}
-            />
-            <div className="dr-chips" aria-label="Ideas">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => update({ text: s })} className={text === s ? 'now' : ''}>
-                  {s}
+    <div className="drk">
+      {/* ── DROP: the channel ── */}
+      <section className="drk-chan" aria-label="Drop">
+        <header className="desk-head">
+          <b>DROP</b>
+          <span className="drk-src" role="group" aria-label="Where the voice comes from">
+            <button
+              className={'desk-key' + (source === 'mac' ? ' on' : '')}
+              aria-pressed={source === 'mac'}
+              onClick={() => update({ source: 'mac' })}
+              title="Type it and a Mac voice says it"
+            >
+              TYPE
+            </button>
+            <button
+              className={'desk-key' + (source === 'mic' ? ' on' : '')}
+              aria-pressed={source === 'mic'}
+              onClick={() => update({ source: 'mic' })}
+              title="Say it on your microphone"
+            >
+              REC
+            </button>
+            <button
+              className={'desk-key' + (source === 'track' ? ' on' : '')}
+              aria-pressed={source === 'track'}
+              onClick={() => update({ source: 'track' })}
+              title="Cut a phrase from a track (a deck, the library or a file)"
+            >
+              CUT
+            </button>
+          </span>
+          <span className="desk-legend">voice · style · level · LOAD on a pad · CUE = headphones</span>
+        </header>
+
+        <div className="drk-body">
+          {/* Where the voice comes from, and the drop it makes */}
+          <div className="drk-in">
+            {source === 'track' ? (
+              <div className="dr drk-clip">
+                <ClipPicker
+                  onClip={(clip, title) => {
+                    clipName.current = title
+                    spoken.current = ''
+                    heardChange.current = !!clip && listen
+                    newVoice(clip)
+                  }}
+                />
+              </div>
+            ) : source === 'mac' ? (
+              <>
+                <div className="drk-say">
+                  <input
+                    value={text}
+                    maxLength={160}
+                    aria-label="Drop text"
+                    placeholder="Your sound's name, a shout-out…"
+                    onChange={(e) => update({ text: e.target.value })}
+                    onKeyDown={(e) => e.key === 'Enter' && void make()}
+                  />
+                  <select value={voice} aria-label="Voice" onChange={(e) => update({ voice: e.target.value })} disabled={!canSpeak()}>
+                    {!list.length && <option value="">No Mac voices here</option>}
+                    {groups.map(([lang, vs]) => (
+                      <optgroup key={lang} label={lang}>
+                        {vs.map((v) => (
+                          <option key={v.name} value={v.name}>
+                            {v.name.replace(/\s*\(.*\)$/, '')}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <button
+                    className={'desk-key drk-go' + (busy ? ' on' : '')}
+                    disabled={!!busy || !text.trim() || !voice}
+                    onClick={() => void make()}
+                    title={canSpeak() ? 'Make the drop and hear it' : 'Mac voices only exist in the desktop app'}
+                  >
+                    {busy ?? (ready ? 'PLAY' : 'MAKE')}
+                  </button>
+                </div>
+                <div className="drk-ideas" aria-label="Ideas">
+                  {SUGGESTIONS.map((s) => (
+                    <button key={s} onClick={() => update({ text: s })} className={text === s ? 'now' : ''}>
+                      {s}
+                    </button>
+                  ))}
+                  <label title="Speech speed">
+                    RHYTHM
+                    <input type="range" min={110} max={280} step={5} value={rate} onChange={(e) => update({ rate: Number(e.target.value) })} />
+                  </label>
+                </div>
+              </>
+            ) : (
+              <div className="drk-say">
+                <button className={'desk-key drk-go drk-rec' + (recording ? ' on' : '')} onClick={() => void record()} aria-pressed={recording}>
+                  {recording ? '■ STOP' : '● REC'}
+                </button>
+                <span className="drk-note">Close to the mic and loud; silence at the start and end is cut. Only your own voice, or one you may use.</span>
+              </div>
+            )}
+            <Wave buffer={drop} trim={trim} onTrim={setTrim} />
+          </div>
+
+          {/* The sound: style presets, knobs, the effect that comes with it */}
+          <div className="drk-sound">
+            <div className="drk-styles" role="group" aria-label="Style">
+              {STYLES.map((s) => (
+                <button
+                  key={s.id}
+                  className={'desk-key' + (options.style === s.id ? ' on' : '')}
+                  aria-pressed={options.style === s.id}
+                  title={s.hint}
+                  onClick={() => setOptions({ style: s.id, ...s.set })}
+                >
+                  {s.label.toUpperCase()}
                 </button>
               ))}
             </div>
-            <div className="dr-voice">
-              <select value={voice} aria-label="Voice" onChange={(e) => update({ voice: e.target.value })} disabled={!canSpeak()}>
-                {groups.map(([lang, vs]) => (
-                  <optgroup key={lang} label={lang}>
-                    {vs.map((v) => (
-                      <option key={v.name} value={v.name}>
-                        {v.name.replace(/\s*\(.*\)$/, '')}
-                      </option>
-                    ))}
-                  </optgroup>
+            {/* Every effect on its own knob; double-click puts it back to the style's value. */}
+            <div className="drk-knobs">
+              <Knob
+                label="PITCH"
+                value={options.pitch}
+                min={-8}
+                max={6}
+                reset={style.set.pitch}
+                format={(v) => (Math.round(v) > 0 ? '+' : '') + Math.round(v) + ' st'}
+                onChange={(v) => setOptions({ pitch: Math.round(v) })}
+              />
+              <Knob label="ECHO" value={options.echo} min={0} max={1} reset={style.set.echo} format={pct} onChange={(v) => setOptions({ echo: v })} />
+              <Knob
+                label="TIME"
+                value={options.echoTime}
+                min={0.08}
+                max={0.75}
+                reset={style.set.echoTime}
+                format={(v) => Math.round(v * 1000) + ' ms'}
+                onChange={(v) => setOptions({ echoTime: v })}
+              />
+              <Knob label="VERB" value={options.reverb} min={0} max={1} reset={style.set.reverb} format={pct} onChange={(v) => setOptions({ reverb: v })} />
+              <Knob label="DIRTY" value={options.drive} min={0} max={1} reset={style.set.drive} format={pct} onChange={(v) => setOptions({ drive: v })} />
+              <Knob
+                label="BASS"
+                value={options.bass}
+                min={-1}
+                max={1}
+                reset={style.set.bass}
+                format={(v) => (v > 0 ? '+' : '') + (v * 9).toFixed(1) + ' dB'}
+                onChange={(v) => setOptions({ bass: v })}
+              />
+            </div>
+            <div className="drk-fx">
+              <span>FX</span>
+              <select value={options.sfx} aria-label="Sound effect with the drop" onChange={(e) => setOptions({ sfx: e.target.value })}>
+                <option value="">None</option>
+                {SFX.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.label}
+                  </option>
                 ))}
               </select>
-              <label title="Speech speed">
-                <span>Rhythm</span>
-                <input
-                  type="range"
-                  min={110}
-                  max={280}
-                  step={5}
-                  value={rate}
-                  onChange={(e) => update({ rate: Number(e.target.value) })}
-                />
-              </label>
+              <select
+                value={options.sfxAt}
+                aria-label="When the effect comes in"
+                disabled={!options.sfx}
+                onChange={(e) => setOptions({ sfxAt: e.target.value as 'start' | 'end' })}
+              >
+                <option value="start">at the start</option>
+                <option value="end">at the end</option>
+              </select>
+              <button
+                className={'desk-key' + (listen ? ' on' : '')}
+                aria-pressed={listen}
+                onClick={() => setListen(!listen)}
+                title="Hear the drop again after every change"
+              >
+                AUTO CUE
+              </button>
             </div>
-            <button className="dr-make" disabled={!!busy || !text.trim() || !voice} onClick={() => void make()}>
-              {busy ?? (ready ? '▶ Play again' : '▶ Make & play')}
-            </button>
-          </>
-        ) : (
-          <div className="dr-mic">
-            <button
-              className={'dr-make dr-rec' + (recording ? ' on' : '')}
-              onClick={() => void record()}
-              aria-pressed={recording}
-            >
-              <i aria-hidden="true" />
-              {recording ? '■ Stop and use' : '● Record'}
-            </button>
-            <p className="dr-note">
-              Close to the mic and loud; silence at the start and end is trimmed. Only your own voice, or one you may use.
-            </p>
           </div>
-        )}
-        {!canSpeak() && source === 'mac' && <p className="dr-note">Mac voices only exist in the desktop app.</p>}
+
+          {/* The strip: level, the name plate, CUE and WAV */}
+          <div className="drk-strip">
+            <div className="drk-level">
+              <Fader value={level} label="Drop level" onChange={setLevel} />
+            </div>
+            <span className="drk-len">{out ? out.duration.toFixed(1) + 's' : '–'}</span>
+            <span className={'desk-plate drk-plate' + (out ? ' lit' : '')} title={plate}>
+              {plate}
+            </span>
+            <button
+              className={'desk-cue' + (playing ? ' lit' : '')}
+              aria-pressed={playing}
+              disabled={!out}
+              onClick={() => (playing ? sampler.stopPreview() : cue())}
+              title={
+                hp ? 'Listen to the drop in the headphones (the floor does not hear it)' : 'Listen to the drop (in the mix: no headphones set up in Settings)'
+              }
+            >
+              {headphones}
+              CUE
+            </button>
+            <button className="desk-key" disabled={!out} onClick={() => out && exportWav(toWav(out), plate)} title="Export as a WAV file">
+              WAV
+            </button>
+          </div>
+        </div>
       </section>
 
-      {/* 2 · SOUND: the style (one click), an effect, and the fine knobs folded away */}
-      <section className="dr-col dr-step" aria-label="2. Sound">
-        <h4 className="dr-step-title">
-          <b>2</b> Sound
-        </h4>
-        <div className="dr-styles" role="group" aria-label="Style">
-          {STYLES.map((s) => (
-            <button
-              key={s.id}
-              className={options.style === s.id ? 'now' : ''}
-              aria-pressed={options.style === s.id}
-              title={s.hint}
-              onClick={() => setOptions({ style: s.id, ...s.set })}
-            >
-              {s.label}
-            </button>
+      {/* ── PADS: like the AUX returns, one row per sampler pad ── */}
+      <section className="drk-pads" aria-label="Sampler pads">
+        <header className="desk-head">
+          <b>PADS</b>
+        </header>
+        <div className="drk-padlist">
+          {pads.map((p, i) => (
+            <div key={i} className={'drk-pad' + (onPad === i ? ' on' : '') + (p.playing ? ' playing' : '')}>
+              <button
+                className="drk-padname"
+                disabled={!p.name}
+                onClick={() => sampler.trigger(i)}
+                title={p.name ? 'Play pad ' + (i + 1) + ' (on the floor)' : 'Empty pad'}
+              >
+                <b>{i + 1}</b>
+                <span>{p.name ?? 'empty'}</span>
+              </button>
+              <button
+                className={'desk-key' + (onPad === i ? ' on' : '')}
+                disabled={!out}
+                onClick={() => void loadPad(i)}
+                title={out ? 'Put the drop on pad ' + (i + 1) + (p.name ? ' (replaces ' + p.name + ')' : '') : 'Make a drop first'}
+              >
+                LOAD
+              </button>
+            </div>
           ))}
         </div>
-        <div className="dr-row">
-          <span>Effect</span>
-          <select value={options.sfx} aria-label="Effect with the drop" onChange={(e) => setOptions({ sfx: e.target.value })}>
-            <option value="">None</option>
-            {SFX.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={options.sfxAt}
-            aria-label="When the effect comes in"
-            disabled={!options.sfx}
-            onChange={(e) => setOptions({ sfxAt: e.target.value as 'start' | 'end' })}
-          >
-            <option value="start">at the start</option>
-            <option value="end">at the end</option>
-          </select>
-        </div>
-        <details className="dr-fine">
-          <summary>Fine tune</summary>
-          {/* Every effect on its own knob; double-click puts it back to the style's value. */}
-          <div className="dr-knobs">
-            <Knob
-              label="PITCH"
-              value={options.pitch}
-              min={-8}
-              max={6}
-              reset={style.set.pitch}
-              format={(v) => (Math.round(v) > 0 ? '+' : '') + Math.round(v) + ' meios-tons'}
-              onChange={(v) => setOptions({ pitch: Math.round(v) })}
-            />
-            <Knob
-              label="ECHO"
-              value={options.echo}
-              min={0}
-              max={1}
-              reset={style.set.echo}
-              format={pct}
-              onChange={(v) => setOptions({ echo: v })}
-            />
-            <Knob
-              label="TIME"
-              value={options.echoTime}
-              min={0.08}
-              max={0.75}
-              reset={style.set.echoTime}
-              format={(v) => Math.round(v * 1000) + ' ms'}
-              onChange={(v) => setOptions({ echoTime: v })}
-            />
-            <Knob
-              label="REVERB"
-              value={options.reverb}
-              min={0}
-              max={1}
-              reset={style.set.reverb}
-              format={pct}
-              onChange={(v) => setOptions({ reverb: v })}
-            />
-            <Knob
-              label="DIRTY"
-              value={options.drive}
-              min={0}
-              max={1}
-              reset={style.set.drive}
-              format={pct}
-              onChange={(v) => setOptions({ drive: v })}
-            />
-            <Knob
-              label="BASS"
-              value={options.bass}
-              min={-1}
-              max={1}
-              reset={style.set.bass}
-              format={(v) => (v > 0 ? '+' : '') + (v * 9).toFixed(1) + ' dB'}
-              onChange={(v) => setOptions({ bass: v })}
-            />
-          </div>
-          <label className="dr-listen" title="Turning a knob plays the drop again with the change">
-            <input type="checkbox" checked={listen} onChange={(e) => setListen(e.target.checked)} />
-            Play again on every change
-          </label>
-        </details>
-        <p className="dr-note">Changing the style or the effect remakes the drop and plays it.</p>
       </section>
 
-      {/* 3 · USE IT: hear it, put it on a pad, keep it */}
-      <section className="dr-col dr-step dr-out" aria-label="3. Use it">
-        <h4 className="dr-step-title">
-          <b>3</b> Use it
-        </h4>
-        <div className="dr-preview">
-          <button
-            className="dr-play"
-            disabled={!drop}
-            onClick={() => (playing ? sampler.stopPreview() : play())}
-            aria-label={playing ? 'Stop' : 'Play'}
-          >
-            <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              {playing ? <path d="M4 4h8v8H4z" fill="currentColor" /> : <path d="M5 3v10l8-5z" fill="currentColor" />}
-            </svg>
+      {/* ── MY DROPS: every drop made here, kept as it is made ── */}
+      <section className="drk-mine" aria-label="My drops">
+        <header className="desk-head">
+          <b>MY DROPS</b>
+          <button className="desk-key drk-new" onClick={fresh} title="An empty desk for a new drop (this one stays in My drops)">
+            + NEW
           </button>
-          <Shape buffer={drop} />
-          <span className="dr-len">{drop ? drop.duration.toFixed(1) + 's' : 'no drop yet'}</span>
-        </div>
-        <div className="dr-place">
-          <select value={pad} aria-label="Target pad" onChange={(e) => setPad(Number(e.target.value))}>
-            {pads.map((p, i) => (
-              <option key={i} value={i}>
-                Pad {i + 1}
-                {p.name ? ' · ' + p.name : ' · empty'}
-              </option>
-            ))}
-          </select>
-          <button
-            className="dr-put"
-            disabled={!drop}
-            onClick={() => void place()}
-            title="Replaces the sound on that pad (and keeps the drop in My drops)"
-          >
-            {placed === pad ? 'On pad ✓' : 'Put on pad'}
-          </button>
-        </div>
-        <form
-          className="dr-save"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (drop) void keep(drop, dropName.trim() || label)
-          }}
-        >
-          <input
-            value={dropName}
-            maxLength={40}
-            placeholder={label}
-            aria-label="Name to save the drop under"
-            onChange={(e) => setDropName(e.target.value)}
-          />
-          <button disabled={!drop || kept === drop} title="Keep this drop in the app, under My drops, to use in any later set">
-            {drop && kept === drop ? 'Saved ✓' : 'Save'}
-          </button>
-          <button
-            type="button"
-            disabled={!drop}
-            onClick={() => drop && exportWav(toWav(drop), dropName.trim() || label)}
-            title="Export as a WAV file"
-          >
-            WAV
-          </button>
-        </form>
-      </section>
-
-      {/* My drops: every saved drop, ready for any set */}
-      <div className="dr-mine dr-strip" aria-label="My drops">
-        <h5>My drops{mine.length ? ' · ' + mine.length : ''}</h5>
-        {!mine.length && <p className="dr-note">Saved drops show up here, ready for any set.</p>}
+        </header>
+        {!mine.length && <p className="drk-note">Every drop you make is kept here, ready for any set. Click one to open it again.</p>}
         <ul>
           {mine.map((d) => (
-            <li key={d.id}>
-              <button
-                className="dr-mine-play"
-                onClick={() => void hear(d.id)}
-                aria-label={(hearing === d.id ? 'Stop ' : 'Play ') + d.name}
-              >
-                <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
-                  {hearing === d.id ? (
-                    <path d="M4 4h8v8H4z" fill="currentColor" />
-                  ) : (
-                    <path d="M5 3v10l8-5z" fill="currentColor" />
-                  )}
+            <li key={d.id} className={d.id === current ? 'on' : ''}>
+              <button className="drk-hear" onClick={() => void hear(d.id)} aria-label={(hearing === d.id ? 'Stop ' : 'Listen to ') + d.name}>
+                <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true">
+                  {hearing === d.id ? stop : play}
                 </svg>
               </button>
               {renaming === d.id ? (
                 <input
-                  className="dr-mine-edit"
                   autoFocus
                   defaultValue={d.name}
                   maxLength={40}
@@ -606,34 +669,21 @@ export function DropsPanel() {
                   }}
                 />
               ) : (
-                <span
-                  className="dr-mine-name"
-                  title={'Double-click to rename · saved ' + new Date(d.created).toLocaleString()}
+                <button
+                  className="drk-name"
+                  onClick={() => void open(d.id)}
                   onDoubleClick={() => setRenaming(d.id)}
+                  title={
+                    (d.editable ? 'Click: open it on the desk to change it' : 'Kept before the desk: listen, or put it on a pad from here') +
+                    ' · Double-click: rename'
+                  }
                 >
                   {d.name}
-                </span>
+                </button>
               )}
-              <span className="dr-len">{d.duration.toFixed(1)}s</span>
-              <select
-                className="dr-mine-pad"
-                value=""
-                aria-label={'Put ' + d.name + ' on a pad'}
-                onChange={(e) => e.target.value !== '' && void toPad(d, Number(e.target.value))}
-              >
-                <option value="">{placedOn[d.id] !== undefined ? 'On pad ' + (placedOn[d.id] + 1) + ' ✓' : 'To pad…'}</option>
-                {pads.map((p, i) => (
-                  <option key={i} value={i}>
-                    Pad {i + 1}
-                    {p.name ? ' · ' + p.name : ' · empty'}
-                  </option>
-                ))}
-              </select>
-              <button className="row-btn show" onClick={() => setRenaming(d.id)} title="Rename" aria-label={'Rename ' + d.name}>
-                ✎
-              </button>
+              <span className="drk-len">{d.duration.toFixed(1)}s</span>
               <button
-                className="row-btn show"
+                className="drk-row"
                 onClick={() => void myDrops.wav(d.id).then((w) => w && exportWav(w.slice(), d.name))}
                 title="Export as a WAV file"
                 aria-label={'Export ' + d.name}
@@ -641,8 +691,11 @@ export function DropsPanel() {
                 ⤓
               </button>
               <button
-                className="row-btn show x"
-                onClick={() => void myDrops.remove(d.id)}
+                className="drk-row x"
+                onClick={() => {
+                  if (d.id === current) setCurrent(null)
+                  void myDrops.remove(d.id)
+                }}
                 title="Delete"
                 aria-label={'Delete ' + d.name}
               >
@@ -651,7 +704,7 @@ export function DropsPanel() {
             </li>
           ))}
         </ul>
-      </div>
+      </section>
     </div>
   )
 }

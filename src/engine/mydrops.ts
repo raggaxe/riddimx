@@ -1,6 +1,6 @@
 import { Store } from '../store'
 import { mixer } from './mixer'
-import { toWav } from './drops'
+import { toWav, type DropOptions } from './drops'
 
 /**
  * My drops: every drop the DJ keeps (typed, spoken into the mic, or cut from a track) is stored in
@@ -11,10 +11,22 @@ export interface SavedDrop {
   name: string
   duration: number // seconds
   created: number // ms since 1970
+  editable?: boolean // kept with its voice and settings: it opens on the desk again
+}
+
+/** How a drop was made, so it can be opened and changed later (drops made on the desk keep it). */
+export interface DropRecipe {
+  source: 'mac' | 'mic' | 'track'
+  text: string
+  options: DropOptions
+  trim: [number, number] // 0..1 of the styled drop
+  level: number // 0..1
+  raw: ArrayBuffer // the voice before the style, as WAV
 }
 
 interface Row extends SavedDrop {
   wav: ArrayBuffer
+  recipe?: DropRecipe
 }
 
 const DB = 'vx-drops'
@@ -47,7 +59,7 @@ class MyDrops extends Store<{ list: SavedDrop[] }> {
   private async refresh(): Promise<void> {
     try {
       const rows = await run<Row[]>('readonly', (s) => s.getAll())
-      const list = rows.map(({ id, name, duration, created }) => ({ id, name, duration, created }))
+      const list = rows.map(({ id, name, duration, created, recipe }) => ({ id, name, duration, created, editable: !!recipe }))
       this.set({ list: list.sort((a, b) => b.created - a.created) })
     } catch {
       /* storage unavailable: the list stays empty */
@@ -55,11 +67,11 @@ class MyDrops extends Store<{ list: SavedDrop[] }> {
   }
 
   /** Keeps this drop. The same sound saved twice in a row is kept once. */
-  async save(name: string, buffer: AudioBuffer): Promise<SavedDrop | null> {
+  async save(name: string, buffer: AudioBuffer, recipe?: DropRecipe): Promise<SavedDrop | null> {
     const wav = toWav(buffer)
     const last = this.state.list[0]
-    if (last && last.name === name && Math.abs(last.duration - buffer.duration) < 0.005) return last
-    const row: Row = { id: crypto.randomUUID(), name, duration: buffer.duration, created: Date.now(), wav: wav.buffer }
+    if (!recipe && last && last.name === name && Math.abs(last.duration - buffer.duration) < 0.005) return last
+    const row: Row = { id: crypto.randomUUID(), name, duration: buffer.duration, created: Date.now(), wav: wav.buffer, recipe }
     try {
       await run('readwrite', (s) => s.put(row))
     } catch {
@@ -67,6 +79,29 @@ class MyDrops extends Store<{ list: SavedDrop[] }> {
     }
     await this.refresh()
     return row
+  }
+
+  /** The drop on the desk changed: its sound and recipe are replaced, its name and place in the list kept. */
+  async update(id: string, buffer: AudioBuffer, recipe: DropRecipe): Promise<boolean> {
+    try {
+      const row = await run<Row | undefined>('readonly', (s) => s.get(id))
+      if (!row) return false
+      await run('readwrite', (s) => s.put({ ...row, duration: buffer.duration, wav: toWav(buffer).buffer, recipe }))
+    } catch {
+      return false
+    }
+    await this.refresh()
+    return true
+  }
+
+  /** How a drop was made (null for drops kept before the desk). */
+  async recipe(id: string): Promise<DropRecipe | null> {
+    try {
+      const row = await run<Row | undefined>('readonly', (s) => s.get(id))
+      return row?.recipe ?? null
+    } catch {
+      return null
+    }
   }
 
   async rename(id: string, name: string): Promise<void> {

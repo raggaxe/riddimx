@@ -26243,3 +26243,406 @@ body {
   letter-spacing: 0.06em;
   vertical-align: 1px;
 }
+
+/* ═════════ Voice › Drops: the drop desk ═════════
+   Laid out like the Stem mixer: the DROP channel (voice in, waveform with trim, style presets and
+   knobs, a strip with level fader, name plate and CUE), the sampler PADS like the AUX returns, and
+   MY DROPS on the right. Flat metal, hairlines between the sections, no boxes inside boxes. */
+.app .bottom .sp.voice-tab.drops-only > .drk {
+  height: 100%;
+}
+.drk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 220px;
+  min-height: 0;
+  padding: 8px 4px 6px;
+  box-sizing: border-box;
+  font-size: 11px;
+}
+.drk > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.drk-chan {
+  padding: 0 12px 0 8px;
+}
+.drk-pads,
+.drk-mine {
+  padding: 0 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+}
+.drk-src {
+  display: flex;
+  gap: 4px;
+}
+.drk-src .desk-key {
+  min-width: 44px;
+}
+.drk-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 76px;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+}
+.drk-in,
+.drk-sound {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  min-height: 0;
+}
+/* Fields, the house way. */
+.drk input:not([type]),
+.drk input[type='text'],
+.drk select {
+  height: 24px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid #3a352d;
+  border-radius: 6px;
+  background: #12100c;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+.drk-say {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drk-say input {
+  flex: 1 1 auto;
+  height: 26px;
+  font-weight: 700;
+}
+.drk-say select {
+  flex: 0 1 130px;
+}
+.drk .desk-key.drk-go {
+  flex: none;
+  min-width: 56px;
+  height: 26px;
+}
+.drk-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  max-height: 46px;
+  overflow: hidden;
+}
+.drk-ideas button {
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: none;
+  color: #b8b0a0;
+  font: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.drk-ideas button.now {
+  border-color: var(--sel-ink);
+  background: var(--sel-bg);
+  color: var(--sel-ink);
+}
+.drk-ideas label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.drk-ideas input[type='range'] {
+  width: 70px;
+}
+.drk-note {
+  margin: 0;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.35;
+}
+/* The cut from a track keeps its own picker (the old drops styles, scoped by .dr). */
+.app .drk .dr.drk-clip {
+  display: block;
+  flex: none;
+  height: auto;
+  min-height: 0;
+}
+.app .drk .dr.drk-clip .dr-clip {
+  gap: 4px;
+}
+/* The waveform of the drop, two ivory handles for the start and the end. */
+.drk-wave {
+  position: relative;
+  flex: 1 1 54px;
+  min-height: 34px;
+  border-radius: 4px;
+  background: #0e0d0a;
+  box-shadow: inset 0 0 0 1px #2a2620;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.drk-wave.empty {
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+.drk-wave.empty span {
+  color: var(--dim);
+  font-size: 10px;
+}
+.drk-wave canvas {
+  position: absolute;
+  inset: 4px 0;
+  width: 100%;
+  height: calc(100% - 8px);
+}
+.drk-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #d9ceb0;
+  pointer-events: none;
+}
+.drk-handle::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -4px;
+  width: 10px;
+  height: 8px;
+  border-radius: 2px;
+  background: #d9ceb0;
+}
+/* The sound: presets, knobs, the effect. */
+.drk-styles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.drk-styles .desk-key {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.drk-knobs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  justify-items: center;
+  gap: 2px;
+}
+.app .bottom .drk-knobs .knob-dial {
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+}
+.app .bottom .drk-knobs .knob span {
+  font-size: 9px;
+  white-space: nowrap;
+}
+.drk-fx {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.drk-fx > span {
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.drk-fx select {
+  flex: 1 1 0;
+}
+.drk-fx .desk-key {
+  flex: none;
+}
+/* The strip: a flat piece of metal like a stem channel. */
+.drk-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-height: 0;
+  padding: 6px 4px;
+  background: #1e1b16;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 1px 0 0 rgba(255, 255, 255, 0.03), 0 0 0 1px #0b0a08;
+}
+.drk-strip .drk-level {
+  display: flex;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-height: 40px;
+}
+.drk-strip .desk-key {
+  width: 100%;
+}
+.drk-len {
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.app .bottom .drk-plate {
+  display: block;
+  width: 100%;
+  padding: 0 4px;
+  overflow: hidden;
+  line-height: 21px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+  cursor: default;
+}
+.app .bottom .drk-strip .desk-cue {
+  width: 100%;
+}
+/* PADS: one row per sampler pad, like the AUX returns. */
+.drk-padlist {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.drk-pad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 0;
+  min-height: 20px;
+  max-height: 30px;
+}
+.drk-pad + .drk-pad {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.drk-padname {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.drk-padname:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.drk-padname b {
+  width: 14px;
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 800;
+}
+.drk-padname span {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.drk-pad.playing .drk-padname b {
+  color: var(--sel-ink);
+}
+.drk-pad .desk-key {
+  height: 18px;
+}
+/* MY DROPS */
+.drk-new {
+  margin-left: auto;
+}
+.drk-mine ul {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.drk-mine li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 18px 18px;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 2px;
+  border-radius: 4px;
+}
+.drk-mine li.on {
+  background: var(--sel-bg);
+  box-shadow: inset 0 0 0 1px rgba(242, 194, 48, 0.35);
+}
+.drk-mine li.on .drk-name {
+  color: var(--sel-ink);
+}
+.drk-mine li input {
+  height: 20px;
+}
+.drk-hear,
+.drk-row {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid #312d27;
+  border-radius: 6px;
+  background: #1b1914;
+  color: #b8b0a0;
+  font: inherit;
+  font-size: 10px;
+  cursor: pointer;
+}
+.drk-row.x:hover {
+  color: var(--text);
+}
+.drk-name {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .drk-mine li:not(.on):hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+}
+/* Narrow window: My drops a bit narrower, the knobs' values only on hover. */
+@media (max-width: 1360px) {
+  .drk {
+    grid-template-columns: minmax(0, 1fr) 190px 190px;
+  }
+  .drk-body {
+    gap: 10px;
+  }
+}

@@ -28,7 +28,7 @@ const headphones = (
 )
 
 /** Vertical channel fader: drag, arrows for fine steps, double-click back to full. */
-function Fader({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
+export function Fader({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   const track = useRef<HTMLDivElement>(null)
   const move = (clientY: number) => {
     const r = track.current!.getBoundingClientRect()
