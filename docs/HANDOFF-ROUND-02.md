@@ -56,3 +56,38 @@ Mexemos em arquivos grandes; se você tem trabalho aberto neles, avise antes de 
 - Drops: PLAY e CUE fazem o mesmo; sem LEVEL próprio para o FIRE SOUND; botão Folder do banco sem função.
 - Rótulos de 8,5px na coluna MASTER do mixer (`md-kill`), abaixo do mínimo de 9px (já era assim).
 - `docs/REVIEW-04-STEM-MIXER.md` descreve a ideia inicial (página FX ALL única); vale o que está acima.
+
+## Versão 0.7.4
+
+Pedido do Henrique: o conteúdo deste pull request é a 0.7.4. O número entra na `main`, depois do merge e de combinarmos quem publica:
+
+1. `"version": "0.7.4"` no `package.json` (e no `package-lock.json`: `npm version 0.7.4 --no-git-tag-version`).
+2. O texto abaixo em `release-notes.md`.
+3. `npm run release` (precisa do modelo de stems em `public/models/`; sem o `gh`, o script deixa os arquivos em `release/` para subir à mão).
+
+### Rascunho do release-notes.md
+
+```
+RiddimX 0.7.4 — echoes that behave, a CUE you can trust, and a redesigned desk
+
+Echoes
+- Let go of DUB, FIRE or THROW and the echo ends within DECAY: 1, 2 or 4 bars.
+- No echo builds up far above the music.
+- FEEDBACK at 100% or more keeps singing: after DECAY it filters itself down to a middle band instead of growing.
+
+CUE
+- Dub Box and Sampler: CUE ONLY (headphones) or +MAIN. Listening needs CUE and headphones; nothing falls back to the floor.
+- REHEARSE is gone.
+
+Sampler
+- LATCH, TOUCH and LOOP, gain per pad, levelled pads, waveforms and STOP.
+- Sound library with search, Rename, Delete File (to the Trash) and Show in Folder. Pad volumes you saved may sound different.
+
+Desk
+- New Dub Box, Drops, Master and MIC pages.
+- Stem Mixer: each deck has VOLUME and FX ALL.
+- Tape Echo: HIT, SPRING ON and an output meter.
+
+Phone
+- A Sampler section; pads release when you let go; DECAY.
+```
