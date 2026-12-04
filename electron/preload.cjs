@@ -24,6 +24,9 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   // My sounds: the DJ's own folders of jingles and effects, used where they are.
   soundsPick: () => ipcRenderer.invoke('vx:sounds-pick'),
   soundsScan: (folders) => ipcRenderer.invoke('vx:sounds-scan', folders),
+  soundsRename: (file, name) => ipcRenderer.invoke('vx:sounds-rename', file, name),
+  soundsTrash: (file) => ipcRenderer.invoke('vx:sounds-trash', file),
+  soundsReveal: (file) => ipcRenderer.invoke('vx:sounds-reveal', file),
   dlStart: (url) => ipcRenderer.invoke('vx:dl-start', url),
   dlCancel: (id) => ipcRenderer.invoke('vx:dl-cancel', id),
   dlReveal: (file) => ipcRenderer.invoke('vx:dl-reveal', file),

@@ -76,7 +76,7 @@ function Hold({
  * (quick pads 1–4, then the factory sounds), and FIRE, FIRE 2, DROP and SURPRISE as the big buttons.
  */
 /** What AI FIRE is about to do, laid over the top of the big keys (no room taken). */
-function AiFireSay() {
+export function AiFireSay() {
   const a = useStore(aiFire)
   if (!a.say) return null
   return (
@@ -110,7 +110,7 @@ function DubCue() {
  * One of the two FIRE keys, each with the name of its sound. Left click plays it, right click picks its
  * sound; a sound dragged from the Dub Box list goes on it too.
  */
-function FireButton({ target }: { target: FireKey }) {
+export function FireButton({ target }: { target: FireKey }) {
   const d = useStore(dubBox)
   const [at, setAt] = useState<{ top: number; left: number } | null>(null)
   const [over, setOver] = useState(false)
@@ -178,7 +178,7 @@ function FireButton({ target }: { target: FireKey }) {
   )
 }
 
-function AiFireKey() {
+export function AiFireKey() {
   const a = useStore(aiFire)
   const on = a.armed || a.firing
   return (
@@ -862,13 +862,10 @@ export function AuxStrip() {
   )
 }
 
-/** MIC page: the live mic of the Voice tab, in the centre (TALK, level, duck, presets, colour, echo, spring, output). */
+/** MIC page: the MC's mic in the centre of the mixer. */
 export function MicPage() {
   return (
     <div className="cp cp-mic">
-      <button className="cp-b cp-more cp-mic-more" onClick={() => ui.openSettings('audio')} title="Mic input and its settings (Settings › Audio)" aria-label="Mic input settings">
-        ⋯
-      </button>
       <VoicePanel />
     </div>
   )

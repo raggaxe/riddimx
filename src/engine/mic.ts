@@ -406,6 +406,11 @@ class Mic extends Store<MicState> {
     }
   }
 
+  /** The voice as it comes in (after its compressor), for a level meter: a tap, nothing is routed from it. */
+  get signal(): AudioNode {
+    return this.analyser
+  }
+
   /** The system's microphone privacy settings (after a "no"). */
   openSettings(): void {
     void desktop?.micSettings?.()
