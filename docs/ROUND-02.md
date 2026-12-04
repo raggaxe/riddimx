@@ -56,7 +56,7 @@ Pedido do Henrique (2026-12-03): soltou o botão ou desligou o latch, o eco tem 
 - Segurando, nada muda. Ao soltar, o feedback desce até a cauda cair 60 dB em 1, 2 (padrão) ou 4 compassos. Apertar de novo devolve o feedback cheio. A regra está em `src/engine/echoloop.ts`.
 - DUB do deck: vale no release "ring"; "fade" continua como era. Dub Box: FIRE, FIRE 2, pads e THROW; sons de um tiro contam a partir do fim do som. Tape Echo: botão THROW (os THROW das transições e do AUTO DUB não mudaram).
 - Ficaram de fora: Dub echo dos AUX (não tem botão de soltar) e FEEDBACK acima de 100% alimentado só pelo SEND.
-- Controle: `DecayKeys.tsx` no Tape Echo (módulo TAPE e popup TAPE ENGINE), no Dub Box (ECHO & SPRING), no DUB ENGINE e em Settings › Dub (desligado com release rápido). Também no telefone.
+- Controle (1 BAR | 2 BARS e a tecla 2×): `DecayKeys.tsx` no Tape Echo (módulo TAPE e popup TAPE ENGINE), no Dub Box (ECHO & SPRING), no DUB ENGINE e em Settings › Dub (desligado com release rápido). Também no telefone.
 
 ## Eco que não passa da música, e FEEDBACK acima de 100%
 
