@@ -1,4 +1,5 @@
 import { mixer } from './engine/mixer'
+import { PAD_GAIN, PADS, PLAY_MODES, sampler, type PlayMode } from './engine/sampler'
 import { mic, VOICE_PRESETS, VOICE_TIMES, type VoiceTime } from './engine/mic'
 import { COMP_PRESETS, DYNAMICS_DEFAULT, LIMITS } from './engine/dynamics'
 import { dubBox, FACTORY, PATCH_LIMITS, ECHO_BEATS, type Patch } from './engine/dubbox'
@@ -399,9 +400,49 @@ const micSections: Section[] = [
   },
 ]
 
+// ───────── Sampler: how the pads play, their levels, CUE and STOP (the pads themselves are on the DUB page) ─────────
+const sm = () => sampler.get()
+const samplerSection: Section = {
+  title: 'Sampler',
+  hint: 'play mode, CUE, levels, STOP',
+  controls: [
+    {
+      kind: 'choice',
+      k: 'smp.mode',
+      label: 'PLAY MODE',
+      options: PLAY_MODES.map((m) => ({ v: m.id, label: m.label })),
+      get: () => sm().mode,
+      set: (v) => sampler.setMode(v as PlayMode),
+    },
+    {
+      kind: 'choice',
+      k: 'smp.cuemode',
+      label: 'WITH CUE ON',
+      options: [
+        { v: 'only', label: 'ONLY' },
+        { v: 'main', label: '+MAIN' },
+      ],
+      get: () => sm().cueMode,
+      set: (v) => sampler.setCueMode(v as 'only' | 'main'),
+    },
+    knob('smp.volume', 'OUTPUT', lin(0, 1), () => sm().volume, (x) => sampler.setVolume(x), pct),
+    ...Array.from({ length: PADS }, (_, i): Num => ({
+      kind: 'knob',
+      k: 'smp.gain' + (i + 1),
+      label: 'PAD ' + (i + 1),
+      center: true,
+      get: () => sm().pads[i].gain / PAD_GAIN,
+      set: (u) => sampler.setGain(i, Math.round(u * PAD_GAIN * 2) / 2),
+      show: () => db(sm().pads[i].gain),
+    })),
+    { kind: 'switch', k: 'smp.cue', label: 'CUE', get: () => sm().cue, set: (on) => on !== sm().cue && sampler.toggleCue() },
+    { kind: 'do', k: 'smp.stop', label: 'STOP ALL', run: () => sampler.stopAll() },
+  ],
+}
+
 /** Pages of the phone: their sections, in order. */
 export const PANELS: Record<'dub' | 'fx' | 'mix' | 'mic', Section[]> = {
-  dub: [...dubBoxSections, deckDub],
+  dub: [...dubBoxSections, deckDub, samplerSection],
   fx: fxSections,
   mix: masterSections,
   mic: micSections,

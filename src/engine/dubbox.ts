@@ -1019,6 +1019,11 @@ class DubBox extends Store<DubBoxState> {
     return !!kept
   }
 
+  /** The decoded audio of a sample, to draw it (read only; null while it is not loaded yet). */
+  sampleAudio(key: string | null): AudioBuffer | null {
+    return key ? (this.samples.get(key) ?? null) : null
+  }
+
   /** The same, onto FIRE 2. */
   async loadFire2File(file: File): Promise<boolean> {
     const kept = await this.keepFile(file)

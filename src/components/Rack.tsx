@@ -55,23 +55,23 @@ export function EchoUnit() {
         </div>
       </MixSection>
       <MixSection title={manual ? 'Time · by hand' : 'Time · follows the music'} className="echo-time">
-        <select
-          className="ru-select"
-          value={o.division}
-          aria-label="Echo time"
-          title="Echo time from the beat of the music"
-          onChange={(e) => {
-            outboard.update({ division: e.target.value as Division })
-            outboard.syncTime()
-          }}
-        >
-          {DIVISIONS.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.id}
-            </option>
-          ))}
-        </select>
         <div className="echo-tapcol">
+          <select
+            className="ru-select"
+            value={o.division}
+            aria-label="Echo time"
+            title="Echo time from the beat of the music"
+            onChange={(e) => {
+              outboard.update({ division: e.target.value as Division })
+              outboard.syncTime()
+            }}
+          >
+            {DIVISIONS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.id}
+              </option>
+            ))}
+          </select>
           <button
             className={'ru-tap' + (manual ? ' on' : '')}
             onClick={() => outboard.tap()}

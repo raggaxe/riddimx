@@ -1,23 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { PAD_GAIN, PLAY_MODES, sampler } from '../engine/sampler'
-import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
 import { ui } from '../ui'
-import { MY_SOUND_DRAG, folderName, mySounds } from '../mySounds'
 import { CueModeKeys } from './CueModeKeys'
 import { Fader } from './StemDesk'
+import { SoundLibrary, putOnPad, secs } from './SoundLibrary'
 import { padHold } from './padHold'
 
 type View = 'pads' | 'drops'
 // Drops (jingles made with a voice) moved to the Voice tab, beside the live mic.
 const VIEWS: { id: View; label: string; hint: string }[] = [{ id: 'pads', label: 'Pads', hint: 'Eight pads of jingles and effects' }]
 const LS_VIEW = 'vx_sampler_view'
-const LS_BANK = 'vx_sampler_bank'
-type Bank = 'fx' | 'mine'
 
-/** 2.4 → "2.4s", 75 → "1:15" */
-const secs = (t: number) =>
-  t < 60 ? t.toFixed(t < 10 ? 1 : 0) + 's' : Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0')
+const volumeDb = (v: number) => (v < 0.001 ? '−∞ dB' : (20 * Math.log10(v)).toFixed(1).replace('-', '−') + ' dB')
 
 /** -2.5 → "−2.5 dB", 0 → "0 dB" */
 const db = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' dB'
@@ -53,26 +48,6 @@ export function SamplerPanel() {
     }
   })
   const [over, setOver] = useState<number | null>(null) // pad a sound is being dragged over
-  // Right side: the app's effects, or the DJ's own sounds from their folders.
-  const mine = useStore(mySounds)
-  const [bank, setBank] = useState<Bank>(() => {
-    try {
-      return localStorage.getItem(LS_BANK) === 'mine' ? 'mine' : 'fx'
-    } catch {
-      return 'fx'
-    }
-  })
-  const [find, setFind] = useState('')
-  const pickBank = (b: Bank) => {
-    setBank(b)
-    try {
-      localStorage.setItem(LS_BANK, b)
-    } catch {
-      /* not remembered */
-    }
-  }
-  const words = find.toLowerCase().split(/\s+/).filter(Boolean)
-  const mineShown = words.length ? mine.sounds.filter((x) => words.every((w) => (x.name + ' ' + folderName(x.folder)).toLowerCase().includes(w))) : mine.sounds
   // Bumped on every new play, so the drain bar restarts when a pad is retriggered.
   const [plays, setPlays] = useState<number[]>(() => s.pads.map(() => 0))
   const was = useRef(s.pads.map((p) => p.playing))
@@ -145,6 +120,18 @@ export function SamplerPanel() {
       </nav>
       {view === 'pads' && (
         <div className="sp-pads">
+          <div className="sp-main">
+          <header className="sp-head">
+            <b>PERFORMANCE PADS</b>
+            <small>PLAY MODE</small>
+            <div className="sp-modekeys" role="radiogroup" aria-label="Playback mode">
+              {PLAY_MODES.map((m) => (
+                <button key={m.id} role="radio" aria-checked={s.mode === m.id} className={'slb-key' + (s.mode === m.id ? ' on' : '')} onClick={() => sampler.setMode(m.id)} title={m.hint}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </header>
           <div className="sampler-pads">
             {s.pads.map((pad, i) => (
               <div
@@ -159,11 +146,7 @@ export function SamplerPanel() {
                   e.preventDefault()
                   e.stopPropagation()
                   setOver(null)
-                  const id = e.dataTransfer.getData('application/x-vx-sfx')
-                  const own = e.dataTransfer.getData(MY_SOUND_DRAG)
-                  if (id) void sampler.assign(i, id)
-                  else if (own) void mySounds.toPad(i, own)
-                  else if (e.dataTransfer.files[0]) void sampler.load(i, e.dataTransfer.files[0])
+                  putOnPad(i, e.dataTransfer)
                 }}
               >
                 <button
@@ -206,22 +189,13 @@ export function SamplerPanel() {
               </div>
             ))}
           </div>
-          <div className="sp-mode">
-            <h5>Playback</h5>
-            <div className="seg sp-modekeys" role="radiogroup" aria-label="Playback mode">
-              {PLAY_MODES.map((m) => (
-                <button key={m.id} role="radio" aria-checked={s.mode === m.id} className={s.mode === m.id ? 'on' : ''} onClick={() => sampler.setMode(m.id)} title={m.hint}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
           </div>
           <div className="sp-output">
             <h5>Output</h5>
             <div className="sp-fader">
               <Fader value={s.volume} reset={0.8} label="Sampler volume" onChange={(v) => sampler.setVolume(v)} />
             </div>
-            <output>{Math.round(s.volume * 100)}</output>
+            <output>{volumeDb(s.volume)}</output>
             <button
               className={'btn small sp-cue' + (s.cue ? ' on' : '')}
               aria-pressed={s.cue}
@@ -238,129 +212,7 @@ export function SamplerPanel() {
               Stop
             </button>
           </div>
-          <div className="sp-bank">
-            <div className="sp-bank-head">
-              <div className="sp-banks" role="tablist" aria-label="Sounds to put on the pads">
-                <button
-                  role="tab"
-                  aria-selected={bank === 'fx'}
-                  className={bank === 'fx' ? 'on' : ''}
-                  onClick={() => pickBank('fx')}
-                  title="The app's effects. Click: listen (Sampler on CUE). Drag onto a pad: put it there"
-                >
-                  Effects
-                </button>
-                <button
-                  role="tab"
-                  aria-selected={bank === 'mine'}
-                  className={bank === 'mine' ? 'on' : ''}
-                  onClick={() => pickBank('mine')}
-                  title="Your own sounds, from folders on this computer"
-                >
-                  My sounds{mine.sounds.length ? ' · ' + mine.sounds.length : ''}
-                </button>
-              </div>
-            </div>
-            {bank === 'mine' ? (
-              <div className="my-sounds">
-                {!mySounds.available ? (
-                  <p className="empty">Your own sound folders need the RiddimX desktop app.</p>
-                ) : (
-                  <>
-                    <div className="my-bar">
-                      <label className="lib-search my-find">
-                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                          <path d="M7 12A5 5 0 107 2a5 5 0 000 10zM10.5 10.5L14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                        </svg>
-                        <input
-                          type="search"
-                          value={find}
-                          placeholder={mine.sounds.length ? 'Find in ' + mine.sounds.length + ' sounds' : 'Find'}
-                          aria-label="Find in my sounds"
-                          onChange={(e) => setFind(e.target.value)}
-                          onKeyDown={(e) => e.key === 'Escape' && setFind('')}
-                        />
-                      </label>
-                      <button className="btn small" onClick={() => void mySounds.addFolders()} title="Add folders with your jingles, drops and effects">
-                        + Folder
-                      </button>
-                      {mine.folders.length > 0 && (
-                        <button className="btn small" onClick={() => void mySounds.scan()} disabled={mine.scanning} title="Look in the folders again">
-                          {mine.scanning ? 'Looking…' : 'Refresh'}
-                        </button>
-                      )}
-                    </div>
-                    {mine.folders.length > 0 && (
-                      <div className="my-folders">
-                        {mine.folders.map((f) => (
-                          <span key={f} className={'my-folder' + (mine.missing.includes(f) ? ' missing' : '')} title={f + (mine.missing.includes(f) ? ' (not found now)' : '')}>
-                            {folderName(f)}
-                            <button onClick={() => mySounds.removeFolder(f)} aria-label={'Stop using the folder ' + folderName(f)} title="Stop using this folder (its files stay where they are)">
-                              ×
-                            </button>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    {mine.folders.length === 0 ? (
-                      <p className="empty">
-                        Add the folders where you keep your jingles, drops and effects. They stay where they are on your computer: listen with a click, drag one onto a pad.
-                      </p>
-                    ) : mineShown.length === 0 ? (
-                      <p className="empty">{mine.scanning ? 'Looking in the folders…' : words.length ? 'Nothing found.' : 'No audio files in these folders.'}</p>
-                    ) : (
-                      <div className="sfx-bank my-list">
-                        {mineShown.slice(0, 400).map((x) => {
-                          const used = s.pads.findIndex((p) => p.name === x.name)
-                          return (
-                            <button
-                              key={x.path}
-                              className={'sfx' + (used >= 0 ? ' used' : '')}
-                              draggable
-                              onDragStart={(e) => {
-                                e.dataTransfer.setData(MY_SOUND_DRAG, x.path)
-                                e.dataTransfer.effectAllowed = 'copy'
-                              }}
-                              onClick={() => void mySounds.preview(x)}
-                              title={(used >= 0 ? 'On pad ' + (used + 1) + '. ' : '') + x.name + ' · ' + folderName(x.folder) + '. Click: listen. Drag onto a pad: put it there'}
-                            >
-                              {x.name}
-                              {used >= 0 && <i>{used + 1}</i>}
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            ) : (
-            <div className="sfx-bank">
-              {SFX.map((fx) => {
-                const used = s.pads.findIndex((p) => p.name === fx.label)
-                return (
-                  <button
-                    key={fx.id}
-                    className={'sfx' + (used >= 0 ? ' used' : '')}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData('application/x-vx-sfx', fx.id)
-                      e.dataTransfer.effectAllowed = 'copy'
-                    }}
-                    onClick={() => void sampler.preview(fx.id)}
-                    title={
-                      (used >= 0 ? 'On pad ' + (used + 1) + '. ' : '') +
-                      'Click: listen in the headphones (Sampler on CUE). Drag onto a pad: put it there'
-                    }
-                  >
-                    {fx.label}
-                    {used >= 0 && <i>{used + 1}</i>}
-                  </button>
-                )
-              })}
-            </div>
-            )}
-          </div>
+          <SoundLibrary />
         </div>
       )}
       <input

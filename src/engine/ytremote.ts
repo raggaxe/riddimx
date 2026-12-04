@@ -56,6 +56,9 @@ interface DesktopBridge {
   relinkPick?(): Promise<{ folder: string; files: { path: string; size: number }[] } | null>
   soundsPick?(): Promise<string[]>
   soundsScan?(folders: string[]): Promise<{ folder: string; missing: boolean; files: string[] }[]>
+  soundsRename?(file: string, name: string): Promise<{ path?: string; error?: 'exists' | 'name' | 'failed' }>
+  soundsTrash?(file: string): Promise<boolean>
+  soundsReveal?(file: string): Promise<void>
   dlStart?(url: string): Promise<number | null>
   dlCancel?(id: number): Promise<void>
   dlReveal?(file: string): Promise<void>
