@@ -17,9 +17,10 @@ export const PAUSED_FEEDBACK = 0.85
 export const ringOut = (feedback: number, playing: boolean): number => (playing ? feedback : Math.min(feedback, PAUSED_FEEDBACK))
 
 /** How many bars an echo may still be heard once its button is let go: it always ends. */
-export const DECAY_BARS = [2, 4] as const
+export const DECAY_BARS = [1, 2, 4] as const
 export type DecayBars = (typeof DECAY_BARS)[number]
-export const decayBars = (v: unknown): DecayBars => (v === 4 ? 4 : 2)
+/** What was saved or sent, as one of the choices; 2 bars when it is none of them. */
+export const decayBars = (v: unknown): DecayBars => DECAY_BARS.find((n) => n === v) ?? 2
 
 /** DECAY in seconds, at `beat` seconds per beat (120 BPM when the tempo is unknown). */
 export const decaySeconds = (bars: DecayBars, beat: number | null): number => bars * 4 * (beat && beat > 0.05 ? beat : 0.5)

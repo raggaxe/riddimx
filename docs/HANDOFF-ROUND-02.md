@@ -17,7 +17,7 @@ Mexemos em arquivos grandes; se você tem trabalho aberto neles, avise antes de 
 - CUE no Dub Box e no Sampler com dois modos: ONLY (só fone) e +MAIN. Audition só com CUE ligado e fone configurado; nunca cai para a mix. O REHEARSE acabou.
 - Sampler: LOOP / TOUCH / LATCH, ganho por pad, nivelamento por pico (o volume de pads já salvos pode mudar), forma de onda e STOP.
 - Tape Echo: HIT (era KICK), SPRING ON e medidor.
-- Ecos ao soltar (DECAY): acabam em 2 ou 4 compassos. Vale no DUB do deck (release "ring"), Dub Box e THROW do Tape Echo. Teclas 2 BARS | 4 BARS no Tape Echo, no Dub Box (ECHO & SPRING), no DUB ENGINE e em Settings › Dub; "Keeps going" virou "Rings for the decay, then ends".
+- Ecos ao soltar (DECAY): acabam em 1, 2 (padrão) ou 4 compassos. Vale no DUB do deck (release "ring"), Dub Box e THROW do Tape Echo. Teclas 2 BARS | 4 BARS no Tape Echo, no Dub Box (ECHO & SPRING), no DUB ENGINE e em Settings › Dub; "Keeps going" virou "Rings for the decay, then ends".
 - Nenhum eco acumula muito acima da música: Tape Echo, AUX com Dub echo ou Delay e DUB do deck são abaixados só quando passam dela.
 - FEEDBACK em 100% ou mais não é cortado: depois dos compassos do DECAY o eco se fecha numa faixa média e continua cantando.
 - Crossfader (Review 10) e transições com seletor compacto de compassos.

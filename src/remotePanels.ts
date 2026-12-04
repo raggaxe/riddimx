@@ -16,7 +16,7 @@ import { DECAY_BARS, decayBars } from './engine/echoloop'
  * true / false for switches. Buttons are the same action ids as a MIDI controller.
  */
 
-const decayOptions = DECAY_BARS.map((n) => ({ v: String(n), label: n + ' BARS' }))
+const decayOptions = DECAY_BARS.map((n) => ({ v: String(n), label: n + (n === 1 ? ' BAR' : ' BARS') }))
 
 type Num = { kind: 'knob'; k: string; label: string; center?: boolean; get(): number; set(v: number): void; show(): string }
 type Pick = { kind: 'choice'; k: string; label: string; wrap?: boolean; options: { v: string; label: string }[]; get(): string; set(v: string): void }
