@@ -37,6 +37,7 @@ Atenção à numeração: "Review 04" e "05" daqui não são os "Review 04.2 Sam
 | Sampler: editor de pad (início/fim, prévia), biblioteca em lista, menu Rename / Delete File | a fazer |
 | Dub Box (05.2) | a fazer (item 12 pendente) |
 | Drops (07), Master (08), MIC (09): layout | esperando mockups |
+| DECAY dos ecos ao soltar (2 ou 4 compassos) | motor feito e medido; falta o controle na interface (design) |
 | Telefone e MIDI | parcial: HIT, SPRING ON, pads com soltar (TOUCH), STOP / CUE / modo no MIDI; falta seção do Sampler no telefone |
 
 ## Notas para quem testar
@@ -44,3 +45,20 @@ Atenção à numeração: "Review 04" e "05" daqui não são os "Review 04.2 Sam
 - O nivelamento dos pads é por pico (-1 dB, como os drops; sobe no máximo 12 dB): o volume de pads já salvos pode mudar.
 - `server/relay/remote.html` mudou (pads com soltar): o relay publicado só pega isso quando for atualizado.
 - Tape Echo, crossfader e Sampler foram montados pelo texto; comparar com os mockups quando chegarem.
+
+## DECAY dos ecos
+
+Pedido do Henrique (2026-12-03): soltou o botão ou desligou o latch, o eco tem de acabar. Sem opção infinita.
+
+- Segurando, nada muda. Ao soltar, o feedback desce até a cauda cair 60 dB em 2 (padrão) ou 4 compassos. Apertar de novo devolve o feedback cheio. A regra está em `src/engine/echoloop.ts`.
+- DUB do deck: vale no release "ring"; "fade" continua como era. Dub Box: FIRE, FIRE 2, pads e THROW; sons de um tiro contam a partir do fim do som. Tape Echo: botão THROW (os THROW das transições e do AUTO DUB não mudaram).
+- Ficaram de fora: Dub echo dos AUX (não tem botão de soltar) e FEEDBACK acima de 100% alimentado só pelo SEND.
+- Controle na interface (design): `dubSettings.update({ decay })`, `dubBox.setDecay(decay)`, `outboard.update({ decay })`; opções em `DECAY_BARS`. No telefone já aparece.
+
+## Eco que não passa da música, e FEEDBACK acima de 100%
+
+Pedido do Henrique (2026-12-03): o runaway não é cortado; depois de 2 ou 4 compassos ele se filtra, e o volume que o eco acumula nunca fica muito acima da música.
+
+- Limite (`src/engine/echoguard.ts`): o eco é comparado com a música (média de 0,3 s; o ponto mais alto recente é esquecido em ~6 s) e só é abaixado quando passa dela. Piso de -26 dBFS RMS quando não há música. Vale no Tape Echo (contra os decks), nos AUX com Dub echo ou Delay, e no DUB de cada deck (contra o próprio deck). O Dub Box ficou de fora (feedback até 95%).
+- Runaway (FEEDBACK em 100% ou mais, com deck tocando): depois dos compassos do DECAY (Tape Echo; 2 fixos no AUX) o laço fecha numa faixa média em cerca de 2 compassos, continua cantando e o teto passa a 4 dB abaixo. Um THROW novo, FEEDBACK abaixo de 100% ou PANIC abrem de novo. Regra da faixa em `narrowBand` (`echoloop.ts`).
+- Medido no app mudo, com música sintética: AUX no máximo saiu de +1 dB sobre a música para 1 dB abaixo, e 3 dB abaixo depois de filtrar; DUB do deck no máximo, de +3 para +1 dB; Tape Echo em runaway ficou sempre abaixo; HIT e THROW normais não são tocados. **Falta ouvir:** os valores (`ECHO_OVER`, `RUNAWAY_OVER`, faixa) pedem ajuste de ouvido.

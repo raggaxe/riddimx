@@ -2,8 +2,9 @@ import { Store, clamp } from '../store'
 import { mixer } from './mixer'
 import { decks } from './deck'
 import { STEMS, type Stem } from './stems'
-import { liveDeck } from './outboard'
-import { discard, flatFilter, loopCeiling, ringOut } from './echoloop'
+import { airLevel, liveDeck } from './outboard'
+import { ECHO_OVER, RUNAWAY_OVER, guardEcho } from './echoguard'
+import { decaySeconds, discard, flatFilter, loopCeiling, narrowBand, ringOut } from './echoloop'
 
 /**
  * Plugin tab: two AUX buses. Each stem of each deck (vocal, instruments, bass, kick, hats) can be sent
@@ -176,6 +177,7 @@ interface Unit {
   nodes: AudioNode[]
   lfo: OscillatorNode | null
   set: (s: AuxState) => void
+  narrow?: boolean // a runaway dub echo that has filtered itself down
 }
 
 /** Whether any deck is playing: an echo that can run away only does so while there is music. */
@@ -193,7 +195,12 @@ class Aux {
   constructor(private ctx: AudioContext) {
     this.input = ctx.createGain()
     this.ret = ctx.createGain()
-    this.ret.connect(mixer.fxReturn)
+    // Echoes and delays are held near the music; the other effects go straight through.
+    guardEcho(ctx, this.ret, mixer.fxReturn, {
+      music: airLevel,
+      scale: () => mixer.fxReturn.gain.value,
+      over: () => (this.unit?.fx === 'dubecho' || this.unit?.fx === 'delay' ? (this.unit.narrow ? RUNAWAY_OVER : ECHO_OVER) : null),
+    })
     // A silent way out that is always there: the sends keep being computed while the AUX is empty or
     // bypassed, so the desk can show what the AI is doing to them.
     const mute = ctx.createGain()
@@ -303,10 +310,21 @@ class Aux {
       delay.connect(hp).connect(lp).connect(fb).connect(tape).connect(delay)
       unit.nodes = [delay, hp, lp, fb, tape, wow]
       delay.delayTime.value = Math.min(3.9, beatSeconds() * DUB_BEATS[1])
+      let since: number | null = null // since when it has been feeding on itself
       unit.set = (s) => {
         to(delay.delayTime, Math.min(3.9, beatSeconds() * DUB_BEATS[pick(s.a, 6)]))
         // Unity at about 3 o'clock; at the top each pass gives 1.2, which the ceiling holds steady.
-        to(fb.gain, ringOut(s.b * 1.2, playing()))
+        const feedback = ringOut(s.b * 1.2, playing())
+        const now = ctx.currentTime
+        if (feedback < 1) since = null
+        else since ??= now
+        // After two bars of singing it filters itself down to a middle band.
+        unit.narrow = since !== null && now - since >= decaySeconds(2, beatSeconds())
+        const band = unit.narrow ? narrowBand(280, 2600) : { highpass: 280, lowpass: 2600, makeup: 1 }
+        const glide = unit.narrow ? beatSeconds() * 2.4 : 0.1
+        hp.frequency.setTargetAtTime(band.highpass, now, glide)
+        lp.frequency.setTargetAtTime(band.lowpass, now, glide)
+        fb.gain.setTargetAtTime(feedback * band.makeup, now, unit.narrow ? glide : 0.03)
       }
     } else if (fx === 'spring' || fx === 'plate') {
       const pre = ctx.createDelay(0.1)
@@ -472,8 +490,8 @@ class Plugin extends Store<PluginState> {
     this.units.forEach((u, i) => u.apply(aux[i]))
     this.pushSends()
     if (migrate) this.persist() // the Delay on AUX 4 is kept from now on
-    // A synced delay follows the tempo of what is on air.
-    window.setInterval(() => this.applyEchoes(), 2000)
+    // A synced delay follows the tempo of what is on air; a runaway dub echo is watched here too.
+    window.setInterval(() => this.applyEchoes(), 500)
     // The last deck stopping (or the first one starting) changes how much the echoes may repeat.
     let was = playing()
     decks.forEach((d) =>

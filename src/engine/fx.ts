@@ -3,7 +3,8 @@
  * All four effects are wired in parallel with the dry signal; only the selected one gets any level.
  */
 import { dubSettings, type DubSettings } from './dub'
-import { discard, loopCeiling } from './echoloop'
+import { ECHO_OVER, guardEcho, musicLevel } from './echoguard'
+import { discard, loopCeiling, decaySeconds, letGoFeedback } from './echoloop'
 
 export const FX = ['echo', 'reverb', 'flanger', 'wah'] as const
 export type FxType = (typeof FX)[number]
@@ -44,6 +45,7 @@ export class FxUnit {
   private dryKill: GainNode
   private dubHeld = false
   private inside: Inside
+  private dubBus: GainNode // the DUB echo and its spring, before their guard
 
   constructor(private ctx: BaseAudioContext) {
     const gain = (value: number): GainNode => {
@@ -60,6 +62,8 @@ export class FxUnit {
     this.dryKill.connect(this.output)
     this.wet = { echo: gain(0), reverb: gain(0), flanger: gain(0), wah: gain(0) }
     for (const node of Object.values(this.wet)) node.connect(this.output)
+    this.dubBus = gain(1)
+    guardEcho(ctx, this.dubBus, this.output, { music: musicLevel(ctx, this.input), over: () => ECHO_OVER })
     this.inside = this.build()
     this.applyDub(dubSettings.get())
     dubSettings.subscribe(() => this.applyDub(dubSettings.get()))
@@ -96,7 +100,7 @@ export class FxUnit {
       return node
     }
     const echoOut = out(this.wet.echo)
-    const dubOut = out(this.output)
+    const dubOut = out(this.dubBus)
     const roomOut = out(this.wet.reverb)
     const sweepOut = out(this.wet.flanger)
     const bandOut = out(this.wet.wah)
@@ -184,13 +188,23 @@ export class FxUnit {
     x.dubReturn.gain.setTargetAtTime(cfg.level, now, 0.03)
     x.dubSpring.gain.setTargetAtTime(cfg.space * 1.4, now, 0.03)
     x.dubWobble.gain.setTargetAtTime(cfg.drift * 0.006, now, 0.05)
-    if (this.dubHeld || cfg.release === 'ring') x.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.03)
+    if (this.dubHeld) x.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.03)
+    else if (cfg.release === 'ring') x.dubFeedback.gain.setTargetAtTime(this.letGo ? this.ringing(cfg) : cfg.feedback, now, 0.03)
+  }
+
+  private letGo: { time: number; beat: number | null } | null = null // the throw let go last: its echo is ending
+  private thrown: { time: number; beat: number | null } = { time: 0.375, beat: null }
+
+  /** The feedback of the echo let go: it ends within DECAY. */
+  private ringing(cfg: DubSettings): number {
+    return letGoFeedback(cfg.feedback, this.letGo!.time, decaySeconds(cfg.decay, this.letGo!.beat))
   }
 
   /** PANIC: the DUB throw let go, and every echo, spring and reverb tail of the deck thrown away. */
   flush(): void {
     const old = this.inside
     this.dubHeld = false
+    this.letGo = null
     this.dryKill.gain.setTargetAtTime(1, this.ctx.currentTime, 0.01)
     this.input.disconnect(old.tap)
     discard(this.ctx, old.outputs, old.nodes, old.oscillators)
@@ -203,13 +217,18 @@ export class FxUnit {
     const cfg = dubSettings.get()
     const now = this.ctx.currentTime
     const x = this.inside
+    const was = this.dubHeld
     this.dubHeld = held
     if (held) {
-      const time = (beat && beat > 0.05 ? beat : 0.5) * cfg.beats
-      x.dubDelay.delayTime.setTargetAtTime(Math.min(3.9, Math.max(0.03, time)), now, 0.01)
+      const time = Math.min(3.9, Math.max(0.03, (beat && beat > 0.05 ? beat : 0.5) * cfg.beats))
+      this.thrown = { time, beat }
+      this.letGo = null
+      x.dubDelay.delayTime.setTargetAtTime(time, now, 0.01)
       x.dubFeedback.gain.setTargetAtTime(cfg.feedback, now, 0.01)
-    } else if (cfg.release === 'fade') {
-      x.dubFeedback.gain.setTargetAtTime(0.2, now, 0.15)
+    } else if (was) {
+      this.letGo = this.thrown
+      if (cfg.release === 'fade') x.dubFeedback.gain.setTargetAtTime(0.2, now, 0.15)
+      else x.dubFeedback.gain.setTargetAtTime(this.ringing(cfg), now, 0.1)
     }
     x.dubSend.gain.setTargetAtTime(held ? 1 : 0, now, 0.01)
     this.dryKill.gain.setTargetAtTime(held && cfg.dry === 'cut' ? 0 : 1, now, held ? 0.008 : 0.03)

@@ -6,6 +6,7 @@ import { dubSettings, DUB_BEATS, DUB_LIMITS, DUB_PRESETS } from './engine/dub'
 import { DIVISIONS, outboard } from './engine/outboard'
 import { isolator } from './engine/isolator'
 import { autoDub } from './engine/autodub'
+import { DECAY_BARS, decayBars } from './engine/echoloop'
 
 /**
  * The phone controller's sound-shaping pages (Dub Box, deck DUB, tape echo, isolator, compressor…), described as
@@ -13,6 +14,8 @@ import { autoDub } from './engine/autodub'
  * is addressed by its key `k`; the phone sends 0..1 for knobs (-1..1 when centred), the option for choices, and
  * true / false for switches. Buttons are the same action ids as a MIDI controller.
  */
+
+const decayOptions = DECAY_BARS.map((n) => ({ v: String(n), label: n + ' BARS' }))
 
 type Num = { kind: 'knob'; k: string; label: string; center?: boolean; get(): number; set(v: number): void; show(): string }
 type Pick = { kind: 'choice'; k: string; label: string; wrap?: boolean; options: { v: string; label: string }[]; get(): string; set(v: string): void }
@@ -146,6 +149,7 @@ const dubBoxSections: Section[] = [
         get: () => String(patch().echoBeats),
         set: (v) => dubBox.updatePatch({ echoBeats: Number(v) }),
       },
+      { kind: 'choice', k: 'box.decay', label: 'DECAY', options: decayOptions, get: () => String(dubBox.get().decay), set: (v) => dubBox.setDecay(decayBars(Number(v))) },
       { kind: 'switch', k: 'box.latch', label: 'LATCH FIRE', get: () => dubBox.get().mode === 'latch', set: (on) => dubBox.setMode(on ? 'latch' : 'hold') },
       { kind: 'switch', k: 'box.cue', label: 'CUE (PHONES)', get: () => dubBox.get().pfl, set: (on) => on !== dubBox.get().pfl && dubBox.togglePfl() },
       { kind: 'switch', k: 'box.cueonly', label: 'CUE ONLY (OFF THE FLOOR)', get: () => dubBox.get().cueMode === 'only', set: (on) => dubBox.setCueMode(on ? 'only' : 'main') },
@@ -200,6 +204,7 @@ const deckDub: Section = {
     dubKnob('space', 'SPRING', false, pct),
     dubKnob('drift', 'TAPE', false, pct),
     dubKnob('level', 'LEVEL', false, pct),
+    { kind: 'choice', k: 'dub.decay', label: 'DECAY', options: decayOptions, get: () => String(dub().decay), set: (v) => dubSettings.update({ decay: decayBars(Number(v)) }) },
     { kind: 'switch', k: 'dub.cut', label: 'CUTS THE MUSIC', get: () => dub().dry === 'cut', set: (on) => dubSettings.update({ dry: on ? 'cut' : 'keep' }) },
     { kind: 'switch', k: 'dub.fade', label: 'RELEASE, DIES', get: () => dub().release === 'fade', set: (on) => dubSettings.update({ release: on ? 'fade' : 'ring' }) },
     { kind: 'switch', k: 'dub.latch', label: 'LATCH DUB', get: () => dub().mode === 'latch', set: (on) => dubSettings.update({ mode: on ? 'latch' : 'hold' }) },
@@ -234,6 +239,7 @@ const fxSections: Section[] = [
       knob('echo.level', 'LEVEL', lin(0, 1), () => ob().echoLevel, (x) => outboard.update({ echoLevel: x }), pct),
       knob('echo.sendA', 'SEND A', lin(0, 1), () => ob().send.A, (x) => outboard.setSend('A', x), pct),
       knob('echo.sendB', 'SEND B', lin(0, 1), () => ob().send.B, (x) => outboard.setSend('B', x), pct),
+      { kind: 'choice', k: 'echo.decay', label: 'DECAY', options: decayOptions, get: () => String(ob().decay), set: (v) => outboard.update({ decay: decayBars(Number(v)) }) },
       { kind: 'switch', k: 'echo.springOn', label: 'SPRING ON', get: () => ob().springOn, set: (on) => outboard.update({ springOn: on }) },
       { kind: 'button', id: 'rack.crash', label: 'HIT THE SPRING' },
       {

@@ -1,4 +1,5 @@
 import { Store, clamp } from '../store'
+import { decayBars, type DecayBars } from './echoloop'
 
 /** How the DUB button (echo throw) sounds. Shared by both decks and remembered between sessions. */
 export interface DubSettings {
@@ -10,7 +11,8 @@ export interface DubSettings {
   space: number // 0..1: spring-style reverb on the repeats
   drift: number // 0..1: tape wobble on the echo time (the pitch bends a little)
   dry: 'keep' | 'cut' // while held: the music keeps playing, or drops out and only the echo is heard
-  release: 'ring' | 'fade' // on letting go: the echo rings on, or dies away quickly
+  release: 'ring' | 'fade' // on letting go: the echo rings on for DECAY, or dies away quickly
+  decay: DecayBars // bars the echo rings on after letting go ('ring')
   mode: 'hold' | 'latch' // the button works while held, or one press on / one press off
 }
 
@@ -23,7 +25,8 @@ export const DUB_BEATS = [
   { value: 2, label: '2 beats' },
 ]
 
-export const DUB_PRESETS: { name: string; settings: DubSettings }[] = [
+/** A preset is a sound; DECAY stays as the DJ set it. */
+export const DUB_PRESETS: { name: string; settings: Omit<DubSettings, 'decay'> & { decay?: never } }[] = [
   {
     name: 'Classic',
     settings: { beats: 0.75, feedback: 0.72, lowCut: 380, tone: 3000, level: 1, space: 0, drift: 0, dry: 'keep', release: 'ring', mode: 'hold' },
@@ -59,9 +62,10 @@ const LS = 'vx_dub'
 
 function saved(): DubSettings {
   try {
-    return { ...DUB_PRESETS[0].settings, ...JSON.parse(localStorage.getItem(LS) || '{}') }
+    const v = JSON.parse(localStorage.getItem(LS) || '{}')
+    return { ...DUB_PRESETS[0].settings, ...v, decay: decayBars(v.decay) }
   } catch {
-    return { ...DUB_PRESETS[0].settings }
+    return { ...DUB_PRESETS[0].settings, decay: 2 }
   }
 }
 
@@ -76,6 +80,7 @@ class Dub extends Store<DubSettings> {
       next[key] = clamp(next[key], DUB_LIMITS[key][0], DUB_LIMITS[key][1])
     }
     if (!DUB_BEATS.some((b) => b.value === next.beats)) next.beats = DUB_PRESETS[0].settings.beats
+    next.decay = decayBars(next.decay)
     this.set(next)
     localStorage.setItem(LS, JSON.stringify(this.state))
   }

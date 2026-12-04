@@ -4,7 +4,7 @@ import { gate, needPhones, onPhonesLost, type CueMode } from './cue'
 import { toast } from '../toasts'
 import { decks } from './deck'
 import { sampler } from './sampler'
-import { discard, loopCeiling } from './echoloop'
+import { discard, loopCeiling, decayBars, decaySeconds, letGoFeedback, type DecayBars } from './echoloop'
 import { sfx, sfxLabel } from './soundsystem'
 
 /**
@@ -267,6 +267,7 @@ export interface DubBoxState {
   mode: 'hold' | 'latch' // FIRE works while held, or one press on / one press off
   padMode: 'hold' | 'latch' // the 4 pads: sound while held, or one press on / one press off
   followKey: boolean // siren snaps to the key of the playing deck
+  decay: DecayBars // bars the echo rings on after FIRE, a pad or THROW is let go
   slots: ({ name: string; patch: Patch } | null)[] // 4 quick buttons on the mixer, each a whole sound
   slotPlaying: number | null
   fire2: { name: string; patch: Patch } // the second FIRE key: its own sound, whatever FIRE has
@@ -294,6 +295,7 @@ function restore(): DubBoxState {
     mode: 'hold',
     padMode: 'hold',
     followKey: false,
+    decay: 2,
     sampler: false,
     slots: ['Classic siren', 'Laser', 'Whoosh', 'Spring'].map((name) => ({ name, patch: FACTORY.find((f) => f.name === name)!.patch })),
     slotPlaying: null,
@@ -315,6 +317,7 @@ function restore(): DubBoxState {
       ...fresh,
       ...saved,
       slots,
+      decay: decayBars(saved.decay),
       fire2: saved.fire2?.patch ? { name: renamed(String(saved.fire2.name)), patch: { ...base, ...saved.fire2.patch } } : fresh.fire2,
       // Before the pads had their own HOLD / LATCH they followed FIRE's.
       padMode: saved.padMode === 'latch' || saved.padMode === 'hold' ? saved.padMode : saved.mode === 'latch' ? 'latch' : 'hold',
@@ -591,6 +594,45 @@ class DubBox extends Store<DubBoxState> {
     this.loop = { out, spring: springOut, nodes: [delay, this.echoDark, this.feedbackGain, tape, spring], feed }
   }
 
+  // ───────────────────────── the echo's end ─────────────────────────
+
+  private tail: number | null = null // the feedback while the echo of what was let go is ending
+  private tailTimer = 0
+  private oneShotEnd = 0 // when the one-shots (spring, samples) have all played out
+  private echoPatch: Patch | null = null // whose echo the box has now
+
+  /** Something fired: the echo gets all its feedback back. */
+  private holdEcho(): void {
+    window.clearTimeout(this.tailTimer)
+    this.tail = null
+  }
+
+  /** Nothing held any more: once the one-shots have played, the echo ends within DECAY. */
+  private letEchoEnd(): void {
+    const { playing, slotPlaying, fire2Playing, throwing } = this.state
+    if (playing || slotPlaying !== null || fire2Playing || throwing) return
+    this.holdEcho()
+    const wait = Math.max(0, this.oneShotEnd - this.ctx.currentTime)
+    this.tailTimer = window.setTimeout(() => this.endEcho(), wait * 1000)
+  }
+
+  private endEcho(): void {
+    const p = this.echoPatch ?? this.state.patch
+    const s = this.tempoDeck()
+    const seconds = decaySeconds(this.state.decay, s?.bpm ? 60 / (s.bpm * s.rate) : null)
+    const time = p.echoTime ?? this.echoSeconds(p)
+    this.tail = letGoFeedback(p.feedback, time, seconds)
+    this.feedbackGain.gain.setTargetAtTime(this.tail, this.ctx.currentTime, 0.1)
+    // Past DECAY there is nothing left to hear: the patch has its feedback again (always under 100%).
+    this.tailTimer = window.setTimeout(
+      () => {
+        this.tail = null
+        this.feedbackGain.gain.setTargetAtTime((this.echoPatch ?? this.state.patch).feedback, this.ctx.currentTime, 0.3)
+      },
+      (seconds + 1) * 1000,
+    )
+  }
+
   // ───────────────────────── playing ─────────────────────────
 
   /** FIRE pressed (true) or released (false), following the hold / latch mode. */
@@ -626,12 +668,20 @@ class DubBox extends Store<DubBoxState> {
     mixer.resume()
     this.stopMain()
     this.lead = null
+    this.holdEcho()
     this.applyEcho(p)
     const sound = this.sound(p, () => this.trigger(p, slot))
     if (!sound) return
     this.voice = sound
     const sustained = DubBox.sustained(p)
     this.set({ playing: sustained && slot === null, slotPlaying: sustained ? slot : null })
+    if (!sustained) this.playedOnce(sound)
+  }
+
+  /** A one-shot has no release of its own: the echo starts to end when it has played. */
+  private playedOnce(sound: Sounding): void {
+    this.oneShotEnd = Math.max(this.oneShotEnd, sound.end)
+    this.letEchoEnd()
   }
 
   private triggerSecond(): void {
@@ -639,11 +689,13 @@ class DubBox extends Store<DubBoxState> {
     this.stopSecond()
     const p = this.state.fire2.patch
     this.lead = p
+    this.holdEcho()
     this.applyEcho(p)
     const sound = this.sound(p, () => this.triggerSecond())
     if (!sound) return
     this.second = sound
     this.set({ fire2Playing: DubBox.sustained(p) })
+    if (!DubBox.sustained(p)) this.playedOnce(sound)
   }
 
   /** The voice a patch makes now. A sample not decoded yet (first use) is played as soon as it is ready. */
@@ -671,6 +723,7 @@ class DubBox extends Store<DubBoxState> {
       this.lead = this.second.patch
       this.applyEcho(this.lead)
     }
+    this.letEchoEnd()
   }
 
   private releaseSecond(): void {
@@ -679,6 +732,7 @@ class DubBox extends Store<DubBoxState> {
       this.lead = null
       this.applyEcho(this.voice.patch)
     }
+    this.letEchoEnd()
   }
 
   private stopMain(): void {
@@ -725,6 +779,8 @@ class DubBox extends Store<DubBoxState> {
     this.lead = null
     this.stopMain()
     if (this.state.throwing) this.throw(false)
+    this.holdEcho()
+    this.oneShotEnd = 0
     const voices = this.voiceBus
     this.voiceBus = this.ctx.createGain()
     this.voiceBus.connect(this.input)
@@ -750,6 +806,9 @@ class DubBox extends Store<DubBoxState> {
   throw(held: boolean): void {
     this.set({ throwing: held })
     this.echoSend.gain.setTargetAtTime(held ? 1 : this.state.patch.echo, this.ctx.currentTime, 0.01)
+    if (!held) return this.letEchoEnd()
+    this.holdEcho()
+    this.applyEcho(this.echoPatch ?? this.state.patch)
   }
 
   private envelope(out: GainNode, peak: number, p: Patch): (at: number) => void {
@@ -1317,6 +1376,11 @@ class DubBox extends Store<DubBoxState> {
     this.save()
   }
 
+  setDecay(decay: DecayBars): void {
+    this.set({ decay: decayBars(decay) })
+    this.save()
+  }
+
   setFollowKey(followKey: boolean): void {
     this.set({ followKey })
     this.save()
@@ -1342,7 +1406,9 @@ class DubBox extends Store<DubBoxState> {
   private applyEcho(p: Patch): void {
     const now = this.ctx.currentTime
     if (!this.state.throwing) this.echoSend.gain.setTargetAtTime(p.echo, now, 0.02)
-    this.feedbackGain.gain.setTargetAtTime(p.feedback, now, 0.02)
+    this.echoPatch = p
+    // A knob moved while the echo is ending does not bring it back.
+    this.feedbackGain.gain.setTargetAtTime(this.tail === null ? p.feedback : Math.min(p.feedback, this.tail), now, 0.02)
     this.echoDark.frequency.setTargetAtTime(p.echoTone, now, 0.02)
     this.springGain.gain.setTargetAtTime(p.spring * 1.2, now, 0.02)
     this.retime(p)
@@ -1367,18 +1433,24 @@ class DubBox extends Store<DubBoxState> {
     if (v.filter) v.filter.Q.setTargetAtTime(p.resonance, now, 0.02)
   }
 
+  /** The deck whose tempo the box follows: playing, the louder one. */
+  private tempoDeck() {
+    return decks
+      .filter((d) => d.get().playing && d.get().bpm)
+      .sort((a, b) => b.get().volume - a.get().volume)[0]
+      ?.get()
+  }
+
   /** The echo time a patch gets right now (seconds). */
   private echoSeconds(p: Patch): number {
-    const playing = decks.filter((d) => d.get().playing && d.get().bpm).sort((a, b) => b.get().volume - a.get().volume)
-    const s = playing[0]?.get()
+    const s = this.tempoDeck()
     const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
     return clamp(beat * p.echoBeats, 0.03, 5.9)
   }
 
   /** Echo time from the BPM of the deck that is playing (louder one wins), or 120 BPM. */
   private retime(p: Patch = this.lead ?? this.voice?.patch ?? this.state.patch): void {
-    const playing = decks.filter((d) => d.get().playing && d.get().bpm).sort((a, b) => b.get().volume - a.get().volume)
-    const s = playing[0]?.get()
+    const s = this.tempoDeck()
     const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
     const time = clamp(p.echoTime ?? beat * p.echoBeats, 0.03, 5.9)
     // A fixed time is set at once, so the take's repeats never bend while a deck's tempo moves.
@@ -1402,6 +1474,7 @@ class DubBox extends Store<DubBoxState> {
         cueMode: this.state.cueMode,
         padMode,
         followKey,
+        decay: this.state.decay,
         preset,
         surprise: this.state.surprise,
         sampler: this.state.sampler,
