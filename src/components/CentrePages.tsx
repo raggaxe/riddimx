@@ -3,6 +3,7 @@ import { EnginePanel, GearIcon } from './EnginePanel'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
+import { CueModeKeys } from './CueModeKeys'
 import { DubSoundMenu, SoundChoices, type FireKey } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
 import { phonesIcon } from './MixerDesk'
@@ -90,15 +91,18 @@ function AiFireSay() {
 function DubCue() {
   const d = useStore(dubBox)
   return (
+    <>
+    <CueModeKeys mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
     <button
       className={'cp-b cp-sq cp-cue' + (d.pfl ? ' on' : '')}
       aria-pressed={d.pfl}
       aria-label="Pre-listen the Dub Box in the headphones"
       onClick={() => dubBox.togglePfl()}
-      title="CUE: hear the Dub Box (FIRE and pads) in the headphones"
+      title={'CUE: hear the Dub Box (FIRE and pads) in the headphones' + (d.cueMode === 'only' ? ', off the floor' : ', and on the floor')}
     >
       {phonesIcon}
     </button>
+    </>
   )
 }
 
@@ -331,16 +335,6 @@ export function DubPage() {
             </div>
           )}
           <span className="dp-fill" />
-          {pro && (
-            <button
-              className={'cp-b' + (d.rehearse ? ' on' : '')}
-              aria-pressed={d.rehearse}
-              onClick={() => dubBox.setRehearse(!d.rehearse)}
-              title="Hear the Dub Box (FIRE and pads) in the headphones only, not on the floor"
-            >
-              REHEARSE
-            </button>
-          )}
           <DubCue />
         </header>
         {sounds ? (

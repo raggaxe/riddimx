@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { sampler } from '../engine/sampler'
+import { PAD_GAIN, PLAY_MODES, sampler } from '../engine/sampler'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { MY_SOUND_DRAG, folderName, mySounds } from '../mySounds'
+import { CueModeKeys } from './CueModeKeys'
+import { Fader } from './StemDesk'
+import { padHold } from './padHold'
 
 type View = 'pads' | 'drops'
 // Drops (jingles made with a voice) moved to the Voice tab, beside the live mic.
@@ -15,6 +18,19 @@ type Bank = 'fx' | 'mine'
 /** 2.4 → "2.4s", 75 → "1:15" */
 const secs = (t: number) =>
   t < 60 ? t.toFixed(t < 10 ? 1 : 0) + 's' : Math.floor(t / 60) + ':' + String(Math.round(t % 60)).padStart(2, '0')
+
+/** -2.5 → "−2.5 dB", 0 → "0 dB" */
+const db = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' dB'
+
+/** The shape of a pad's sound, mirrored round its middle. */
+function Wave({ peaks }: { peaks: number[] }) {
+  const d = peaks.map((v, i) => 'M' + (i + 0.5) + ' ' + (10 - Math.max(0.4, v * 9.5)) + 'V' + (10 + Math.max(0.4, v * 9.5))).join('')
+  return (
+    <svg className="sample-wave" viewBox={'0 0 ' + peaks.length + ' 20'} preserveAspectRatio="none" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  )
+}
 
 /** Typing in a field must not fire pads. */
 const typing = (el: EventTarget | null) =>
@@ -74,16 +90,33 @@ export function SamplerPanel() {
   // While the pads are on screen, keys 1 to 8 fire them and Esc stops them all.
   useEffect(() => {
     if (view !== 'pads') return
+    const down = new Set<number>() // number keys held, for TOUCH
+    const letGo = () => {
+      down.forEach((i) => sampler.release(i))
+      down.clear()
+    }
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || ui.get().settings) return
       const n = Number(e.key)
       if (n >= 1 && n <= s.pads.length) {
         e.preventDefault()
-        if (sampler.get().pads[n - 1].name) sampler.trigger(n - 1)
+        down.add(n - 1)
+        sampler.press(n - 1)
       } else if (e.key === 'Escape' && sampler.get().pads.some((p) => p.playing)) sampler.stopAll()
     }
+    const onKeyUp = (e: KeyboardEvent) => {
+      const i = Number(e.key) - 1
+      if (down.delete(i)) sampler.release(i)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', letGo) // the key's release happens where we cannot hear it
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', letGo)
+      letGo()
+    }
   }, [view, s.pads.length])
 
   const open = (next: View) => {
@@ -135,30 +168,75 @@ export function SamplerPanel() {
               >
                 <button
                   className="sample-hit"
-                  onClick={() => {
-                    if (pad.name) sampler.trigger(i)
-                    else choose(i)
-                  }}
+                  {...(pad.name ? padHold(i) : { onClick: () => choose(i) })}
                   aria-label={pad.name ? 'Pad ' + (i + 1) + ': ' + pad.name : 'Pad ' + (i + 1) + ' empty: pick a file'}
                   title={
                     pad.name
-                      ? (pad.playing ? 'Stop' : 'Play') + ' (tecla ' + (i + 1) + '). Drop another sound here to swap'
+                      ? PLAY_MODES.find((m) => m.id === s.mode)!.hint + ' (key ' + (i + 1) + '). Drop another sound here to swap'
                       : 'Pick an audio file, or drop an effect or a file here'
                   }
                 >
-                  {/* How much of the sample is left: drains over exactly its length. */}
-                  {pad.playing && <i key={plays[i]} className="sample-bar" style={{ animationDuration: pad.duration + 's' }} />}
+                  {/* How far the sound has gone: drains over exactly its length, again and again on LOOP. */}
+                  {pad.playing && <i key={plays[i]} className={'sample-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: pad.duration + 's' }} />}
                   <b>{i + 1}</b>
                   {pad.name && <em>{secs(pad.duration)}</em>}
                   <span>{pad.name ?? '+ sound'}</span>
+                  {pad.name && <Wave peaks={pad.peaks} />}
                 </button>
                 {pad.name && (
-                  <button className="sample-clear" onClick={() => sampler.clear(i)} aria-label={'Clear pad ' + (i + 1)} title="Clear">
+                  <label className="sample-gain" title="This pad's own gain, on top of the levelling. Double-click: 0 dB">
+                    <input
+                      type="range"
+                      min={-PAD_GAIN}
+                      max={PAD_GAIN}
+                      step={0.5}
+                      value={pad.gain}
+                      aria-label={'Pad ' + (i + 1) + ' gain'}
+                      onChange={(e) => sampler.setGain(i, Number(e.target.value))}
+                      onDoubleClick={() => sampler.setGain(i, 0)}
+                    />
+                    <output>{db(pad.gain)}</output>
+                  </label>
+                )}
+                {pad.name && (
+                  <button className="sample-clear" onClick={() => sampler.clear(i)} aria-label={'Remove the sound from pad ' + (i + 1)} title="Remove from the pad (the file stays where it is)">
                     ×
                   </button>
                 )}
               </div>
             ))}
+          </div>
+          <div className="sp-mode">
+            <h5>Playback</h5>
+            <div className="seg sp-modekeys" role="radiogroup" aria-label="Playback mode">
+              {PLAY_MODES.map((m) => (
+                <button key={m.id} role="radio" aria-checked={s.mode === m.id} className={s.mode === m.id ? 'on' : ''} onClick={() => sampler.setMode(m.id)} title={m.hint}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="sp-output">
+            <h5>Output</h5>
+            <div className="sp-fader">
+              <Fader value={s.volume} reset={0.8} label="Sampler volume" onChange={(v) => sampler.setVolume(v)} />
+            </div>
+            <output>{Math.round(s.volume * 100)}</output>
+            <button
+              className={'btn small sp-cue' + (s.cue ? ' on' : '')}
+              aria-pressed={s.cue}
+              onClick={() => sampler.toggleCue()}
+              title={'CUE: hear the Sampler in the headphones' + (s.cueMode === 'only' ? ', off the floor' : ', and on the floor') + '. Needed to listen while browsing'}
+            >
+              <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                <path d="M3 12V8a5 5 0 0110 0v4M3 10h2v4H3zM11 10h2v4h-2z" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              CUE
+            </button>
+            <CueModeKeys mode={s.cueMode} onMode={(m) => sampler.setCueMode(m)} />
+            <button className="btn small sp-stop" disabled={!s.pads.some((p) => p.playing)} onClick={() => sampler.stopAll()} title="Stop all pads (Esc)">
+              Stop
+            </button>
           </div>
           <div className="sp-bank">
             <div className="sp-bank-head">
@@ -168,7 +246,7 @@ export function SamplerPanel() {
                   aria-selected={bank === 'fx'}
                   className={bank === 'fx' ? 'on' : ''}
                   onClick={() => pickBank('fx')}
-                  title="The app's effects. Click: listen. Drag onto a pad: put it there"
+                  title="The app's effects. Click: listen (Sampler on CUE). Drag onto a pad: put it there"
                 >
                   Effects
                 </button>
@@ -182,26 +260,6 @@ export function SamplerPanel() {
                   My sounds{mine.sounds.length ? ' · ' + mine.sounds.length : ''}
                 </button>
               </div>
-              <label className="sampler-vol">
-                <span>Volume</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={s.volume}
-                  onChange={(e) => sampler.setVolume(Number(e.target.value))}
-                />
-                <output>{Math.round(s.volume * 100)}</output>
-              </label>
-              <button
-                className="btn small sp-stop"
-                disabled={!s.pads.some((p) => p.playing)}
-                onClick={() => sampler.stopAll()}
-                title="Stop all pads (Esc)"
-              >
-                Stop
-              </button>
             </div>
             {bank === 'mine' ? (
               <div className="my-sounds">
@@ -292,7 +350,7 @@ export function SamplerPanel() {
                     onClick={() => void sampler.preview(fx.id)}
                     title={
                       (used >= 0 ? 'On pad ' + (used + 1) + '. ' : '') +
-                      'Click: listen (in the headphones, if they\'re on). Drag onto a pad: put it there'
+                      'Click: listen in the headphones (Sampler on CUE). Drag onto a pad: put it there'
                     }
                   >
                     {fx.label}

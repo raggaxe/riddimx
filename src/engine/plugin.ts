@@ -60,7 +60,18 @@ export interface AuxState {
   ret: number // 0..1, return level into the master
 }
 
+/**
+ * FX ALL: the AUX one channel's fader works together. `shape` is each send as a part of the loudest in
+ * the group: moving the fader keeps those parts, so the balance set on the knobs comes back with it.
+ */
+export interface FxLink {
+  on: boolean[]
+  shape: number[]
+}
+
 export interface PluginState {
+  /** link[deck][stem] */
+  link: Record<'A' | 'B', Record<Stem, FxLink>>
   aux: AuxState[]
   /** send[aux][deck][stem], 0..1 */
   send: Record<'A' | 'B', Record<Stem, number>>[]
@@ -118,6 +129,29 @@ export const DUB_SCENES: {
 
 const LS = 'vx_plugin'
 const zero = (): Record<Stem, number> => Object.fromEntries(STEMS.map((s) => [s, 0])) as Record<Stem, number>
+
+const noLink = (): FxLink => ({ on: DEFAULT_AUX.map(() => false), shape: DEFAULT_AUX.map(() => 1) })
+
+function restoreLink(saved: PluginState['link'] | undefined): PluginState['link'] {
+  const deck = (d: 'A' | 'B') =>
+    Object.fromEntries(
+      STEMS.map((st) => {
+        const x = saved?.[d]?.[st]
+        const clean = noLink()
+        return [st, { on: clean.on.map((_, i) => !!x?.on?.[i]), shape: clean.shape.map((v, i) => clamp(x?.shape?.[i] ?? v, 0, 1)) }]
+      }),
+    ) as Record<Stem, FxLink>
+  return { A: deck('A'), B: deck('B') }
+}
+
+/** The loudest send of a channel's group (what its FX ALL fader shows); 0 with nothing in the group. */
+export const linkTop = (link: FxLink, send: (i: number) => number): number => link.on.reduce((top, on, i) => (on ? Math.max(top, send(i)) : top), 0)
+
+/** The parts read again from the sends as they are; with the whole group at zero they stay as given. */
+function shaped(link: FxLink, send: (i: number) => number, whenSilent: number[]): FxLink {
+  const top = linkTop(link, send)
+  return { on: link.on, shape: top > 0 ? link.shape.map((v, i) => (link.on[i] ? send(i) / top : v)) : whenSilent }
+}
 
 function saved(): Partial<PluginState> {
   try {
@@ -432,7 +466,7 @@ class Plugin extends Store<PluginState> {
           send: send.map((x, i) => ({ A: { ...x.A, ...(base!.send[i]?.A ?? {}) }, B: { ...x.B, ...(base!.send[i]?.B ?? {}) } })),
         }
       : null
-    super({ aux, send, scene, sceneBase: fullBase })
+    super({ aux, send, scene, sceneBase: fullBase, link: restoreLink(s.link) })
     this.units = aux.map(() => new Aux(mixer.ctx))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
     this.units.forEach((u, i) => u.apply(aux[i]))
@@ -473,9 +507,41 @@ class Plugin extends Store<PluginState> {
 
   setSend(i: number, deck: 'A' | 'B', stem: Stem, v: number): void {
     const send = this.state.send.map((x, k) => (k === i ? { ...x, [deck]: { ...x[deck], [stem]: clamp(v, 0, 1) } } : x))
-    this.set({ send })
+    // A knob moved by hand sets the balance the FX ALL fader keeps from here on.
+    const link = this.state.link[deck][stem]
+    this.set({ send, link: link.on[i] ? this.withLink(deck, stem, shaped(link, (k) => send[k][deck][stem], link.shape.map(() => 1))) : this.state.link })
     // The hand on the knob takes that send: a move the AI had on it (and its way back) is dropped.
     this.pushSend(i, deck, stem)
+    this.persist()
+  }
+
+  private withLink(deck: 'A' | 'B', stem: Stem, link: FxLink): PluginState['link'] {
+    return { ...this.state.link, [deck]: { ...this.state.link[deck], [stem]: link } }
+  }
+
+  /** Every channel's balance read again, after the sends changed all at once (a scene, CLEAR SENDS). */
+  private reshapeAll(send: PluginState['send']): PluginState['link'] {
+    const deck = (d: 'A' | 'B') =>
+      Object.fromEntries(STEMS.map((st) => [st, shaped(this.state.link[d][st], (i) => send[i][d][st], this.state.link[d][st].shape.map(() => 1))])) as Record<Stem, FxLink>
+    return { A: deck('A'), B: deck('B') }
+  }
+
+  /** FX ALL: puts an AUX in (or out of) a channel's group. The sound does not change. */
+  toggleLink(i: number, deck: 'A' | 'B', stem: Stem): void {
+    const was = this.state.link[deck][stem]
+    const next: FxLink = { on: was.on.map((v, k) => (k === i ? !v : v)), shape: was.shape.map((v, k) => (k === i ? 1 : v)) }
+    this.set({ link: this.withLink(deck, stem, shaped(next, (k) => this.state.send[k][deck][stem], next.shape)) })
+    this.persist()
+  }
+
+  /** FX ALL: the channel's fader. Moves every send of its group to `v` times its part. */
+  setFader(deck: 'A' | 'B', stem: Stem, v: number): void {
+    const link = this.state.link[deck][stem]
+    if (!link.on.some(Boolean)) return
+    const value = clamp(v, 0, 1)
+    const send = this.state.send.map((x, i) => (link.on[i] ? { ...x, [deck]: { ...x[deck], [stem]: value * link.shape[i] } } : x))
+    this.set({ send })
+    link.on.forEach((on, i) => on && this.pushSend(i, deck, stem))
     this.persist()
   }
 
@@ -494,7 +560,7 @@ class Plugin extends Store<PluginState> {
       const both = { ...zero(), ...(scene.send[i] ?? {}) }
       return { A: { ...both }, B: { ...both } }
     })
-    this.set({ aux, send, scene: id, sceneBase: base })
+    this.set({ aux, send, scene: id, sceneBase: base, link: this.reshapeAll(send) })
     aux.forEach((a, i) => this.units[i].apply(a))
     this.pushSends()
     this.persist()
@@ -505,7 +571,7 @@ class Plugin extends Store<PluginState> {
     const base = this.state.sceneBase
     if (!base) return void (this.state.scene && this.set({ scene: null }))
     const aux = this.keepBypass(base.aux)
-    this.set({ aux, send: base.send, scene: null, sceneBase: null })
+    this.set({ aux, send: base.send, scene: null, sceneBase: null, link: this.reshapeAll(base.send) })
     aux.forEach((a, i) => this.units[i].apply(a))
     this.pushSends()
     this.persist()
@@ -571,7 +637,7 @@ class Plugin extends Store<PluginState> {
   /** Every send of one AUX back to zero. */
   clearSends(i: number): void {
     const send = this.state.send.map((x, k) => (k === i ? { A: zero(), B: zero() } : x))
-    this.set({ send })
+    this.set({ send, link: this.reshapeAll(send) })
     this.pushSends()
     this.persist()
   }

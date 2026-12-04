@@ -2,7 +2,7 @@ import { Store } from './store'
 import { mixer } from './engine/mixer'
 import { decks, type Deck } from './engine/deck'
 import { STEMS } from './engine/stems'
-import { PADS, sampler } from './engine/sampler'
+import { PADS, PLAY_MODES, sampler } from './engine/sampler'
 import { dubBox } from './engine/dubbox'
 import { MOVES, moves, type Move } from './engine/moves'
 import { browseLoad, browseStep } from './browse'
@@ -202,7 +202,8 @@ function rackActions(): Action[] {
       (v) => outboard.update({ echoLevel: v }),
       () => outboard.get().echoLevel,
     ),
-    a('crash', 'Kick the spring', 'button', () => outboard.crash()),
+    a('crash', 'Tape echo: HIT (spring)', 'button', () => outboard.crash()),
+    a('springOn', 'Tape echo: SPRING on / off', 'button', () => outboard.update({ springOn: !outboard.get().springOn })),
     a(
       'weight',
       'WEIGHT (sub-bass)',
@@ -430,9 +431,19 @@ export const actions: Action[] = [
     id: 'sampler.pad' + (i + 1),
     label: 'Sample ' + (i + 1),
     group: 'Sampler',
-    type: 'button',
-    run: () => sampler.trigger(i),
+    // 'hold': TOUCH also needs the button's release.
+    type: 'hold',
+    run: (v) => (v > 0 ? sampler.press(i) : sampler.release(i)),
   })),
+  { id: 'sampler.stop', label: 'Sampler: STOP', group: 'Sampler', type: 'button', run: () => sampler.stopAll() },
+  { id: 'sampler.cue', label: 'Sampler: CUE', group: 'Sampler', type: 'button', run: () => sampler.toggleCue() },
+  {
+    id: 'sampler.mode',
+    label: 'Sampler: LATCH / TOUCH / LOOP',
+    group: 'Sampler',
+    type: 'button',
+    run: () => sampler.setMode(PLAY_MODES[(PLAY_MODES.findIndex((m) => m.id === sampler.get().mode) + 1) % PLAY_MODES.length].id),
+  },
 ]
 const actionById = new Map(actions.map((a) => [a.id, a]))
 
@@ -688,7 +699,7 @@ export const presets: { name: string; match?: RegExp; device?: string; prefix?: 
       // ── normal ──
       'gp:b:0': 'dubbox.fire', // ✕ siren while held
       'gp:b:1': 'rack.throwLive', // ○ throw the deck playing into the tape echo
-      'gp:b:2': 'rack.crash', // □ kick the spring
+      'gp:b:2': 'rack.crash', // □ HIT: strike the spring
       'gp:b:3': 'rack.drop', // △ drop the bass for a bar
       'gp:b:4': 'rack.padShift', // L1 held: the second layer below
       'gp:b:5': 'rack.talkHold', // R1 held: the MC speaks

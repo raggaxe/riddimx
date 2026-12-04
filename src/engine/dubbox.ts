@@ -1,5 +1,7 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
+import { gate, needPhones, onPhonesLost, type CueMode } from './cue'
+import { toast } from '../toasts'
 import { decks } from './deck'
 import { sampler } from './sampler'
 import { discard, loopCeiling } from './echoloop'
@@ -260,7 +262,8 @@ export interface DubBoxState {
   user: { name: string; patch: Patch }[] // presets saved by the DJ
   level: number // channel fader 0..1
   filter: number // -1..1 like the deck filter
-  pfl: boolean
+  pfl: boolean // CUE on: the box is in the headphones
+  cueMode: CueMode // with CUE on: off the floor ('only'), or on the floor as well ('main')
   mode: 'hold' | 'latch' // FIRE works while held, or one press on / one press off
   padMode: 'hold' | 'latch' // the 4 pads: sound while held, or one press on / one press off
   followKey: boolean // siren snaps to the key of the playing deck
@@ -268,7 +271,6 @@ export interface DubBoxState {
   slotPlaying: number | null
   fire2: { name: string; patch: Patch } // the second FIRE key: its own sound, whatever FIRE has
   fire2Playing: boolean // it has a voice of its own: it sounds over FIRE and the pads
-  rehearse: boolean // the Dub Box is heard only in the headphones (to try sounds off-air)
   basePreset: string | null // last preset chosen, for the Repor button
   surprise: Patch | null // the last SURPRISE sound, kept as a temporary preset so FIRE can come back to it
   sampler: boolean // the sampler pads play through this channel (its filter, echo and spring)
@@ -288,6 +290,7 @@ function restore(): DubBoxState {
     level: 0.8,
     filter: 0,
     pfl: false,
+    cueMode: 'only',
     mode: 'hold',
     padMode: 'hold',
     followKey: false,
@@ -296,7 +299,6 @@ function restore(): DubBoxState {
     slotPlaying: null,
     fire2: { name: 'Spring', patch: FACTORY.find((f) => f.name === 'Spring')!.patch },
     fire2Playing: false,
-    rehearse: false,
     basePreset: FACTORY[0].name,
     surprise: null,
     playing: false,
@@ -320,7 +322,9 @@ function restore(): DubBoxState {
       surprise: saved.surprise ? { ...base, ...saved.surprise } : null,
       playing: false,
       throwing: false,
-      rehearse: false,
+      // CUE always starts off, so nothing is off the floor without the DJ knowing.
+      pfl: false,
+      cueMode: saved.cueMode === 'main' ? 'main' : 'only',
       slotPlaying: null,
       fire2Playing: false,
     }
@@ -541,9 +545,15 @@ class DubBox extends Store<DubBoxState> {
     this.level.connect(this.toMaster)
     this.toMaster.connect(mixer.fxReturn)
 
-    this.pflSend = gain(this.state.pfl ? 1 : 0)
+    this.pflSend = gain(0)
     mix.connect(this.pflSend)
+    this.springGain.connect(this.pflSend) // the spring comes in after the mix: the headphones need it too
     this.pflSend.connect(mixer.cueBus)
+    onPhonesLost(() => {
+      if (this.state.pfl && this.state.cueMode === 'only') {
+        toast.warn('Headphones disconnected', 'The Dub Box is on CUE ONLY, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-dubbox' })
+      }
+    })
 
     this.applyChannel()
     this.applyPatch()
@@ -1256,14 +1266,6 @@ class DubBox extends Store<DubBoxState> {
     this.save()
   }
 
-  /** Ensaiar: hear the Dub Box only in the headphones, to try sounds without the crowd hearing. */
-  setRehearse(on: boolean): void {
-    this.set({ rehearse: on })
-    const now = this.ctx.currentTime
-    this.toMaster.gain.setTargetAtTime(on ? 0 : 1, now, 0.01)
-    this.pflSend.gain.setTargetAtTime(on || this.state.pfl ? 1 : 0, now, 0.01)
-  }
-
   setLevel(v: number): void {
     this.set({ level: clamp(v, 0, 1) })
     this.applyChannel()
@@ -1276,9 +1278,23 @@ class DubBox extends Store<DubBoxState> {
     this.save()
   }
 
+  /** CUE on or off. It only comes on with headphones to hear it in. */
   togglePfl(): void {
+    if (!this.state.pfl && !needPhones()) return
     this.set({ pfl: !this.state.pfl })
-    this.pflSend.gain.setTargetAtTime(this.state.pfl || this.state.rehearse ? 1 : 0, this.ctx.currentTime, 0.01)
+    this.applyCue()
+  }
+
+  setCueMode(cueMode: CueMode): void {
+    this.set({ cueMode })
+    this.applyCue()
+    this.save()
+  }
+
+  private applyCue(): void {
+    const { pfl, cueMode } = this.state
+    gate(this.toMaster, !(pfl && cueMode === 'only'))
+    gate(this.pflSend, pfl)
   }
 
   setMode(mode: DubBoxState['mode']): void {
@@ -1383,6 +1399,7 @@ class DubBox extends Store<DubBoxState> {
         level,
         filter,
         mode,
+        cueMode: this.state.cueMode,
         padMode,
         followKey,
         preset,

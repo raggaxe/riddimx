@@ -122,6 +122,7 @@ class MySounds extends Store<MySoundsState> {
 
   /** Listen to it (in the headphones, like the app's effects). */
   async preview(sound: MySound): Promise<void> {
+    if (!sampler.mayBrowse()) return
     let buffer = this.previews.get(sound.path)
     if (!buffer) {
       const file = await this.file(sound)

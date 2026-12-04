@@ -585,7 +585,7 @@ function dubPage() {
   }
   const sampler = el('div', 'sampler')
   for (let i = 0; i < 8; i++) {
-    const b = button(String(i + 1), 'sampler.pad' + (i + 1), { cls: 'pad', lit: (s) => s.sampler[i] && s.sampler[i].on })
+    const b = button(String(i + 1), 'sampler.pad' + (i + 1), { cls: 'pad', hold: true, lit: (s) => s.sampler[i] && s.sampler[i].on })
     updaters.push((s) => { b.textContent = (s.sampler[i] && s.sampler[i].name) || String(i + 1) })
     sampler.append(b)
   }

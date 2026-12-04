@@ -31,6 +31,7 @@ export interface OutboardState {
   tone: number // 0..1, dark to bright
   wobble: number // 0..1, tape wow and flutter
   spring: number // 0..1, spring reverb on the echo
+  springOn: boolean // the echo goes into the spring; HIT sounds the tank either way
   echoLevel: number // 0..1, return level
   throwing: { A: boolean; B: boolean }
   throwMode: 'bar' | 'hold' // THROW button: cuts the music into the echo until the next bar, or works while held
@@ -161,6 +162,7 @@ class Outboard extends Store<OutboardState> {
       tone: clamp(s.tone ?? 0.45, 0, 1),
       wobble: clamp(s.wobble ?? 0.35, 0, 1),
       spring: clamp(s.spring ?? 0.4, 0, 1),
+      springOn: s.springOn !== false,
       echoLevel: clamp(s.echoLevel ?? 0.8, 0, 1),
       throwing: { A: false, B: false },
       throwMode: s.throwMode === 'hold' ? 'hold' : 'bar',
@@ -297,7 +299,7 @@ class Outboard extends Store<OutboardState> {
   }
 
   private persist(): void {
-    const { division, feedback, tone, wobble, spring, echoLevel, weight, weightHz, units, send, timeMode, manualTime, page, pageOf, throwMode } =
+    const { division, feedback, tone, wobble, spring, springOn, echoLevel, weight, weightHz, units, send, timeMode, manualTime, page, pageOf, throwMode } =
       this.state
     try {
       localStorage.setItem(
@@ -308,6 +310,7 @@ class Outboard extends Store<OutboardState> {
           tone,
           wobble,
           spring,
+          springOn,
           echoLevel,
           weight,
           weightHz,
@@ -323,6 +326,11 @@ class Outboard extends Store<OutboardState> {
     } catch {
       /* not remembered */
     }
+  }
+
+  /** The echo's return as the master receives it (after LEVEL), for its meter. */
+  get meterNode(): AudioNode {
+    return this.returnGain
   }
 
   /** Delay time for the chosen division at the live tempo, in seconds. */
@@ -346,7 +354,7 @@ class Outboard extends Store<OutboardState> {
     this.pushFeedback()
     to(this.toneFilter.frequency, 700 * Math.pow(9000 / 700, s.tone))
     to(this.wowDepth.gain, 0.0004 + s.wobble * 0.0035)
-    to(this.springSend.gain, s.spring * 1.4)
+    to(this.springSend.gain, s.springOn ? s.spring * 1.4 : 0)
     to(this.returnGain.gain, s.echoLevel)
     // PESO lives on the mixer now: always in the chain (0 = flat).
     to(this.shelf.frequency, s.weightHz)
@@ -458,7 +466,7 @@ class Outboard extends Store<OutboardState> {
     )
   }
 
-  /** Kick the spring tank: the crash a dub engineer gets by hitting the reverb. */
+  /** HIT: strikes the spring tank, the crash a dub engineer gets by hitting the reverb. */
   crash(): void {
     mixer.resume()
     const ctx = mixer.ctx

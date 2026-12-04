@@ -9,6 +9,7 @@ import { Knob } from './Knob'
 import { ClipPicker, cut } from './ClipPicker'
 import { Fader } from './StemDesk'
 import { useToastError } from './Toaster'
+import { padHold } from './padHold'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -285,7 +286,7 @@ export function DropsPanel() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [out])
 
-  /** Listen to it: in the headphones when they are set up in Settings, else in the mix. */
+  /** CUE: listen to it in the headphones. Without headphones nothing plays: it never goes to the mix. */
   const cue = (buffer: AudioBuffer | null = out) => {
     if (!buffer) return
     setPlaying(true)
@@ -593,7 +594,7 @@ export function DropsPanel() {
               disabled={!out}
               onClick={() => (playing ? sampler.stopPreview() : cue())}
               title={
-                hp ? 'Listen to the drop in the headphones (the floor does not hear it)' : 'Listen to the drop (in the mix: no headphones set up in Settings)'
+                hp ? 'Listen to the drop in the headphones (the floor does not hear it)' : 'Set up the headphones in Settings › Audio to listen'
               }
             >
               {headphones}
@@ -617,7 +618,7 @@ export function DropsPanel() {
               <button
                 className="drk-padname"
                 disabled={!p.name}
-                onClick={() => sampler.trigger(i)}
+                {...padHold(i)}
                 title={p.name ? 'Play pad ' + (i + 1) + ' (on the floor)' : 'Empty pad'}
               >
                 <b>{i + 1}</b>

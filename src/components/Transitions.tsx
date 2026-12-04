@@ -40,19 +40,25 @@ export function TransitionTiming() {
   const mv = useStore(moves)
   return (
     <>
-      <select
-        className="mx-tr-beats"
-        value={mv.beats}
-        aria-label="Length of the long transitions"
-        title="Length of the bass swap and the sweep, in beats"
-        onChange={(e) => moves.settings({ beats: Number(e.target.value) as 4 | 8 | 16 })}
-      >
-        {[4, 8, 16].map((n) => (
-          <option key={n} value={n}>
-            {n} beats
-          </option>
-        ))}
-      </select>
+      {/* Closed, only the number and the arrow; the list itself says "beats". */}
+      <span className="mx-tr-beats">
+        <b aria-hidden="true">{mv.beats}</b>
+        <svg viewBox="0 0 8 5" width="7" height="5" aria-hidden="true">
+          <path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <select
+          value={mv.beats}
+          aria-label="Length of the long transitions"
+          title="Length of the bass swap and the sweep, in beats"
+          onChange={(e) => moves.settings({ beats: Number(e.target.value) as 4 | 8 | 16 })}
+        >
+          {[4, 8, 16].map((n) => (
+            <option key={n} value={n}>
+              {n} beats
+            </option>
+          ))}
+        </select>
+      </span>
       <button
         className={'mx-tr-quant' + (mv.quant === 'bar' ? ' on' : '')}
         onClick={() => moves.settings({ quant: mv.quant === 'bar' ? 'beat' : 'bar' })}

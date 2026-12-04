@@ -1,3 +1,4 @@
+import { CueModeKeys } from './CueModeKeys'
 import { useRef, useState } from 'react'
 import {
   DUB_PRESET_DRAG,
@@ -300,16 +301,14 @@ export function DubBoxPanel() {
               Reset
             </button>
             <button
-              className={'btn small' + (d.rehearse ? ' rehearse-on' : '')}
-              aria-pressed={d.rehearse}
-              disabled={!hp && !d.rehearse}
-              onClick={() => dubBox.setRehearse(!d.rehearse)}
-              title={
-                hp ? 'Hear the Dub Box in the headphones only, not on the floor' : 'Pick the headphone output in Settings › Audio'
-              }
+              className={'btn small dbx-cue' + (d.pfl ? ' on' : '')}
+              aria-pressed={d.pfl}
+              onClick={() => dubBox.togglePfl()}
+              title={hp ? 'CUE: hear the Dub Box in the headphones' : 'Pick the headphone output in Settings › Audio'}
             >
-              {d.rehearse ? 'Rehearsing' : 'Rehearse'}
+              CUE
             </button>
+            <CueModeKeys mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
           </span>
         </div>
 

@@ -25197,6 +25197,10 @@ body {
    edge and gold text. One list, so every such control reads the same. Deck units keep their deck
    colour, KILL pulses red, and kind colours (hot cues, deck letters) are not touched.
    :not(#x) only lifts these over the page rules above, whatever their length. */
+.app .desk-group button.on:not(#x),
+.app .btn.sp-cue.on:not(#x),
+.app .btn.dbx-cue.on:not(#x),
+.app .ru-springon.on:not(#x),
 .app .cp-seg button.on:not(#x),
 .app .seg button.on:not(#x),
 .app .tb-mode button.on:not(#x),
@@ -26645,4 +26649,458 @@ body {
   .drk-body {
     gap: 10px;
   }
+}
+
+/* ═════════ FX ALL: the Stem Mixer's faders as sends ═════════ */
+.desk-page {
+  flex: none;
+}
+.app .desk-page button {
+  height: 22px;
+  padding: 0 10px;
+  font-size: 10px;
+}
+/* The caps turn gold: these faders send into the effects, they are not the stems' level. */
+.app .bottom .desk.fxall .desk-cap {
+  background-color: #e2bb45;
+}
+.app .bottom .desk.fxall .desk-strip.nogroup .desk-cap {
+  opacity: 0.35;
+}
+.desk-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  width: clamp(44px, 70%, 56px);
+}
+.app .bottom .desk-group button {
+  height: 16px;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid #3b362d;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dim);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* Short window: the four in one row, the height the CUE key takes. */
+@media (max-height: 860px) {
+  .desk-group {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    width: min(100% - 2px, 62px);
+  }
+}
+/* CUE: ONLY or +MAIN, beside the CUE key. */
+.cue-mode {
+  flex: none;
+}
+.app .cue-mode button {
+  padding: 0 6px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+/* The bank's head row sits under its tabs: CUE needs air between itself and them. */
+.app .sampler .sp-bank-head {
+  margin-top: 6px;
+}
+
+/* ═════════ Tape echo (Round 02): THROW | TIME | TAPE | SPRING | OUTPUT ═════════ */
+.echo-throwline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.echo-tapcol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.app .echo-tapcol .ru-tap {
+  width: 100%;
+  min-width: 128px;
+  font-variant-numeric: tabular-nums;
+}
+/* TO BAR | HOLD: one toggle, as wide as TAP above it. */
+.app .echo-desk .echo-tapcol .echo-mode {
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  margin: 0;
+}
+.app .echo-desk .echo-tapcol .echo-mode button {
+  flex: 1 1 0;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 9px;
+}
+.echo-springkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.app .echo-desk .echo-springkeys button {
+  width: 56px;
+  height: 24px;
+}
+.echo-out .meter {
+  height: 56px;
+  padding: 0;
+}
+/* THROW keys carry their deck: red A, blue B; solid while the throw is on. */
+.app .echo-desk .ru-throw:not(#x) {
+  width: 74px;
+  background: color-mix(in srgb, var(--c) 24%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  color: #f3ecdf;
+}
+.app .echo-desk .ru-throw.on:not(#x):not(#y) {
+  background: var(--c);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 55%, transparent);
+  color: #14120e;
+}
+
+/* The bottom tab: five modules that fill the window, centred in their height. */
+.app .bottom .echo-panel > .echo-desk:not(.voice-desk) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) minmax(0, 1.4fr) minmax(0, 0.9fr) minmax(0, 0.8fr);
+  height: 100%;
+  box-sizing: border-box;
+}
+.app .bottom .echo-panel > .echo-desk:not(.voice-desk) > .mx-sec {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 12px;
+}
+.app .bottom .echo-panel > .echo-desk:not(.voice-desk) > .mx-sec > .mx-sec-body {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+}
+.app .bottom .echo-panel .echo-desk .echo-throws {
+  gap: 14px;
+}
+.app .bottom .echo-panel .echo-desk .knob-dial {
+  width: 38px;
+  height: 38px;
+}
+.app .bottom .echo-panel .echo-desk .ru-throw {
+  height: 34px;
+}
+.app .bottom .echo-panel .echo-out .meter {
+  height: min(130px, 100%);
+  min-height: 56px;
+}
+.app .bottom .echo-panel .echo-out .meter-bar {
+  width: 7px;
+}
+@media (max-height: 860px) {
+  .app .bottom .echo-panel .echo-desk .knob-dial {
+    width: 34px;
+    height: 34px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-throws {
+    gap: 8px;
+  }
+  .app .bottom .echo-panel .echo-desk .ru-throw {
+    height: 28px;
+  }
+}
+.app .bottom .panel > .echo-panel {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+/* The same unit opened from a deck's gear: modules as tall as their controls. */
+.engine-panel .echo-desk .mx-sec {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 8px;
+  height: auto;
+  padding: 8px 10px;
+}
+.engine-panel .echo-desk .mx-sec-body {
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+.engine-panel .echo-desk .ru-throw {
+  height: 28px;
+}
+.echo-vu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.echo-vu > span {
+  display: flex;
+  gap: 3px;
+}
+.echo-vu > span i {
+  width: 7px;
+  color: var(--dim);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  text-align: center;
+}
+.app .bottom .echo-panel .echo-vu {
+  height: min(150px, 100%);
+  min-height: 70px;
+}
+.app .bottom .echo-panel .echo-out .echo-vu .meter {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* Length of the long transitions (Round 02): the number and an arrow, the crossfader takes the rest. */
+.app .mixer .mx-bottom .mx-tr-beats:not(#x) {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 27px;
+  min-width: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.app .mixer .mx-tr-beats > b {
+  font-size: 10px;
+  font-weight: 800;
+}
+.app .mixer .mx-tr-beats > select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.app .mixer .mx-tr-beats:focus-within {
+  outline: 1px solid var(--sel-ink);
+}
+
+/* ═════════ Sampler (Round 02): PADS | PLAYBACK | OUTPUT | LIBRARY ═════════ */
+.app .sampler .sp-pads {
+  grid-template-columns: minmax(0, 1.7fr) auto auto minmax(0, 1fr);
+  align-items: stretch;
+}
+.app .sampler .sampler-pads {
+  grid-template-rows: repeat(2, minmax(104px, 1fr));
+}
+.app .sampler .sample {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.app .sampler .sample-hit {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto minmax(14px, 1fr);
+  align-content: stretch;
+  align-items: center;
+  gap: 2px 6px;
+  height: auto;
+  min-height: 0;
+  padding: 7px 9px 3px;
+  text-align: left;
+  touch-action: none;
+}
+.app .sampler .sample-hit > b {
+  position: static;
+  grid-area: 1 / 1;
+}
+.app .sampler .sample-hit > em {
+  position: static;
+  grid-area: 1 / 2;
+  /* clear of the × in the corner */
+  margin-right: 16px;
+}
+.app .sampler .sample-hit > span {
+  grid-area: 2 / 1 / 3 / 3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .sampler .sample:not(.loaded) .sample-hit > span {
+  grid-area: 2 / 1 / 4 / 3;
+  text-align: center;
+}
+.app .sampler .sample-wave {
+  grid-area: 3 / 1 / 4 / 3;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.app .sampler .sample-wave path {
+  fill: none;
+  stroke: #8f8776;
+  stroke-width: 0.6;
+}
+/* A pad that sounds is green: that is playback, not a choice. */
+.app .sampler .sample.playing:not(#x) {
+  background: color-mix(in srgb, #3dd68c 22%, #1d1a15);
+  box-shadow: inset 0 0 0 1px #3dd68c;
+}
+.app .sampler .sample.playing:not(#x) * {
+  color: #e9fbf1 !important;
+}
+.app .sampler .sample.playing .sample-wave path {
+  stroke: #3dd68c;
+}
+.app .sampler .sample.playing .sample-bar {
+  top: auto;
+  height: 3px;
+  background: #3dd68c;
+  opacity: 1;
+}
+.app .sampler .sample-bar.loop,
+.app .dbx-pad-bar.loop {
+  animation-iteration-count: infinite;
+}
+.app .sampler .sample-gain {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px 6px;
+}
+.app .sampler .sample-gain input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 12px;
+}
+.app .sampler .sample-gain output {
+  width: 40px;
+  color: #a89f8c;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.app .sampler .sp-mode,
+.app .sampler .sp-output {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+  padding: 30px 10px 12px;
+  border-left: 1px solid rgba(255, 255, 255, 0.09);
+}
+.app .sampler .sp-mode h5,
+.app .sampler .sp-output h5 {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  color: #d9d2c3;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+}
+.app .sampler .sp-modekeys {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 72px;
+  background: none;
+  border: 0;
+}
+.app .sampler .sp-modekeys button {
+  height: 32px;
+  border-radius: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.app .sampler .sp-output {
+  width: 108px;
+  box-sizing: border-box;
+}
+.app .sampler .sp-fader {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  width: 100%;
+  min-height: 64px;
+}
+.app .sampler .sp-fader .desk-fader {
+  height: 100%;
+}
+.app .sampler .sp-fader .desk-cap {
+  background-color: #e8e0cc;
+}
+.app .sampler .sp-output > output {
+  color: #a89f8c;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.app .sampler .sp-output .sp-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+}
+.app .sampler .sp-output .cue-mode {
+  display: flex;
+  width: 100%;
+}
+.app .sampler .sp-output .cue-mode button {
+  flex: 1 1 0;
+  padding: 0 2px;
+}
+.app .sampler .sp-output .sp-stop {
+  width: 100%;
+}
+.app .sampler .sp-bank {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}
+@media (max-height: 860px) {
+  .app .sampler .sp-output {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .app .sampler .sp-fader {
+    min-height: 40px;
+  }
+}
+.app .sampler .sampler-pads {
+  grid-template-rows: repeat(2, minmax(98px, 1fr));
+  padding-bottom: 10px;
+}
+.app .sampler .sample-gain input {
+  accent-color: #d8cfba;
+}
+.app .sampler .sp-modekeys button:not(.on) {
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #e3dccd;
+}
+/* MIXER | FX ALL sits in the desk's head without making it a pixel taller. */
+.app .bottom .desk .desk-page {
+  margin-block: -1px;
 }
