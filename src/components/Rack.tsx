@@ -9,6 +9,7 @@ import { Knob } from './Knob'
 import { DubBoxStrip } from './MixerView'
 import { MixSection } from './MasterStrip'
 import { Meter } from './Meter'
+import { DecayKeys } from './DecayKeys'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -44,7 +45,7 @@ export function EchoUnit() {
                 title={
                   o.throwMode === 'bar'
                     ? 'Press: deck ' + d + ' drops out, its last beat rings in the echo, the music is back on the one of the next bar. Press again: back now'
-                    : 'Hold: deck ' + d + ' goes into the echo; let go and the repeats carry on'
+                    : 'Hold: deck ' + d + ' goes into the echo; let go and the repeats end within DECAY'
                 }
               >
                 THROW {d}
@@ -139,6 +140,15 @@ export function EchoUnit() {
           format={pct}
           onChange={(v) => outboard.update({ wobble: v })}
         />
+        <div className="echo-decay">
+          <span>DECAY</span>
+          <DecayKeys
+            className="seg echo-mode"
+            value={o.decay}
+            onChange={(decay) => outboard.update({ decay })}
+            title="After THROW is let go, the repeats end within 2 or 4 bars. With FEEDBACK at 100% or more the echo keeps singing and filters itself after these bars"
+          />
+        </div>
       </MixSection>
       <MixSection title="Spring" className="echo-spring">
         <Knob label="SPRING" value={o.spring} min={0} max={1} reset={0.4} format={pct} onChange={(v) => outboard.update({ spring: v })} />
