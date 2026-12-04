@@ -1,5 +1,7 @@
 # Round 02 — consolidado (2026-12-03)
 
+Passagem para o Rafael: [HANDOFF-ROUND-02.md](HANDOFF-ROUND-02.md).
+
 Fontes: o texto "RIDDIMX — DESIGN ROUND 02" (enviado ao design e ao dev), o [Review 04 — FX ALL](REVIEW-04-STEM-MIXER.md) e o [Review 05 — CUE](REVIEW-05-REHEARSE.md). O dev implementa o comportamento; o desenho final segue os mockups do design.
 
 Atenção à numeração: "Review 04" e "05" daqui não são os "Review 04.2 Sampler" e "05.2 Dub Box" do texto de design.
@@ -34,11 +36,12 @@ Atenção à numeração: "Review 04" e "05" daqui não são os "Review 04.2 Sam
 | Tape Echo: HIT, SPRING ON, medidor, módulos | feito pelo texto; ajuste fino quando o mockup chegar |
 | Crossfader (Review 10) | feito |
 | Sampler: LOOP/TOUCH/LATCH, ganho, nivelamento, forma de onda, STOP, saída, CUE | feito; testado mudo |
-| Sampler: editor de pad (início/fim, prévia), biblioteca em lista, menu Rename / Delete File | a fazer |
-| Dub Box (05.2) | a fazer (item 12 pendente) |
-| Drops (07), Master (08), MIC (09): layout | esperando mockups |
+| Sampler: biblioteca em lista, menu Rename / Delete File | feito (design) |
+| Sampler: editor de pad (início/fim, prévia) | a fazer (motor sem trim por pad) |
+| Dub Box (05.2) | telas feitas (item 12 pendente) |
+| Drops (07), Master (08), MIC (09): layout | feito (design) |
 | DECAY dos ecos ao soltar (2 ou 4 compassos) | motor feito e medido; falta o controle na interface (design) |
-| Telefone e MIDI | parcial: HIT, SPRING ON, pads com soltar (TOUCH), STOP / CUE / modo no MIDI; falta seção do Sampler no telefone |
+| Telefone e MIDI | HIT, SPRING ON, pads com soltar (TOUCH), STOP / CUE / modo no MIDI, seção do Sampler no telefone; falta testar em aparelho |
 
 ## Notas para quem testar
 
