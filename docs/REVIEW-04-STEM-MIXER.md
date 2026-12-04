@@ -1,5 +1,7 @@
 # Review 04 (Round 02) — Página FX ALL
 
+> A entrega mudou depois deste texto: cada deck tem VOLUME | FX ALL e há uma coluna de efeito entre os decks. Ver [HANDOFF-ROUND-02.md](HANDOFF-ROUND-02.md).
+
 **Status:** desenho fechado pelo Henrique em 2026-12-03. **Nada implementado:** esperar o comando.
 
 ## Problema

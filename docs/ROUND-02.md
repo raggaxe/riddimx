@@ -40,7 +40,7 @@ Atenção à numeração: "Review 04" e "05" daqui não são os "Review 04.2 Sam
 | Sampler: editor de pad (início/fim, prévia) | a fazer (motor sem trim por pad) |
 | Dub Box (05.2) | telas feitas (item 12 pendente) |
 | Drops (07), Master (08), MIC (09): layout | feito (design) |
-| DECAY dos ecos ao soltar (2 ou 4 compassos) | motor feito e medido; falta o controle na interface (design) |
+| DECAY dos ecos ao soltar (2 ou 4 compassos) | feito, motor e controle; falta de ouvido |
 | Telefone e MIDI | HIT, SPRING ON, pads com soltar (TOUCH), STOP / CUE / modo no MIDI, seção do Sampler no telefone; falta testar em aparelho |
 
 ## Notas para quem testar
@@ -56,7 +56,7 @@ Pedido do Henrique (2026-12-03): soltou o botão ou desligou o latch, o eco tem 
 - Segurando, nada muda. Ao soltar, o feedback desce até a cauda cair 60 dB em 2 (padrão) ou 4 compassos. Apertar de novo devolve o feedback cheio. A regra está em `src/engine/echoloop.ts`.
 - DUB do deck: vale no release "ring"; "fade" continua como era. Dub Box: FIRE, FIRE 2, pads e THROW; sons de um tiro contam a partir do fim do som. Tape Echo: botão THROW (os THROW das transições e do AUTO DUB não mudaram).
 - Ficaram de fora: Dub echo dos AUX (não tem botão de soltar) e FEEDBACK acima de 100% alimentado só pelo SEND.
-- Controle na interface (design): `dubSettings.update({ decay })`, `dubBox.setDecay(decay)`, `outboard.update({ decay })`; opções em `DECAY_BARS`. No telefone já aparece.
+- Controle: `DecayKeys.tsx` no Tape Echo (módulo TAPE e popup TAPE ENGINE), no Dub Box (ECHO & SPRING), no DUB ENGINE e em Settings › Dub (desligado com release rápido). Também no telefone.
 
 ## Eco que não passa da música, e FEEDBACK acima de 100%
 
