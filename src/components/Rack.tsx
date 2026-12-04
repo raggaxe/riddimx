@@ -143,10 +143,11 @@ export function EchoUnit() {
         <div className="echo-decay">
           <span>DECAY</span>
           <DecayKeys
+            of="echo"
             className="seg echo-mode"
             value={o.decay}
             onChange={(decay) => outboard.update({ decay })}
-            title="After THROW is let go, the repeats end within 2 or 4 bars. With FEEDBACK at 100% or more the echo keeps singing and filters itself after these bars"
+            title="After THROW is let go, the repeats end within these bars (2× doubles them). With FEEDBACK at 100% or more the echo keeps singing and filters itself after them"
           />
         </div>
       </MixSection>

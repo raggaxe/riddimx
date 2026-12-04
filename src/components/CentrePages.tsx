@@ -619,10 +619,11 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
             <div className="cp-decay">
               <span>DECAY</span>
               <DecayKeys
+                of="dub"
                 value={dub.decay}
                 disabled={dub.release === 'fade'}
                 onChange={(decay) => dubSettings.update({ decay })}
-                title={dub.release === 'fade' ? 'DECAY works with NATURAL TAIL' : 'DECAY: after the DUB key is let go, the echo ends within 2 or 4 bars'}
+                title={dub.release === 'fade' ? 'DECAY works with NATURAL TAIL' : 'DECAY: after the DUB key is let go, the echo ends within these bars (2× doubles them)'}
               />
             </div>
           </div>

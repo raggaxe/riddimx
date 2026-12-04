@@ -473,11 +473,12 @@ export function DubBoxPanel() {
                 <div className="dbn-decay">
                   <span>DECAY</span>
                   <DecayKeys
+                    of="box"
                     className="dbn-seg"
                     keyClass="dbn-key"
                     value={d.decay}
                     onChange={(decay) => dubBox.setDecay(decay)}
-                    title="Whole Dub Box: after FIRE, a pad or THROW is let go, the echo ends within 2 or 4 bars"
+                    title="Whole Dub Box: after FIRE, a pad or THROW is let go, the echo ends within these bars (2× doubles them)"
                   />
                 </div>
               </div>

@@ -109,7 +109,7 @@ export function DubPanel() {
           <select value={d.decay} disabled={d.release === 'fade'} onChange={(e) => dubSettings.update({ decay: decayBars(Number(e.target.value)) })}>
             {DECAY_BARS.map((n) => (
               <option key={n} value={n}>
-                {n} bars
+                {n} {n === 1 ? 'bar' : 'bars'}
               </option>
             ))}
           </select>

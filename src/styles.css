@@ -28095,8 +28095,15 @@ body {
   }
 }
 
-/* ═════════ DECAY: how long an echo rings on after its button is let go (2 or 4 bars) ═════════ */
-.decay-keys button:disabled {
+/* ═════════ DECAY: how long an echo rings on after its button is let go (1, 2 or 4 bars) ═════════ */
+.decay {
+  display: flex;
+  gap: 6px;
+}
+.decay button {
+  white-space: nowrap;
+}
+.decay button:disabled {
   opacity: 0.4;
   cursor: default;
 }
@@ -28146,8 +28153,16 @@ body {
   align-items: center;
   gap: 7px;
 }
+.dbn-decay .decay {
+  gap: 3px;
+}
 .dbn-decay .decay-keys {
   flex-direction: column;
+}
+/* 2× stands beside the two it doubles, as tall as both. */
+.app .dbn .dbn-decay .decay-x2 .dbn-key {
+  height: auto;
+  padding: 0 7px;
 }
 .app .dbn .dbn-decay .dbn-key {
   height: 20px;
