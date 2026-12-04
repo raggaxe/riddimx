@@ -5,6 +5,7 @@ import { DubSoundMenu } from './DubSoundMenu'
 import { phonesIcon } from './MixerDesk'
 import { Meter } from './Meter'
 import { RowMenu, type RowMenuItem } from './RowMenu'
+import { DecayKeys } from './DecayKeys'
 import { Fader } from './StemDesk'
 import {
   DUB_PRESET_DRAG,
@@ -469,6 +470,16 @@ export function DubBoxPanel() {
                 <Slider k="feedback" label="Feedback" show={pct} hint="How many repeats" />
                 <Slider k="echoTone" label="Echo tone" show={hz} hint="Each repeat gets darker at this frequency" />
                 <Slider k="spring" label="Spring" show={pct} hint="Spring reverb on the whole channel" />
+                <div className="dbn-decay">
+                  <span>DECAY</span>
+                  <DecayKeys
+                    className="dbn-seg"
+                    keyClass="dbn-key"
+                    value={d.decay}
+                    onChange={(decay) => dubBox.setDecay(decay)}
+                    title="Whole Dub Box: after FIRE, a pad or THROW is let go, the echo ends within 2 or 4 bars"
+                  />
+                </div>
               </div>
             )}
             {page === 'channel' && (

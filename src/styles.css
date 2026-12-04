@@ -28094,3 +28094,64 @@ body {
     letter-spacing: 0.08em;
   }
 }
+
+/* ═════════ DECAY: how long an echo rings on after its button is let go (2 or 4 bars) ═════════ */
+.decay-keys button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+/* Tape Echo: under the TAPE knobs. */
+.app .echo-desk .echo-tape .mx-sec-body {
+  flex-wrap: wrap;
+  align-content: center;
+  row-gap: 14px;
+}
+.echo-decay {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.cp-decay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cp-decay > span,
+.echo-decay > span,
+.dbn-decay > span {
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.app .echo-desk .echo-decay .echo-mode {
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  margin: 0;
+}
+.app .echo-desk .echo-decay .echo-mode button {
+  height: 28px;
+  padding: 0 12px;
+  font-size: 9px;
+  white-space: nowrap;
+}
+/* Dub Box: beside the ECHO & SPRING knobs. */
+.dbn-decay {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.dbn-decay .decay-keys {
+  flex-direction: column;
+}
+.app .dbn .dbn-decay .dbn-key {
+  height: 20px;
+  padding: 0 8px;
+  font-size: 9px;
+  white-space: nowrap;
+}

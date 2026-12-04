@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
 import { CueModeKeys } from './CueModeKeys'
+import { DecayKeys } from './DecayKeys'
 import { DubSoundMenu, SoundChoices, type FireKey } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
 import { phonesIcon } from './MixerDesk'
@@ -558,7 +559,7 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
           {/* The DUB key on each deck: how it is held, what the music does meanwhile and after. */}
           <div className="cp-row cp-ghead cp-gsep">
             <span className="cp-grp">BEHAVIOUR</span>
-            <span className="cp-note">trigger · dry signal · release</span>
+            <span className="cp-note">trigger · dry signal · release · decay</span>
           </div>
           <div className="cp-row cp-keyrows" style={{ flexWrap: 'wrap' }}>
             <div className="cp-seg" role="radiogroup" aria-label="Trigger mode" title="Trigger mode: HOLD echoes while the DUB key is held, LATCH stays on until pressed again">
@@ -597,7 +598,7 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
                 CUT
               </button>
             </div>
-            <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the echo rings out with its NATURAL TAIL, or FAST CUT">
+            <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the echo rings out with its NATURAL TAIL for the DECAY bars, or FAST CUT">
               <button
                 role="radio"
                 aria-checked={dub.release === 'ring'}
@@ -614,6 +615,15 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
               >
                 FAST CUT
               </button>
+            </div>
+            <div className="cp-decay">
+              <span>DECAY</span>
+              <DecayKeys
+                value={dub.decay}
+                disabled={dub.release === 'fade'}
+                onChange={(decay) => dubSettings.update({ decay })}
+                title={dub.release === 'fade' ? 'DECAY works with NATURAL TAIL' : 'DECAY: after the DUB key is let go, the echo ends within 2 or 4 bars'}
+              />
             </div>
           </div>
         </section>
