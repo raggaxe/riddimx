@@ -1,26 +1,25 @@
-RiddimX 0.7.4 — echoes that behave, a CUE you can trust, and a redesigned desk
+RiddimX 0.7.5 — a new DUB panel, 16 sampler pads, sound editing and a clearer Stem Mixer
 
-Echoes
-- Let go of DUB, FIRE or THROW and the echo ends within DECAY: 1, 2 or 4 bars.
-- No echo builds up far above the music.
-- FEEDBACK at 100% or more keeps singing: after DECAY it filters itself down to a middle band instead of growing.
-
-CUE
-- Dub Box and Sampler: CUE (yellow) sends to the headphones only; light +M beside it (CUE turns red) and the floor hears it too. Listening needs CUE and headphones; nothing falls back to the floor.
-- REHEARSE is gone.
+DUB panel
+- FIRE and DROP keys, each with ‹ ›, dice and settings, over 8 pads: SOUNDS or SAMPLER, 1–8 or 9–16, with CUE and +M under them.
+- DROP plays the drop you put on it, on the next bar or at once, with an optional one-bar bass cut. Empty, it cuts the bass as before.
+- SOUNDS now has 16 pads.
+- FIRE 2 left the panel. SURPRISE is now the FIRE dice, and AI FIRE is in the FIRE settings.
 
 Sampler
-- LATCH, TOUCH and LOOP, gain per pad, levelled pads, waveforms and STOP.
-- Each pad has its own name and colour; drag or type its gain; X clears it.
-- Sound library with search, Rename, Delete File (to the Trash) and Show in Folder. Pad volumes you saved may sound different.
+- 16 pads in two pages; keys 1–8 play the page on screen.
+- Pad editor: trim start and end on the waveform, set the gain, NORMALIZE, name and colour. Your files are not changed.
 
-Desk
-- New Dub Box, Drops, Master and MIC pages.
-- Drops: bring a sound in from a folder, and set how loud the fire sound is.
-- Dub Box: new look, with MAKE, PLAY and CUE under the Builder; the FX key is gone. MAKE keeps a sound in the bank, Rename is in its ⋮ menu, and SPRING joins the Dub Engine.
-- Stem Mixer: each deck has VOLUME and FX ALL; press an AUX key to send into it with the faders.
-- Tape Echo: HIT, SPRING ON and an output meter.
-- Crossfader: a compact length selector for the long transitions.
+Drops
+- CREATE or EDIT: open any drop in the bank, trim it and normalize it.
+- SEND a drop to a sampler pad or to the DROP key.
+
+Dub FX (was Tape Echo)
+- THROW and DUB with all their controls in one tab, and DUB A and DUB B keys.
+
+Stem Mixer
+- VOL, FX ALL and AUX 1–4 beside each deck; each deck has its own page.
+- Between the decks: the last AUX you pressed, with its effect, RETURN, BYP and CLEAR SENDS. The AUX RETURNS panel is gone.
 
 Phone
-- A Sampler section; pads release when you let go; DECAY.
+- The Sampler has 1–8 and 9–16.
