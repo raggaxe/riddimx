@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox } from '../engine/dubbox'
-import { sampler } from '../engine/sampler'
+import { sampler, padName } from '../engine/sampler'
 import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
 import { DubPage, FxSide, MicPage } from './CentrePages'
 import { DubSoundMenu } from './DubSoundMenu'
@@ -221,13 +221,13 @@ export function SoundPads({ page, setPage }: { page: number; setPage(p: number):
               {...(pad.name ? padHold(i) : { onClick: () => ui.open('sampler') })}
               title={
                 pad.name
-                  ? pad.name + (s.mode === 'touch' ? ': plays while held' : pad.playing ? ': click to stop' : s.mode === 'loop' ? ': loop' : ': play')
+                  ? padName(pad) + (s.mode === 'touch' ? ': plays while held' : pad.playing ? ': click to stop' : s.mode === 'loop' ? ': loop' : ': play')
                   : 'Pad ' + (i + 1) + ' empty: pick a sound in the Sampler tab'
               }
             >
               {pad.playing && <i className={'dbx-pad-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: pad.duration + 's' }} />}
               <b>{i + 1}</b>
-              <span className="dbx-slot-name">{pad.name ?? '+ sound'}</span>
+              <span className="dbx-slot-name">{padName(pad) ?? '+ sound'}</span>
             </button>
           )
         })}

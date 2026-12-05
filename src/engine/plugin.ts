@@ -148,6 +148,17 @@ function restoreLink(saved: PluginState['link'] | undefined): PluginState['link'
 /** The loudest send of a channel's group (what its FX ALL fader shows); 0 with nothing in the group. */
 export const linkTop = (link: FxLink, send: (i: number) => number): number => link.on.reduce((top, on, i) => (on ? Math.max(top, send(i)) : top), 0)
 
+/**
+ * The AUX a channel's FX ALL fader works: those picked on its numbers. With none picked yet, every AUX
+ * the channel already sends to, else `fallback` (the one shown between the decks), so a fader never
+ * moves without doing anything.
+ */
+export function faderGroup(link: FxLink, send: (i: number) => number, fallback: number): boolean[] {
+  if (link.on.some(Boolean)) return link.on
+  const fed = link.on.map((_, i) => send(i) > 0)
+  return fed.some(Boolean) ? fed : link.on.map((_, i) => i === fallback)
+}
+
 /** The parts read again from the sends as they are; with the whole group at zero they stay as given. */
 function shaped(link: FxLink, send: (i: number) => number, whenSilent: number[]): FxLink {
   const top = linkTop(link, send)
@@ -553,9 +564,14 @@ class Plugin extends Store<PluginState> {
   }
 
   /** FX ALL: the channel's fader. Moves every send of its group to `v` times its part. */
-  setFader(deck: 'A' | 'B', stem: Stem, v: number): void {
-    const link = this.state.link[deck][stem]
-    if (!link.on.some(Boolean)) return
+  setFader(deck: 'A' | 'B', stem: Stem, v: number, fallback = 0): void {
+    let link = this.state.link[deck][stem]
+    if (!link.on.some(Boolean)) {
+      // The first move picks the group, and lights its numbers.
+      const now = (i: number) => this.state.send[i][deck][stem]
+      link = shaped({ on: faderGroup(link, now, fallback), shape: link.shape.map(() => 1) }, now, link.shape.map(() => 1))
+      this.set({ link: this.withLink(deck, stem, link) })
+    }
     const value = clamp(v, 0, 1)
     const send = this.state.send.map((x, i) => (link.on[i] ? { ...x, [deck]: { ...x[deck], [stem]: value * link.shape[i] } } : x))
     this.set({ send })

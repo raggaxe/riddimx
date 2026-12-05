@@ -5347,10 +5347,6 @@ body,
   transition: opacity 100ms ease;
 }
 
-.sp .sample:hover .sample-hit em {
-  opacity: 0;
-}
-
 .sp .sample-hit span {
   max-width: 100%;
   overflow: hidden;
@@ -18026,10 +18022,10 @@ textarea {
   --stat-icon: #c9a65a;
   --stat-ink: #a39b89;
   /* The four AUX buses, the same on every send, return and number. */
-  --aux1: #f0b93a;
-  --aux2: #5cc894;
-  --aux3: #bd8ee8;
-  --aux4: #f27f3d;
+  --aux1: #f4f6f8; /* white */
+  --aux2: #3b7bff; /* blue */
+  --aux3: #1fa557; /* green */
+  --aux4: #ea666a; /* red, a little pale */
   /* The framed strip under the tempo fader: a quiet lift from the deck surface (#1a1915). */
   --pitch-well: color-mix(in srgb, #2a2720 40%, #1a1915);
   --pitch-well-edge: color-mix(in srgb, #6a6252 62%, #1a1915);
@@ -21796,44 +21792,6 @@ button.lv-chip {
   align-items: center;
   gap: 8px;
 }
-.desk-ret-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-.desk-ret-name > span {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.desk-ret-name small {
-  overflow: hidden;
-  color: var(--dim);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-overflow: ellipsis;
-}
-.desk-ret-name i {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--aux-c);
-  opacity: 0.7;
-}
-.desk-ret.live .desk-ret-name i {
-  opacity: 1;
-  box-shadow: 0 0 6px var(--aux-c);
-}
-.desk-ret.empty .desk-ret-name {
-  color: var(--dim);
-}
 .app .bottom .desk-pick .plg2-pick-now {
   min-width: 0;
   width: 100%;
@@ -23837,7 +23795,6 @@ body {
    edge and gold text. One list, so every such control reads the same. Deck units keep their deck
    colour, KILL pulses red, and kind colours (hot cues, deck letters) are not touched.
    :not(#x) only lifts these over the page rules above, whatever their length. */
-.app .btn.sp-cue.on:not(#x),
 .app .ru-springon.on:not(#x),
 .app .cp-seg button.on:not(#x),
 .app .seg button.on:not(#x),
@@ -24918,23 +24875,8 @@ body {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-height: 24px;
-}
-.dro-head > b {
-  color: #efe9dc;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-}
-.dro-head small {
-  color: #8a8373;
-  font-size: 9px;
-}
-.dro-head .dro-seg {
-  display: flex;
-  gap: 3px;
-  margin-left: auto;
 }
 .app .dro .dro-key {
   display: inline-flex;
@@ -24944,7 +24886,7 @@ body {
   height: 24px;
   min-width: 0;
   padding: 0 10px;
-  border: 1px solid transparent;
+  border: 1px solid #38332a;
   background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
   color: #e3dccd;
@@ -24961,8 +24903,15 @@ body {
   cursor: default;
 }
 .dro-key svg {
-  width: 11px;
-  height: 11px;
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.app .dro .dro-source input.dro-text,
+.app .dro .dro-voice select,
+.app .dro .dro-fire select {
+  border-color: #37322a;
+  background-color: #141310;
 }
 .app .dro input[type='text'],
 .app .dro input:not([type]),
@@ -24978,7 +24927,29 @@ body {
   font: inherit;
   font-size: 10px;
 }
-/* Builder */
+.app .dro .dro-source input.dro-text {
+  flex: none;
+  height: 32px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+/* Builder: where the voice comes from, three keys across the column. */
+.dro-seg {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.app .dro .dro-seg .dro-key {
+  gap: 7px;
+  height: 28px;
+  padding: 0 6px;
+  font-size: 10px;
+}
+.dro-seg svg {
+  width: 13px;
+  height: 13px;
+}
 .dro-source {
   display: flex;
   flex: none;
@@ -25025,26 +24996,19 @@ body {
 .dro-ideas {
   display: flex;
   flex: none;
-  gap: 4px;
-  overflow: auto hidden;
-  scrollbar-width: none;
-  /* The row goes on to the right: it fades out instead of ending on a cut word. */
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
-  padding-right: 26px;
-}
-.dro-ideas .dro-chip {
-  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
 }
 .app .dro .dro-chip {
   height: 22px;
-  padding: 0 8px;
-  border: 1px solid #38332b;
-  border-radius: 4px;
-  background: transparent;
-  color: #bdb5a4;
+  padding: 0 10px;
+  border: 1px solid #332e24;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  color: #ece6d9;
   font: inherit;
   font-size: 9px;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -25080,38 +25044,47 @@ body {
 .dro-wave {
   display: flex;
   flex: 1 1 44px;
-  flex-direction: column;
-  gap: 3px;
-  min-height: 40px;
+  align-items: stretch;
+  gap: 9px;
+  min-height: 38px;
+  padding: 5px 10px 5px 8px;
+  border: 1px solid #37322a;
+  border-radius: 6px;
+  background: #141310;
+}
+.app .dro .dro-wave .dro-wavekey {
+  flex: none;
+  align-self: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+}
+.dro-wave .drk-wave {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 22px;
+  background: transparent;
+  box-shadow: none;
+}
+.dro-wave > output {
+  align-self: center;
+  color: #d9d2c3;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
 }
 .app .dro .dro-source.track + .dro-wave {
   flex: 0 0 32px;
   min-height: 32px;
-  gap: 1px;
+  padding-block: 2px;
+}
+.app .dro .dro-source.track + .dro-wave .dro-wavekey {
+  height: 24px;
 }
 .dro-source.track + .dro-wave .drk-wave {
   min-height: 18px;
 }
 .dro-builder:has(> .dro-source.track) {
   gap: 4px;
-}
-.dro-wave .drk-wave {
-  flex: 1 1 auto;
-  min-height: 22px;
-}
-.dro-wavemeta {
-  display: flex;
-  flex: none;
-  justify-content: space-between;
-  gap: 8px;
-  color: #9b9381;
-  font-size: 9px;
-  font-variant-numeric: tabular-nums;
-}
-.dro-wavemeta span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .dro-actions {
   display: flex;
@@ -25120,18 +25093,24 @@ body {
 }
 .app .dro .dro-actions .dro-key {
   flex: 1 1 0;
-  height: 28px;
+  gap: 7px;
+  height: 30px;
   padding: 0 4px;
+  border-color: #423b2e;
+  font-size: 11px;
+}
+.dro-actions {
+  gap: 8px;
 }
 /* PLAY: the warm white key of the desk. */
 .app .dro .dro-key.dro-play {
-  border-color: var(--cream-key);
+  border-color: var(--cream-key) !important;
   background: var(--cream-key);
   color: var(--cream-ink);
 }
-.dro-cue svg {
-  width: 12px;
-  height: 12px;
+.dro-actions svg {
+  width: 13px;
+  height: 13px;
 }
 /* The waveform of the drop, two ivory handles for the start and the end. */
 .drk-wave {
@@ -25160,6 +25139,7 @@ body {
   height: calc(100% - 6px);
 }
 .drk-handle {
+  opacity: 0.9;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -25179,8 +25159,11 @@ body {
   background: #d9ceb0;
 }
 /* Bank */
-.dro-bank .dro-new {
+.app .dro .dro-bank .dro-folder {
   margin-left: auto;
+  border-color: var(--cream-key);
+  background: var(--cream-key);
+  color: var(--cream-ink);
 }
 .dro-bank {
   gap: 4px;
@@ -25188,7 +25171,7 @@ body {
 .dro-cols-head,
 .dro-list li {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 42px 30px 22px;
+  grid-template-columns: 22px 16px minmax(0, 1fr) 40px 32px 20px;
   align-items: center;
   gap: 6px;
 }
@@ -25218,7 +25201,11 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 .dro-list li.on {
-  background: color-mix(in srgb, #f2c230 9%, #1a1915);
+  background: linear-gradient(180deg, #21472b 0%, #1b3b24 100%);
+}
+.dro-list li.on .dro-num,
+.dro-list li.on .dro-time {
+  color: #cfe3d3;
 }
 .dro-list li.dro-empty {
   display: block;
@@ -25243,12 +25230,16 @@ body {
 .app .dro .dro-hear {
   display: grid;
   place-items: center;
-  border-radius: 4px;
-  background: #26231e;
+  justify-self: center;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid #8d8574;
+  border-radius: 50%;
+  color: #ece6d9;
 }
 .dro-hear svg {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 .app .dro .dro-name {
   overflow: hidden;
@@ -25256,8 +25247,11 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.dro-list li.on .dro-name {
-  color: var(--sel-ink);
+.app .dro .dro-list li.on .dro-name,
+.app .dro .dro-list li.on .dro-more {
+  color: #f3f8f0;
+}
+.app .dro .dro-list li.on .dro-name {
   font-weight: 700;
 }
 .app .dro .dro-more {
@@ -25265,9 +25259,10 @@ body {
   font-weight: 800;
 }
 .dro-list li input {
-  grid-column: 2;
+  grid-column: 3;
   height: 20px !important;
 }
+.dro-num,
 .dro-time,
 .dro-on {
   color: #9b9381;
@@ -25279,6 +25274,15 @@ body {
 .dro-on {
   text-align: center;
 }
+/* The pads that have it, in a small gold box. */
+.dro-on.has {
+  padding: 2px 0;
+  border-radius: 4px;
+  background: var(--sel-bg);
+  box-shadow: var(--sel-ring);
+  color: var(--sel-ink);
+  font-weight: 800;
+}
 .dro-bankkeys {
   display: grid;
   flex: none;
@@ -25286,11 +25290,31 @@ body {
   gap: 5px;
 }
 .app .dro .dro-bankkeys .dro-key {
+  height: 28px;
   padding: 0 4px;
   letter-spacing: 0.04em;
 }
+.dro-assignwrap {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.dro-assignwrap > svg {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 9px;
+  width: 12px;
+  height: 12px;
+  color: #e3dccd;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
 .app .dro select.dro-assign {
-  border-color: #3d372d;
+  width: 100%;
+  height: 28px;
+  padding-left: 26px;
+  border-color: #38332a;
   background: #26231e;
   font-size: 9px;
   font-weight: 800;
@@ -25339,7 +25363,7 @@ body {
 .dro-fxbody {
   display: grid;
   flex: 1 1 auto;
-  grid-template-columns: minmax(0, 1fr) 64px;
+  grid-template-columns: minmax(0, 1fr) 76px;
   gap: 12px;
   min-height: 0;
 }
@@ -25357,7 +25381,9 @@ body {
   gap: 4px;
 }
 .app .dro .dro-styles .dro-key {
+  height: 28px;
   padding: 0 3px;
+  font-size: 10px;
 }
 .dro-knobs {
   display: grid;
@@ -25366,26 +25392,59 @@ body {
   gap: 2px;
 }
 .app .bottom .dro-knobs .knob-dial {
-  width: 30px;
-  height: 30px;
+  width: 38px;
+  height: 38px;
 }
-.app .bottom .dro-knobs .knob > span {
+.app .bottom .dro-knobs .knob > span,
+.app .bottom .dro-fire .knob > span {
+  color: #d9d2c3;
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+}
+.dro-fx .knob-ring {
+  --accent: #f2c230;
+}
+.app .bottom .dro-fx .knob-cap {
+  scale: 0.8; /* room for the lit arc round the cap */
+}
+.app .bottom .dro-fx .knob-ring .value {
+  stroke-width: 1.8;
+  opacity: 0.9;
 }
 .dro-fire {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 7px;
+  border-top: 1px solid #2b2822;
+}
+.dro-fire > span {
+  color: #f4efe4;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.dro-fire > div {
+  padding: 0 7px 6px 0;
   display: grid;
-  grid-template-columns: auto minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
 }
-.dro-fire > span {
-  color: #8a8373;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  white-space: nowrap;
+/* The fire sound's level: its name beside the knob. */
+.app .bottom .dro-sfxlevel .knob {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 7px;
+}
+.app .bottom .dro-sfxlevel .knob-dial {
+  width: 36px;
+  height: 36px;
+}
+.dro-sfxlevel.off {
+  opacity: 0.45;
 }
 .dro-out {
   display: flex;
@@ -25410,13 +25469,20 @@ body {
   background-color: #e8e0cc;
 }
 .dro-out output {
-  color: #cfc8b8;
+  align-self: stretch;
+  padding: 3px 0;
+  border: 1px solid #37322a;
+  border-radius: 6px;
+  background: #141310;
+  text-align: center;
+  color: #e3dccd;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .app .dro .dro-out .dro-key {
   width: 100%;
+  height: 30px;
   padding: 0 4px;
 }
 /* About */
@@ -25460,42 +25526,112 @@ body {
     padding-left: 9px;
     padding-right: 9px;
   }
-  .dro-head {
-    gap: 7px;
-  }
-  .app .dro .dro-head .dro-seg .dro-key {
-    padding: 0 7px;
+  .app .dro .dro-seg .dro-key {
+    gap: 5px;
+    padding: 0 3px;
     letter-spacing: 0.03em;
   }
-  .dro-knobs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: 4px;
+  .app .dro .dro-chip {
+    padding: 0 7px;
+  }
+  .dro-actions {
+    gap: 5px;
+  }
+  .app .dro .dro-actions .dro-key {
+    gap: 5px;
+    font-size: 10px;
+    letter-spacing: 0.04em;
+  }
+  .app .dro .dro-bankkeys .dro-key {
+    gap: 4px;
+    letter-spacing: 0.02em;
+  }
+  .app .dro .dro-bankkeys .dro-key svg {
+    display: none;
+  }
+  .dro-fxbody {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    gap: 8px;
+  }
+  .dro-out {
+    padding-left: 7px;
   }
 }
 @media (max-height: 860px) {
   .dro-col {
-    gap: 5px;
-    padding-top: 1px;
-    padding-bottom: 4px;
+    gap: 4px;
+    padding-top: 2px;
+    padding-bottom: 3px;
+  }
+  .dro-head {
+    min-height: 22px;
+  }
+  .app .dro .dro-head .dro-key {
+    height: 22px;
+  }
+  .app .dro .dro-seg .dro-key {
+    height: 22px;
+  }
+  .app .dro .dro-source input.dro-text {
+    height: 24px;
+  }
+  .dro-source {
+    gap: 4px;
+  }
+  .dro-ideas {
+    gap: 3px 4px;
+  }
+  .app .dro .dro-chip {
+    height: 18px;
+  }
+  .app .dro .dro-voice select {
+    height: 21px;
+  }
+  .dro-wave {
+    min-height: 30px;
+    padding-block: 2px;
+  }
+  .app .dro .dro-wave .dro-wavekey {
+    width: 24px;
+    height: 24px;
   }
   .dro-bank {
     gap: 3px;
+  }
+  .dro-list li {
+    height: 21px;
+  }
+  .app .dro .dro-bankkeys .dro-key,
+  .app .dro select.dro-assign {
+    height: 22px;
   }
   .dro-about {
     height: 24px;
   }
   .app .dro .dro-actions .dro-key {
-    height: 24px;
+    height: 22px;
+    font-size: 10px;
   }
   .app .bottom .dro-knobs .knob-dial {
-    width: 24px;
-    height: 24px;
+    width: 30px;
+    height: 30px;
+  }
+  .app .bottom .dro-sfxlevel .knob-dial {
+    width: 28px;
+    height: 28px;
   }
   .app .dro .dro-styles .dro-key {
     height: 21px;
   }
+  .app .dro .dro-out .dro-key {
+    height: 24px;
+  }
   .dro-fxmain {
-    gap: 4px;
+    gap: 3px;
+  }
+  .dro-fire {
+    gap: 2px;
+    padding-top: 4px;
   }
 }
 
@@ -25539,12 +25675,36 @@ body {
   gap: 6px;
   min-height: 24px;
 }
-.dbn-head > b {
+.col-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #f2c230;
+  color: #1b1608;
+}
+.col-mark svg {
+  width: 17px;
+  height: 17px;
+}
+.col-title {
+  display: flex;
+  flex: none;
+  flex-direction: column;
   margin-right: 4px;
-  color: #efe9dc;
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  line-height: 1.2;
   white-space: nowrap;
+}
+.col-title b {
+  color: #f4efe4;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+.col-title small {
+  color: #8a8373;
+  font-size: 9px;
 }
 .app .dbn .dbn-key {
   display: inline-flex;
@@ -25571,9 +25731,6 @@ body {
   opacity: 0.45;
   cursor: default;
 }
-.app .dbn .dbn-key.dbn-end {
-  margin-left: auto;
-}
 .app .dbn .dbn-key.dbn-cream {
   border-color: var(--cream-key);
   background: var(--cream-key);
@@ -25593,17 +25750,34 @@ body {
   font-size: 10px;
 }
 
-/* Builder: the keys played on top, big FIRE 1 and FIRE 2 first. */
+/* Builder: five pads in one row (the FIRE keys a little wider), the sound of each FIRE key under it. */
 .dbn-fires {
   position: relative;
   display: grid;
   flex: none;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1.45fr) repeat(4, auto);
+  grid-template-columns: repeat(2, minmax(0, 1.3fr)) repeat(3, minmax(0, 1fr));
+  grid-template-rows: 50px 24px;
   gap: 5px;
-  height: 46px;
 }
-.app .dbn .dbn-fires .dbn-key {
+.app .dbn .dbn-fires > .dbn-key {
   height: 100%;
+}
+.app .dbn .dbn-fires > .dbn-key,
+.app .dbn .dbn-fires .cp-aifire {
+  padding: 0 4px;
+  border: 1px solid #423b2e;
+  background: linear-gradient(180deg, #2c2820 0%, #1f1c16 100%);
+  color: #f4efe4;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+}
+.dbn-aicell {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.dbn-aicell > * {
+  flex: 1 1 0;
 }
 .dbn-fires .dp-firecell {
   display: grid;
@@ -25617,19 +25791,14 @@ body {
   gap: 1px;
   min-width: 0;
   padding: 0 5px;
-  border: 1px solid color-mix(in srgb, #e5484d 62%, #353027);
+  border: 1px solid #c2383b;
   border-radius: 6px;
-  background: linear-gradient(180deg, #4a1f1c 0%, #331615 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 3px rgba(0, 0, 0, 0.6);
-  color: #ffd9d3;
+  background: linear-gradient(180deg, #671d1f 0%, #451314 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 9px rgba(194, 56, 59, 0.22), 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: #fff;
   font: inherit;
   cursor: pointer;
   touch-action: none;
-}
-.app .dbn .dbn-fires .dp-key.dp-fire2 {
-  border-color: color-mix(in srgb, #e5484d 36%, #353027);
-  background: linear-gradient(180deg, #35211e 0%, #271917 100%);
-  color: #eeb0a6;
 }
 .app .dbn .dbn-fires .dp-key.on {
   border-color: #ff7a6b;
@@ -25656,7 +25825,7 @@ body {
   white-space: nowrap;
   opacity: 0.85;
 }
-/* AI FIRE comes from the mixer's DUB page: here it is one more key of the row. */
+/* AI FIRE comes from the mixer's DUB page: here it is the fifth pad of the row. */
 .app .dbn .dbn-fires .cp-aifire {
   position: static;
   display: inline-flex;
@@ -25666,20 +25835,15 @@ body {
   height: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0 9px;
-  border: 1px solid transparent;
   border-radius: 6px;
-  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
-  color: #e3dccd;
   font: inherit;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
-  letter-spacing: 0.07em;
   white-space: nowrap;
   cursor: pointer;
 }
-.app .dbn .dbn-fires .cp-aifire.on {
+.app .dbn .dbn-fires .cp-aifire.on:not(#x) {
   border-color: transparent;
   background: var(--sel-bg);
   box-shadow: var(--sel-ring);
@@ -25706,26 +25870,15 @@ body {
   white-space: nowrap;
   pointer-events: none;
 }
-.dbn-pickers {
-  display: grid;
-  flex: none;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-}
 .dbn-picker {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
 }
-.dbn-picker > b {
-  flex: none;
-  width: 9px;
-  color: #c9766c;
-  font-size: 10px;
-}
 .app .dbn .dbn-picker .dbn-key {
-  width: 22px;
+  width: 18px;
+  height: 100%;
   padding: 0;
   font-size: 13px;
 }
@@ -25738,10 +25891,10 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 4px;
   height: 24px;
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 6px;
   border: 1px solid var(--field-edge);
   border-radius: 6px;
   background: var(--field-bg);
@@ -25749,6 +25902,14 @@ body {
   font: inherit;
   font-size: 10px;
   cursor: pointer;
+}
+.app .dbn .dbn-picker .dbx-pick {
+  justify-content: center;
+  padding: 0 2px;
+}
+/* The pickers are narrow: the chevron's room goes to the name. */
+.dbn-picker .dbx-pick svg {
+  display: none;
 }
 .dbn-picker .dbx-pick span {
   overflow: hidden;
@@ -25763,8 +25924,9 @@ body {
 }
 .app .dbn .dbn-tabs .dbn-key {
   flex: 1 1 auto;
-  height: 22px;
+  height: 26px;
   padding: 0 5px;
+  border-color: #332e24;
 }
 
 /* The editor: only this part changes with the tab. */
@@ -25775,9 +25937,29 @@ body {
   justify-content: space-evenly;
   gap: 5px;
   min-height: 0;
-  padding-top: 5px;
-  border-top: 1px solid #2b2822;
+  padding: 5px 12px;
+  border: 1px solid #37322a;
+  border-radius: 6px;
+  background: #141310;
   overflow: hidden auto;
+}
+/* Inside the frame, what is picked from a list stands apart from what is turned or switched. */
+.dbn-editor.echo .dbn-knobs > .pick {
+  align-self: stretch;
+  justify-content: center;
+  width: 108px;
+  padding-right: 12px;
+  border-right: 1px solid #2f2b24;
+}
+.dbn-editor.echo .dbn-decay {
+  align-self: stretch;
+  justify-content: center;
+  padding-left: 12px;
+  border-left: 1px solid #2f2b24;
+}
+.dbn-editor.sound .dbn-line {
+  padding-bottom: 5px;
+  border-bottom: 1px solid #2f2b24;
 }
 .dbn-line {
   display: flex;
@@ -25964,9 +26146,11 @@ body {
 }
 .dbn-channel {
   display: grid;
+  flex: 1 1 auto;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   align-items: center;
   gap: 14px;
+  min-height: 0;
 }
 .dbn-switches {
   display: flex;
@@ -25974,6 +26158,31 @@ body {
   gap: 6px;
   padding-left: 14px;
   border-left: 1px solid #2b2822;
+}
+
+/* The Builder's foot: MAKE, PLAY (warm white), CUE and RESET. */
+.dbn-acts {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.app .dbn .dbn-acts .dbn-key {
+  gap: 7px;
+  height: 30px;
+  border-color: #423b2e;
+  font-size: 11px;
+}
+.app .dbn .dbn-acts .dbn-key.dbn-cream {
+  border-color: var(--cream-key);
+}
+.app .dbn .dbn-acts .dbn-play {
+  touch-action: none;
+}
+.dbn-acts svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
 }
 
 /* Bank */
@@ -26006,7 +26215,14 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 .dbn-list li.on {
-  background: color-mix(in srgb, #f2c230 9%, #1a1915);
+  background: linear-gradient(180deg, #21472b 0%, #1b3b24 100%);
+}
+.dbn-list li.on .dbn-num,
+.dbn-list li.on .dbn-type {
+  color: #a8c9ae;
+}
+.dbn-list li.on .dbn-on {
+  color: #f7d35f;
 }
 .dbn-list li.dbn-empty {
   display: block;
@@ -26047,30 +26263,23 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.app .dbn .dbn-list li.on .dbn-name,
+.app .dbn .dbn-list li.on .dbn-more {
+  color: #f3f8f0;
+}
 .app .dbn .dbn-list li.on .dbn-name {
-  color: var(--sel-ink);
   font-weight: 700;
 }
 .app .dbn .dbn-more {
   font-size: 13px;
   font-weight: 800;
 }
-.dbn-save {
-  display: flex;
-  flex: none;
-  gap: 4px;
-  margin: 0;
-}
-.app .dbn .dbn-save input {
-  flex: 1 1 70px;
-}
-.app .dbn .dbn-save select {
-  flex: 0 0 128px;
-  border-color: #3d372d;
-  background: #26231e;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+/* The name of a sound being typed, in its own row of the bank. */
+.app .dbn .dbn-list input.dbn-rename {
+  width: 100%;
+  height: 19px;
+  padding: 0 5px;
+  border-color: var(--sel-ink);
 }
 .dbn-quick {
   display: flex;
@@ -26150,7 +26359,7 @@ body {
   height: auto;
 }
 
-/* Engine: the five knobs, and the channel's fader with CUE under it. */
+/* Engine: six knobs, three over three, and the channel's fader with CUE under it. */
 .dbn-enginebody {
   display: grid;
   flex: 1 1 auto;
@@ -26219,19 +26428,6 @@ body {
   width: 12px;
   height: 12px;
 }
-.app .dbn .dbn-out .cue-mode {
-  display: flex;
-  flex: none;
-  align-self: stretch;
-  margin: 0;
-}
-.app .dbn .dbn-out .cue-mode button {
-  flex: 1 1 auto;
-  min-width: 0;
-  padding: 0 3px;
-  font-size: 9px;
-  letter-spacing: 0.02em;
-}
 
 .dbn-about {
   display: flex;
@@ -26273,9 +26469,30 @@ body {
     padding-left: 9px;
     padding-right: 9px;
   }
-  .app .dbn .dbn-fires .dbn-key {
-    padding: 0 6px;
-    letter-spacing: 0.03em;
+  .app .dbn .dbn-fires > .dbn-key,
+  .app .dbn .dbn-fires .cp-aifire {
+    padding: 0 2px;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+  }
+  .dbn-acts {
+    gap: 5px;
+  }
+  .dbn-editor {
+    padding-inline: 8px;
+  }
+  .dbn-editor.echo .dbn-knobs > .pick {
+    width: 90px;
+    padding-right: 8px;
+  }
+  .dbn-editor.echo .dbn-decay {
+    padding-left: 8px;
+  }
+  .dbn-picker {
+    gap: 1px;
+  }
+  .app .dbn .dbn-picker > .dbn-key {
+    width: 15px;
   }
   .dbn-line {
     gap: 6px;
@@ -26291,7 +26508,36 @@ body {
 }
 @media (max-height: 860px) {
   .dbn-fires {
-    height: 36px;
+    grid-template-rows: 35px 20px;
+    gap: 2px 5px;
+  }
+  .app .dbn .dbn-picker .dbx-pick {
+    height: 20px;
+  }
+  .dbn-builder {
+    row-gap: 2px;
+  }
+  .app .dbn .dbn-builder .dbn-knob .knob-dial {
+    width: 26px;
+    height: 26px;
+  }
+  .col-mark {
+    width: 22px;
+    height: 22px;
+  }
+  .col-mark svg {
+    width: 14px;
+    height: 14px;
+  }
+  .col-title {
+    line-height: 1.1;
+  }
+  .col-title b {
+    font-size: 11px;
+  }
+  .app .dbn .dbn-acts .dbn-key {
+    height: 22px;
+    font-size: 10px;
   }
   .dbn-col {
     gap: 3px;
@@ -26302,9 +26548,7 @@ body {
     min-height: 22px;
   }
   .app .dbn .dbn-head .dbn-key,
-  .app .dbn .dbn-head input,
-  .app .dbn .dbn-picker .dbn-key,
-  .app .dbn .dbn-picker .dbx-pick {
+  .app .dbn .dbn-head input {
     height: 22px;
   }
   .app .dbn .dbn-tabs .dbn-key,
@@ -26313,8 +26557,15 @@ body {
     height: 20px;
   }
   .dbn-editor {
-    gap: 3px;
-    padding-top: 3px;
+    gap: 2px;
+    padding-block: 2px;
+  }
+  .dbn-editor.sound {
+    gap: 0;
+    padding-block: 1px;
+  }
+  .dbn-editor.sound .dbn-line {
+    padding-bottom: 1px;
   }
   .dbn-line .dbn-switch {
     padding: 0;
@@ -26452,9 +26703,6 @@ body {
 /* The caps turn gold: these faders send into the effects, they are not the stems' level. */
 .app .bottom .desk .desk-deck.fxall .desk-cap {
   background-color: #e2bb45;
-}
-.app .bottom .desk .desk-deck.fxall .desk-strip.nogroup .desk-cap {
-  opacity: 0.35;
 }
 /* On FX ALL the number under each knob is a key: lit = that AUX is on this fader. */
 .app .bottom .desk .desk-grp {
@@ -26651,15 +26899,6 @@ body {
     padding: 0 4px;
     letter-spacing: 0.02em;
   }
-}
-/* CUE: ONLY or +MAIN, beside the CUE key. */
-.cue-mode {
-  flex: none;
-}
-.app .cue-mode button {
-  padding: 0 6px;
-  font-size: 9px;
-  white-space: nowrap;
 }
 
 /* The bank's head row sits under its tabs: CUE needs air between itself and them. */
@@ -26906,6 +27145,224 @@ body {
   min-height: 0;
 }
 
+/* ── Tape echo, after the mockup: big titles, machined knobs with a lit scale, THROW keys in their
+   deck's neon, and the output as two ladders of lamps in a well. Only the bottom tab. ── */
+.app .bottom .echo-panel .echo-desk {
+  --accent: #f2c230;
+}
+.app .bottom .echo-panel .echo-throwline.a {
+  --accent: var(--a);
+}
+.app .bottom .echo-panel .echo-throwline.b {
+  --accent: var(--b);
+}
+.app .bottom .echo-panel .echo-desk .mx-sec-head span {
+  color: #f6f1e6;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.app .bottom .echo-panel .echo-desk .mx-sec-head small {
+  color: #d9d2c3;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.app .bottom .echo-panel .echo-desk .knob-dial {
+  width: 78px;
+  height: 78px;
+}
+.app .bottom .echo-panel .echo-desk .echo-time .knob-dial {
+  width: 102px;
+  height: 102px;
+}
+.app .bottom .echo-panel .echo-desk .knob > span {
+  color: #f1ece1;
+  font-size: 11px;
+  font-weight: 700;
+}
+.app .bottom .echo-panel .echo-desk .echo-time .knob > span {
+  color: #f2c230;
+}
+.app .bottom .echo-panel .echo-desk .knob-cap {
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 52%),
+    radial-gradient(circle at 50% 50%, #38342c 0%, #25221c 62%, #151310 100%);
+  box-shadow:
+    0 0 0 1px #6c6453,
+    0 0 0 3px #12100c,
+    0 6px 11px 2px rgba(0, 0, 0, 0.65),
+    inset 0 2px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -4px 6px rgba(0, 0, 0, 0.5);
+}
+.app .bottom .echo-panel .echo-desk .knob-cap i {
+  width: 3px;
+  height: 36%;
+  margin-left: -1.5px;
+  border-radius: 2px;
+}
+.app .bottom .echo-panel .echo-desk .knob-cap {
+  scale: 0.8; /* room for the lit arc round the cap */
+}
+.app .bottom .echo-panel .echo-desk .knob-ring .value {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+.app .bottom .echo-panel .echo-desk .knob-ring .tick.lit {
+  fill: var(--accent);
+}
+/* THROW: the deck's colour as a lit edge; solid while the throw is on (rule above). */
+.app .bottom .echo-panel .echo-desk .ru-throw {
+  width: 126px;
+  height: 44px;
+  font-size: 12px;
+}
+.app .bottom .echo-panel .echo-desk .ru-throw:not(#x) {
+  width: 120px;
+  border: 1.5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 15%, #14110d);
+  box-shadow:
+    0 0 12px color-mix(in srgb, var(--c) 38%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--c) 20%, transparent);
+  color: color-mix(in srgb, var(--c) 78%, #fff);
+}
+.app .bottom .echo-panel .echo-desk .ru-throw.on:not(#x):not(#y) {
+  background: var(--c);
+  color: #14120e;
+}
+.app .bottom .echo-panel .echo-desk .ru-select,
+.app .bottom .echo-panel .echo-desk .ru-tap {
+  height: 44px;
+  min-width: 152px;
+}
+.app .bottom .echo-panel .echo-desk .ru-select {
+  font-size: 14px;
+}
+.app .bottom .echo-panel .echo-desk .ru-tap {
+  font-size: 11px;
+}
+/* TO BAR | HOLD and DECAY: separate keys, no frame round them. */
+.app .bottom .echo-panel .echo-desk .echo-mode {
+  gap: 8px;
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.app .bottom .echo-panel .echo-desk .echo-mode button {
+  border-radius: 6px;
+}
+.app .bottom .echo-panel .echo-desk .echo-tapcol .echo-mode button {
+  height: 34px;
+  font-size: 10px;
+}
+.app .bottom .echo-panel .echo-desk .echo-decay .echo-mode {
+  gap: 4px;
+}
+.app .bottom .echo-panel .echo-desk .echo-springkeys button {
+  width: 82px;
+  height: 40px;
+  font-size: 11px;
+}
+.app .bottom .echo-panel .echo-desk button.on:not(.ru-throw):not(#x) {
+  box-shadow:
+    inset 0 0 0 1px #c9a02a,
+    0 0 9px rgba(242, 194, 48, 0.18);
+}
+/* OUTPUT: LEVEL, then the ladders with their letters under them. */
+.app .bottom .echo-panel .echo-out .knob {
+  order: 1;
+}
+.app .bottom .echo-panel .echo-out .echo-vu {
+  order: 2;
+  flex-direction: column-reverse;
+  gap: 6px;
+  box-sizing: border-box;
+  height: min(190px, 100%);
+  padding: 9px 11px 6px;
+  border: 1px solid #37322a;
+  border-radius: 6px;
+  background: #0f0e0b;
+}
+.app .bottom .echo-panel .echo-vu > span,
+.app .bottom .echo-panel .echo-vu .meter {
+  gap: 7px;
+}
+.app .bottom .echo-panel .echo-vu .meter {
+  padding: 0;
+}
+.app .bottom .echo-panel .echo-vu > span i,
+.app .bottom .echo-panel .echo-out .echo-vu .meter-bar {
+  width: 12px;
+}
+.app .bottom .echo-panel .echo-out .echo-vu .meter-bar {
+  background: linear-gradient(to top, #2fd04a 0 52%, #f5df22 58% 88%, #ff5a41 90% 100%);
+  -webkit-mask: repeating-linear-gradient(to top, #000 0 6px, transparent 6px 9px);
+  mask: repeating-linear-gradient(to top, #000 0 6px, transparent 6px 9px);
+}
+.app .bottom .echo-panel .echo-out .echo-vu .meter-cover {
+  background: #35322a;
+}
+@media (max-width: 1365px) {
+  .app .bottom .echo-panel .echo-desk .knob-dial {
+    width: 62px;
+    height: 62px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-time .knob-dial {
+    width: 78px;
+    height: 78px;
+  }
+  .app .bottom .echo-panel .echo-desk .mx-sec-head span {
+    font-size: 14px;
+  }
+  .app .bottom .echo-panel .echo-desk .mx-sec-head small {
+    font-size: 10px;
+  }
+  .app .bottom .echo-panel .echo-desk .ru-throw:not(#x) {
+    width: 98px;
+  }
+  .app .bottom .echo-panel .echo-desk .ru-select,
+  .app .bottom .echo-panel .echo-desk .ru-tap {
+    min-width: 128px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-springkeys button {
+    width: 60px;
+  }
+  .app .bottom .echo-panel .echo-out .echo-vu {
+    padding-inline: 7px;
+  }
+  .app .bottom .echo-panel .echo-vu > span i,
+  .app .bottom .echo-panel .echo-out .echo-vu .meter-bar {
+    width: 10px;
+  }
+}
+@media (max-height: 860px) {
+  .app .bottom .echo-panel .echo-desk .knob-dial {
+    width: 62px;
+    height: 62px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-time .knob-dial {
+    width: 78px;
+    height: 78px;
+  }
+  .app .bottom .echo-panel .echo-desk .mx-sec-head span {
+    font-size: 14px;
+  }
+  .app .bottom .echo-panel .echo-desk .ru-throw,
+  .app .bottom .echo-panel .echo-desk .ru-select,
+  .app .bottom .echo-panel .echo-desk .ru-tap {
+    height: 34px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-tapcol .echo-mode button {
+    height: 28px;
+  }
+  .app .bottom .echo-panel .echo-desk .echo-springkeys button {
+    height: 32px;
+  }
+}
+
 /* Length of the long transitions (Round 02): the number and an arrow, the crossfader takes the rest. */
 .app .mixer .mx-bottom .mx-tr-beats:not(#x) {
   position: relative;
@@ -27037,8 +27494,6 @@ body {
 .app .sampler .sample-hit > em {
   position: static;
   grid-area: 1 / 2;
-  /* clear of the × in the corner */
-  margin-right: 16px;
 }
 .app .sampler .sample-hit > span {
   grid-area: 2 / 1 / 3 / 3;
@@ -27156,14 +27611,6 @@ body {
   justify-content: center;
   gap: 5px;
   width: 100%;
-}
-.app .sampler .sp-output .cue-mode {
-  display: flex;
-  width: 100%;
-}
-.app .sampler .sp-output .cue-mode button {
-  flex: 1 1 0;
-  padding: 0 2px;
 }
 .app .sampler .sp-output .sp-stop {
   width: 100%;
@@ -28169,4 +28616,353 @@ body {
   padding: 0 8px;
   font-size: 9px;
   white-space: nowrap;
+}
+
+/* ═════════ Sampler pads: gain, pencil and × at the foot ═════════ */
+/* The pad's face takes the whole tile, so the foot sits at its bottom on tall screens too. */
+.app .sampler .sample-hit {
+  max-height: none;
+}
+.app .sampler .sample-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 0 9px 6px;
+}
+.app .sampler .sample-foot .pad-gain,
+.app .sampler .sample-foot button {
+  box-sizing: border-box;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: #201e1a;
+  color: #c9c1af;
+  font: inherit;
+  cursor: pointer;
+}
+.app .sampler .sample-foot .pad-gain {
+  width: 56px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.app .sampler .sample-foot .pad-gain.typing {
+  border-color: var(--sel-ink);
+  background: #14120f;
+  color: #f1eadb;
+  cursor: text;
+}
+.app .sampler .sample-foot button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+}
+.app .sampler .sample-foot .pad-gain:hover,
+.app .sampler .sample-foot button:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f1eadb;
+}
+.app .sampler .sample-foot button.on {
+  background: var(--sel-bg);
+  box-shadow: var(--sel-ring);
+  color: var(--sel-ink);
+}
+/* A pad with a colour of its own: a stripe on top, a faint warmth, its number and its wave. Sounding,
+   it is green like the others. */
+.app .sampler .sample.tinted:not(.playing):not(#x) {
+  background:
+    linear-gradient(var(--pad), var(--pad)) top / 100% 3px no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--pad) 13%, #1f1c17) 0%, #1c1a15 75%);
+}
+.app .sampler .sample.tinted:not(.playing):not(#x) .sample-hit > b {
+  color: var(--pad);
+}
+.app .sampler .sample.tinted:not(.playing):not(#x) .sample-wave path {
+  stroke: var(--pad);
+}
+.padedit {
+  position: fixed;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 170px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: #1f1c17;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  color: #e3dccd;
+}
+.padedit label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.padedit span {
+  color: #a89f8c;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+.padedit input {
+  height: 26px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: #14120f;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+}
+.padedit-colors {
+  display: flex;
+  justify-content: space-between;
+}
+.padedit-colors button {
+  width: 21px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.padedit-colors button.none {
+  background: linear-gradient(135deg, #2b2823 46%, #8a8373 46% 54%, #2b2823 54%);
+}
+.padedit-colors button.on {
+  outline: 2px solid var(--sel-ink, #f7d35f);
+  outline-offset: 1px;
+}
+
+/* ═════════ Stem mixer: AUX found by colour, and VOL | FX ALL beside the scale ═════════ */
+.app .bottom .desk .desk-strips {
+  grid-template-columns: 34px repeat(5, minmax(0, 1fr));
+}
+.app .bottom .desk .desk-strips .desk-page {
+  display: flex;
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: column;
+  align-self: center;
+  gap: 5px;
+  margin: 0 3px 0 0;
+}
+.app .bottom .desk .desk-strips .desk-page .desk-key {
+  width: 31px;
+  height: 34px;
+  min-width: 0;
+  padding: 0;
+  font-size: 9px;
+  line-height: 11px;
+  letter-spacing: 0.02em;
+}
+/* The ring round each AUX knob in its colour: a clean line, no light under it. */
+.app .bottom .desk .desk-send .knob-ring .track,
+.app .bottom .desk .desk-ret .knob-ring .track {
+  stroke: var(--aux-c);
+  stroke-width: 1.8;
+  opacity: 0.5;
+}
+.app .bottom .desk .desk-send .knob-ring .value,
+.app .bottom .desk .desk-ret .knob-ring .value {
+  stroke-width: 3;
+}
+.app .bottom .desk .desk-send .knob-cap i,
+.app .bottom .desk .desk-ret .knob-cap i {
+  width: 2.5px;
+  margin-left: -1.25px;
+}
+.app .bottom .desk .desk-send .knob span {
+  font-size: 10px;
+}
+.app .bottom .desk .desk-grp {
+  width: 24px;
+  border-color: color-mix(in srgb, var(--aux-c) 75%, #1e1b16);
+  font-size: 9px;
+}
+.app .bottom .desk .desk-grp.on {
+  border-color: var(--aux-c);
+  background: var(--aux-c);
+  color: #0e0d0a;
+}
+/* The AUX keys, as on a digital desk: its colour on the edge; down, the whole key lights and the faders
+   of both decks are its sends. */
+.app .bottom .desk .desk-ret-top .desk-auxkey {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  justify-self: start;
+  width: 68px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 4px 0 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--aux-c) 55%, #1e1b16);
+  border-radius: 6px;
+  background: linear-gradient(#2b2822, #1d1b17);
+  box-shadow: inset 3px 0 0 var(--aux-c), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 0 #0b0a08;
+  color: var(--aux-c);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.app .bottom .desk .desk-auxkey b {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.app .bottom .desk .desk-auxkey small {
+  overflow: hidden;
+  color: #b5ad9d;
+  font-size: 9px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The lamp: something is going into this AUX now. */
+.app .bottom .desk .desk-auxkey i {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4a443a;
+}
+.app .bottom .desk .desk-ret.live .desk-auxkey i {
+  background: var(--aux-c);
+}
+.app .bottom .desk .desk-ret.empty .desk-auxkey:not(.on) b {
+  opacity: 0.6;
+}
+.app .bottom .desk .desk-ret-top .desk-auxkey:hover {
+  filter: brightness(1.15);
+}
+.app .bottom .desk .desk-ret-top .desk-auxkey.on {
+  border-color: var(--aux-c);
+  background: var(--aux-c);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+  color: #0e0d0a;
+}
+.app .bottom .desk .desk-auxkey.on small {
+  color: #0e0d0a;
+}
+.app .bottom .desk .desk-ret.live .desk-auxkey.on i,
+.app .bottom .desk .desk-auxkey.on i {
+  background: #0e0d0a;
+}
+.app .bottom .desk .desk-ret:not(.live) .desk-auxkey.on i {
+  opacity: 0.25;
+}
+/* Sends on fader: the caps take the AUX colour, and the other AUX knobs step back. */
+.desk-deck.sof1 { --sof: var(--aux1); }
+.desk-deck.sof2 { --sof: var(--aux2); }
+.desk-deck.sof3 { --sof: var(--aux3); }
+.desk-deck.sof4 { --sof: var(--aux4); }
+.app .bottom .desk .desk-deck.sof .desk-cap {
+  background-color: var(--sof);
+}
+.app .bottom .desk .desk-deck.sof .desk-send.aside {
+  opacity: 0.35;
+}
+/* The send scale keeps its foot: on a short window its fifth mark is the 0, not a dB step to drop. */
+.app .bottom .desk .desk-deck:is(.fxall, .sof) .desk-scale i:nth-child(5) {
+  display: block;
+}
+@media (max-height: 860px) {
+  .app .bottom .desk .desk-ret-top .desk-auxkey {
+    width: 64px;
+    height: 28px;
+    gap: 0;
+  }
+}
+/* A deck with no track dims its channels, but not the AUX colours: the sends can still be set. */
+.app .bottom .desk .desk-strip.off {
+  opacity: 1;
+}
+.app .bottom .desk .desk-strip.off > :not(.desk-sends) {
+  opacity: 0.4;
+}
+@media (max-height: 860px) {
+  .app .bottom .desk .desk-strips .desk-page {
+    gap: 3px;
+  }
+  .app .bottom .desk .desk-strips .desk-page .desk-key {
+    height: 28px;
+    line-height: 10px;
+  }
+}
+
+/* ═════════ CUE and its small +M (Sampler, Dub Box, DUB tab) ═════════
+   CUE says its mode by colour: yellow for headphones only, red with +M (the floor hears it too).
+   Two ids (:not(#x):not(#y)) put the lit CUE over the shared gold "on" list. */
+.app .cue-key:not(#x) {
+  border: 1px solid #6b5a24;
+  color: #f2c94c;
+}
+.app .cue-key.plus:not(#x) {
+  border-color: #6e3336;
+  color: #e0676b;
+}
+.app .cue-key.on:not(#x):not(#y) {
+  border-color: #ffdb6e;
+  background: #f2c230;
+  box-shadow: none;
+  color: #171204;
+}
+.app .cue-key.on.plus:not(#x):not(#y) {
+  border-color: #f0777b;
+  background: #d9474c;
+  color: #fff;
+}
+.cue-pair {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.app .cue-plus {
+  flex: none;
+  width: 28px;
+  padding: 0;
+  border: 1px solid #3b362d;
+  border-radius: 6px;
+  background: linear-gradient(#2b2822, #1d1b17);
+  color: #b5ad9d;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.app .cue-plus.idle {
+  opacity: 0.6;
+}
+.app .cue-plus.on:not(#x) {
+  border-color: #f0777b;
+  background: #d9474c;
+  color: #fff;
+}
+.app .sampler .sp-output .cue-pair,
+.app .dbn .dbn-out .cue-pair {
+  flex: none;
+  align-self: stretch;
+}
+.app .sampler .sp-output .cue-pair .sp-cue,
+.app .dbn .dbn-out .cue-pair .dbn-cue {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding-right: 2px;
+  padding-left: 2px;
 }

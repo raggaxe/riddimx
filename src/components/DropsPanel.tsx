@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { myDrops, type DropRecipe } from '../engine/mydrops'
 import { MicTake, STYLES, SUGGESTIONS, canSpeak, render, speak, toWav, voices, type DropOptions, type Voice } from '../engine/drops'
 import { mixer } from '../engine/mixer'
-import { sampler } from '../engine/sampler'
+import { sampler, padName } from '../engine/sampler'
 import { SFX } from '../engine/soundsystem'
 import { clamp, useStore } from '../store'
 import { Knob } from './Knob'
 import { ClipPicker, cut } from './ClipPicker'
+import { ColumnHead, lineIcon } from './ColumnHead'
 import { Fader } from './StemDesk'
 import { useToastError } from './Toaster'
 import { padHold } from './padHold'
@@ -106,6 +107,23 @@ const headphones = (
   </svg>
 )
 
+const ICONS = {
+  builder: lineIcon('M12 4a3 3 0 013 3v4a3 3 0 01-6 0V7a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v3M9 20h6'),
+  bank: lineIcon('M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'),
+  effects: lineIcon('M6 4v16M12 4v16M18 4v16M3.5 14h5M9.5 8h5M15.5 15h5'),
+  type: lineIcon('M5 19l1.200-4.200L15.500 5.500l3 3-9.300 9.300zM13.500 7.500l3 3'),
+  record: lineIcon('M12 4a3 3 0 013 3v4a3 3 0 01-6 0V7a3 3 0 013-3zM6 11a6 6 0 0012 0M12 17v3'),
+  track: lineIcon('M3 12h1M7 8v8M11 4v16M15 8v8M19 11v2M21 12h0'),
+  make: lineIcon('M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100'),
+  folder: lineIcon('M3 7a1 1 0 011-1h5l2 2h9a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1z'),
+  save: lineIcon('M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6'),
+  pads: lineIcon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'),
+  wav: lineIcon('M3 12h1M7 9v6M11 5v14M15 9v6M19 11v2'),
+}
+
+/** A length as the wave box writes it: 0:04.6. */
+const clock = (s: number) => Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0')
+
 /** The drop's waveform, with two handles that trim its start and end (dragged, or double-click: whole). */
 function Wave({ buffer, trim, onTrim }: { buffer: AudioBuffer | null; trim: [number, number]; onTrim: (t: [number, number]) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -126,7 +144,7 @@ function Wave({ buffer, trim, onTrim }: { buffer: AudioBuffer | null; trim: [num
       for (let i = x * step; i < (x + 1) * step && i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]))
       const bar = Math.max(1, peak * h * 0.92)
       const inside = x / w >= trim[0] && x / w <= trim[1]
-      g.fillStyle = inside ? '#d9d3c7' : '#4a453c'
+      g.fillStyle = inside ? '#55c867' : '#2c4a31'
       g.fillRect(x, (h - bar) / 2, 1, bar)
     }
   }, [buffer, trim])
@@ -401,6 +419,32 @@ export function DropsPanel() {
     setOnPad(null)
   }
 
+  const picker = useRef<HTMLInputElement>(null)
+  /** Folder: a sound of the DJ's own goes into the bank as it is (Clean), and opens on the desk. */
+  const importFile = async (file: File | undefined) => {
+    if (!file) return
+    setError(null)
+    try {
+      const sound = await mixer.ctx.decodeAudioData(await file.arrayBuffer())
+      if (sound.duration > 60) return setError('That sound is longer than a minute. Cut a phrase from it with FROM A TRACK.')
+      const clean = STYLES.find((x) => x.id === 'limpo')!
+      const recipe: DropRecipe = {
+        source: 'track',
+        text: '',
+        options: { style: clean.id, ...clean.set, sfx: '', sfxAt: 'end' },
+        trim: [0, 1],
+        level: 1,
+        raw: toWav(sound).buffer,
+      }
+      // Kept as the desk will render it, so the bank's length and the pad's are the same.
+      const row = await myDrops.save(file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Drop', await render(sound, recipe.options), recipe)
+      if (!row) return setError("Couldn't keep the drop in the app.")
+      await open(row.id)
+    } catch {
+      setError("Couldn't read that audio file.")
+    }
+  }
+
   const chosen = mine.find((d) => d.id === (picked ?? current)) ?? null
   /** The pads that hold this drop (loaded from here: same name and length). */
   const padsOf = (d: { name: string; duration: number }) =>
@@ -463,28 +507,27 @@ export function DropsPanel() {
       <div className="dro-cols">
         {/* ── DROP BUILDER: where the voice comes from, and the drop it makes ── */}
         <section className="dro-col dro-builder" aria-label="Drop builder">
-          <header className="dro-head">
-            <b>DROP BUILDER</b>
-            <div className="dro-seg" role="group" aria-label="Where the voice comes from">
-              {(
-                [
-                  ['mac', 'TYPE', 'Type it and a Mac voice says it'],
-                  ['mic', 'RECORD', 'Say it on your microphone'],
-                  ['track', 'FROM A TRACK', 'Cut a phrase from a track (a deck, the library or a file)'],
-                ] as const
-              ).map(([id, label, hint]) => (
-                <button
-                  key={id}
-                  className={'dro-key' + (source === id ? ' on' : '')}
-                  aria-pressed={source === id}
-                  onClick={() => update({ source: id })}
-                  title={hint}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </header>
+          <ColumnHead className="dro-head" mark={ICONS.builder} title="DROP BUILDER" note="Create a custom drop (voice or sample)" />
+          <div className="dro-seg" role="group" aria-label="Where the voice comes from">
+            {(
+              [
+                ['mac', 'TYPE', ICONS.type, 'Type it and a Mac voice says it'],
+                ['mic', 'RECORD', ICONS.record, 'Say it on your microphone'],
+                ['track', 'FROM A TRACK', ICONS.track, 'Cut a phrase from a track (a deck, the library or a file)'],
+              ] as const
+            ).map(([id, label, mark, hint]) => (
+              <button
+                key={id}
+                className={'dro-key' + (source === id ? ' on' : '')}
+                aria-pressed={source === id}
+                onClick={() => update({ source: id })}
+                title={hint}
+              >
+                {mark}
+                {label}
+              </button>
+            ))}
+          </div>
 
           <div className={'dro-source ' + source}>
             {source === 'track' ? (
@@ -505,7 +548,7 @@ export function DropsPanel() {
                   value={text}
                   maxLength={160}
                   aria-label="Drop text"
-                  placeholder="Your sound's name, a shout-out…"
+                  placeholder="Type your drop here…"
                   onChange={(e) => update({ text: e.target.value })}
                   onKeyDown={(e) => e.key === 'Enter' && void make()}
                 />
@@ -545,12 +588,14 @@ export function DropsPanel() {
 
           {/* Cutting from a track, the picker has the room until there is a drop to show. */}
           {(source !== 'track' || drop) && (
-            <div className="dro-wave">
+            <div className="dro-wave" title={out ? plate : undefined}>
+              <button className="dro-key dro-wavekey" disabled={!out} onClick={listenKey} aria-label={playing ? 'Stop the drop' : 'Listen to the drop'} title={cueTitle}>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  {playing ? stop : play}
+                </svg>
+              </button>
               <Wave buffer={drop} trim={trim} onTrim={setTrim} />
-              <div className="dro-wavemeta">
-                <span title={plate}>{plate}</span>
-                <output>{out ? out.duration.toFixed(1) + ' s' : '–'}</output>
-              </div>
+              <output>{clock(out ? out.duration : 0)}</output>
             </div>
           )}
 
@@ -562,6 +607,7 @@ export function DropsPanel() {
                 onClick={() => void make()}
                 title={canSpeak() ? 'Make the drop from the text and hear it' : 'Mac voices only exist in the desktop app'}
               >
+                {ICONS.make}
                 {busy ?? 'MAKE'}
               </button>
             )}
@@ -590,15 +636,28 @@ export function DropsPanel() {
 
         {/* ── DROP BANK: every drop made here, kept as it is made ── */}
         <section className="dro-col dro-bank" aria-label="Drop bank">
-          <header className="dro-head">
-            <b>DROP BANK</b>
-            <small>{mine.length} saved</small>
-            <button className="dro-key dro-new" onClick={fresh} title="An empty desk for a new drop (this one stays in the bank)">
+          <ColumnHead className="dro-head" mark={ICONS.bank} title="DROP BANK" note="Your saved drops">
+            <button className="dro-key dro-folder" onClick={() => picker.current?.click()} title="Folder: bring a sound from a folder into the bank">
+              {ICONS.folder}
+              Folder
+            </button>
+            <button className="dro-key" onClick={fresh} title="An empty desk for a new drop (this one stays in the bank)">
               + NEW
             </button>
-          </header>
+            <input
+              ref={picker}
+              type="file"
+              accept="audio/*"
+              hidden
+              onChange={(e) => {
+                void importFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+          </ColumnHead>
           <div className="dro-cols-head" aria-hidden="true">
             <span />
+            <span>#</span>
             <span>NAME</span>
             <span>TIME</span>
             <span>PAD</span>
@@ -606,13 +665,14 @@ export function DropsPanel() {
           </div>
           <ul className="dro-list">
             {!mine.length && <li className="dro-empty">Every drop you make is kept here, ready for any set.</li>}
-            {mine.map((d) => (
+            {mine.map((d, i) => (
               <li key={d.id} className={d.id === (picked ?? current) ? 'on' : ''}>
                 <button className="dro-hear" onClick={() => void hear(d.id)} aria-label={(hearing === d.id ? 'Stop ' : 'Listen to ') + d.name} title={cueTitle}>
                   <svg viewBox="0 0 16 16" aria-hidden="true">
                     {hearing === d.id ? stop : play}
                   </svg>
                 </button>
+                <span className="dro-num">{i + 1}</span>
                 {renaming === d.id ? (
                   <input
                     autoFocus
@@ -644,8 +704,8 @@ export function DropsPanel() {
                     {d.name}
                   </button>
                 )}
-                <span className="dro-time">{d.duration.toFixed(1)} s</span>
-                <span className="dro-on">{padsOf(d).join(' ') || '–'}</span>
+                <span className="dro-time">{d.duration.toFixed(1)}s</span>
+                <span className={'dro-on' + (padsOf(d).length ? ' has' : '')}>{padsOf(d).join(' ') || '—'}</span>
                 <button
                   className="dro-more"
                   aria-label={'More for ' + d.name}
@@ -671,9 +731,12 @@ export function DropsPanel() {
           )}
           <div className="dro-bankkeys">
             <button className="dro-key" disabled={!out} onClick={() => void saveCopy()} title="Keep the drop on the desk as a second entry (every drop is already saved as you make it)">
+              {ICONS.save}
               SAVE COPY
             </button>
-            <select
+            <span className="dro-assignwrap">
+              {ICONS.pads}
+              <select
               className="dro-assign"
               value=""
               disabled={!chosen && !out}
@@ -684,16 +747,18 @@ export function DropsPanel() {
               <option value="">ASSIGN TO PAD</option>
               {pads.map((p, i) => (
                 <option key={i} value={i}>
-                  Pad {i + 1} · {p.name ?? 'empty'}
+                  Pad {i + 1} · {padName(p) ?? 'empty'}
                 </option>
               ))}
-            </select>
+              </select>
+            </span>
             <button
               className="dro-key"
               disabled={!chosen && !out}
               onClick={() => (chosen ? void exportKept(chosen.id, chosen.name) : out && exportWav(toWav(out), plate))}
               title="Export as a WAV file"
             >
+              {ICONS.wav}
               EXPORT WAV
             </button>
           </div>
@@ -705,7 +770,7 @@ export function DropsPanel() {
                 className={'dro-pad' + (p.playing ? ' playing' : '') + (onPad === i ? ' fresh' : '')}
                 disabled={!p.name}
                 {...padHold(i)}
-                title={p.name ? 'Play pad ' + (i + 1) + ': ' + p.name + ' (on the floor)' : 'Pad ' + (i + 1) + ' is empty'}
+                title={p.name ? 'Play pad ' + (i + 1) + ': ' + padName(p) + ' (on the floor)' : 'Pad ' + (i + 1) + ' is empty'}
               >
                 {i + 1}
               </button>
@@ -715,9 +780,7 @@ export function DropsPanel() {
 
         {/* ── VOICE EFFECTS: the style, its knobs, the sound fired with it, and the drop's level ── */}
         <section className="dro-col dro-fx" aria-label="Voice effects">
-          <header className="dro-head">
-            <b>VOICE EFFECTS</b>
-          </header>
+          <ColumnHead className="dro-head" mark={ICONS.effects} title="VOICE EFFECTS" note="Shape and dub your drop" />
           <div className="dro-fxbody">
             <div className="dro-fxmain">
               <div className="dro-styles" role="group" aria-label="Style">
@@ -737,6 +800,7 @@ export function DropsPanel() {
               <div className="dro-knobs">
                 <Knob
                   label="PITCH"
+                  origin={0}
                   value={options.pitch}
                   min={-8}
                   max={6}
@@ -744,9 +808,10 @@ export function DropsPanel() {
                   format={(v) => (Math.round(v) > 0 ? '+' : '') + Math.round(v) + ' st'}
                   onChange={(v) => setOptions({ pitch: Math.round(v) })}
                 />
-                <Knob label="ECHO" value={options.echo} min={0} max={1} reset={style.set.echo} format={pct} onChange={(v) => setOptions({ echo: v })} />
+                <Knob label="ECHO" origin={0} value={options.echo} min={0} max={1} reset={style.set.echo} format={pct} onChange={(v) => setOptions({ echo: v })} />
                 <Knob
                   label="TIME"
+                  origin={0.08}
                   value={options.echoTime}
                   min={0.08}
                   max={0.75}
@@ -754,10 +819,11 @@ export function DropsPanel() {
                   format={(v) => Math.round(v * 1000) + ' ms'}
                   onChange={(v) => setOptions({ echoTime: v })}
                 />
-                <Knob label="VERB" value={options.reverb} min={0} max={1} reset={style.set.reverb} format={pct} onChange={(v) => setOptions({ reverb: v })} />
-                <Knob label="DIRTY" value={options.drive} min={0} max={1} reset={style.set.drive} format={pct} onChange={(v) => setOptions({ drive: v })} />
+                <Knob label="VERB" origin={0} value={options.reverb} min={0} max={1} reset={style.set.reverb} format={pct} onChange={(v) => setOptions({ reverb: v })} />
+                <Knob label="DIRTY" origin={0} value={options.drive} min={0} max={1} reset={style.set.drive} format={pct} onChange={(v) => setOptions({ drive: v })} />
                 <Knob
                   label="BASS"
+                  origin={0}
                   value={options.bass}
                   min={-1}
                   max={1}
@@ -768,23 +834,37 @@ export function DropsPanel() {
               </div>
               <div className="dro-fire">
                 <span>FIRE SOUND</span>
-                <select value={options.sfx} aria-label="Fire sound with the drop" onChange={(e) => setOptions({ sfx: e.target.value })}>
-                  <option value="">None</option>
-                  {SFX.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={options.sfxAt}
-                  aria-label="When the fire sound comes in"
-                  disabled={!options.sfx}
-                  onChange={(e) => setOptions({ sfxAt: e.target.value as 'start' | 'end' })}
-                >
-                  <option value="start">at the start</option>
-                  <option value="end">at the end</option>
-                </select>
+                <div>
+                  <select value={options.sfx} aria-label="Fire sound with the drop" onChange={(e) => setOptions({ sfx: e.target.value })}>
+                    <option value="">None</option>
+                    {SFX.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={options.sfxAt}
+                    aria-label="When the fire sound comes in"
+                    disabled={!options.sfx}
+                    onChange={(e) => setOptions({ sfxAt: e.target.value as 'start' | 'end' })}
+                  >
+                    <option value="start">at the start</option>
+                    <option value="end">at the end</option>
+                  </select>
+                  <div className={'dro-sfxlevel' + (options.sfx ? '' : ' off')} title="How loud the fire sound is under the voice">
+                    <Knob
+                      label="LEVEL"
+                      value={options.sfxLevel ?? 0.8}
+                      min={0}
+                      max={1}
+                      origin={0}
+                      reset={0.8}
+                      format={pct}
+                      onChange={(v) => setOptions({ sfxLevel: v })}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
             <div className="dro-out">

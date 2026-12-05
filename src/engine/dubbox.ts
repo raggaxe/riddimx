@@ -554,7 +554,7 @@ class DubBox extends Store<DubBoxState> {
     this.pflSend.connect(mixer.cueBus)
     onPhonesLost(() => {
       if (this.state.pfl && this.state.cueMode === 'only') {
-        toast.warn('Headphones disconnected', 'The Dub Box is on CUE ONLY, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-dubbox' })
+        toast.warn('Headphones disconnected', 'The Dub Box was on CUE without +M, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-dubbox' })
       }
     })
 
@@ -1197,8 +1197,45 @@ class DubBox extends Store<DubBoxState> {
   savePreset(name: string): void {
     const clean = name.trim().slice(0, 30)
     if (!clean || clean === SURPRISE_PRESET || FACTORY.some((p) => p.name === clean)) return
-    const user = [...this.state.user.filter((p) => p.name !== clean), { name: clean, patch: this.state.patch }]
-    this.set({ user, preset: clean })
+    const had = this.state.user.some((p) => p.name === clean)
+    const entry = { name: clean, patch: this.state.patch }
+    // A sound saved over keeps its place in the bank.
+    const user = had ? this.state.user.map((p) => (p.name === clean ? entry : p)) : [...this.state.user, entry]
+    this.set({ user, preset: clean, basePreset: clean })
+    this.save()
+  }
+
+  /** `wanted`, or `wanted 2`, `wanted 3`… when another sound has it. */
+  private freeName(wanted: string, own?: string): string {
+    const taken = new Set([SURPRISE_PRESET, ...FACTORY.map((p) => p.name), ...this.state.user.map((p) => p.name).filter((n) => n !== own)])
+    const clean = wanted.trim().slice(0, 30)
+    if (!taken.has(clean)) return clean
+    const stem = clean.replace(/ \d+$/, '').slice(0, 26)
+    let n = 2
+    while (taken.has(stem + ' ' + n)) n++
+    return stem + ' ' + n
+  }
+
+  /** SAVE: what FIRE 1 has now, as a new sound of the DJ's; returns the name it got. */
+  saveCopy(base: string): string {
+    const name = this.freeName(base)
+    this.savePreset(name)
+    return name
+  }
+
+  /** A new name for a sound of the DJ's, followed by FIRE 1, FIRE 2 and the quick pads that have it. */
+  renamePreset(from: string, to: string): void {
+    if (!to.trim() || to.trim() === from || !this.state.user.some((p) => p.name === from)) return
+    const name = this.freeName(to, from)
+    const swap = <T extends { name: string }>(x: T): T => (x.name === from ? { ...x, name } : x)
+    const { user, slots, fire2, preset, basePreset } = this.state
+    this.set({
+      user: user.map(swap),
+      slots: slots.map((x) => x && swap(x)),
+      fire2: swap(fire2),
+      preset: preset === from ? name : preset,
+      basePreset: basePreset === from ? name : basePreset,
+    })
     this.save()
   }
 

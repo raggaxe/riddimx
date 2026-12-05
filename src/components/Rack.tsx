@@ -38,7 +38,7 @@ export function EchoUnit() {
       <MixSection title="Throw" className="echo-throw">
         <div className="echo-throws">
           {(['A', 'B'] as const).map((d) => (
-            <div key={d} className="echo-throwline">
+            <div key={d} className={'echo-throwline ' + d.toLowerCase()}>
               <button
                 className={'ru-throw ' + d.toLowerCase() + (o.throwing[d] ? ' on' : '')}
                 {...hold(d)}
@@ -55,7 +55,7 @@ export function EchoUnit() {
           ))}
         </div>
       </MixSection>
-      <MixSection title={manual ? 'Time · by hand' : 'Time · follows the music'} className="echo-time">
+      <MixSection title="Time" note={manual ? 'by hand' : 'follows the music'} className="echo-time">
         <div className="echo-tapcol">
           <select
             className="ru-select"
@@ -104,6 +104,7 @@ export function EchoUnit() {
         </div>
         <Knob
           label="TIME"
+          origin={0.05}
           value={outboard.echoTime}
           min={0.05}
           max={2}
@@ -115,6 +116,7 @@ export function EchoUnit() {
       <MixSection title="Tape" className="echo-tape">
         <Knob
           label="FEEDBACK"
+          origin={0}
           value={o.feedback}
           min={0}
           max={1.1}
@@ -133,6 +135,7 @@ export function EchoUnit() {
         />
         <Knob
           label="WEAR"
+          origin={0}
           value={o.wobble}
           min={0}
           max={1}
@@ -152,7 +155,7 @@ export function EchoUnit() {
         </div>
       </MixSection>
       <MixSection title="Spring" className="echo-spring">
-        <Knob label="SPRING" value={o.spring} min={0} max={1} reset={0.4} format={pct} onChange={(v) => outboard.update({ spring: v })} />
+        <Knob label="SPRING" origin={0} value={o.spring} min={0} max={1} reset={0.4} format={pct} onChange={(v) => outboard.update({ spring: v })} />
         <div className="echo-springkeys">
           <button
             className={'ru-springon' + (o.springOn ? ' on' : '')}
@@ -177,6 +180,7 @@ export function EchoUnit() {
         </div>
         <Knob
           label="LEVEL"
+          origin={0}
           value={o.echoLevel}
           min={0}
           max={1}

@@ -3,7 +3,7 @@ import { desktop, type RemoteInfo } from './engine/ytremote'
 import { decks } from './engine/deck'
 import { mixer } from './engine/mixer'
 import { dubBox } from './engine/dubbox'
-import { sampler } from './engine/sampler'
+import { sampler, padName } from './engine/sampler'
 import { STEMS } from './engine/stems'
 import { padModes } from './padmode'
 import { midi, runAction } from './midi'
@@ -242,7 +242,7 @@ export function snapshot() {
       slots: x.slots.map((sl) => sl?.name ?? null),
       slot: x.slotPlaying,
     },
-    sampler: sampler.get().pads.map((p) => ({ name: p.name, on: p.playing })),
+    sampler: sampler.get().pads.map((p) => ({ name: padName(p), on: p.playing })),
     panel: panelValues(),
   }
 }

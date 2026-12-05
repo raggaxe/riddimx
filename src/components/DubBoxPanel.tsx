@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { CueModeKeys } from './CueModeKeys'
+import { ColumnHead, lineIcon } from './ColumnHead'
+import { CuePlus } from './CueKeys'
 import { AiFireKey, AiFireSay, FireButton } from './CentrePages'
+import { FEATURES } from '../ui'
 import { DubSoundMenu } from './DubSoundMenu'
 import { phonesIcon } from './MixerDesk'
 import { Meter } from './Meter'
@@ -196,7 +198,7 @@ function HoldButton({
 }: {
   className: string
   on: boolean
-  label: string
+  label: React.ReactNode
   title?: string
   press(down: boolean): void
 }) {
@@ -254,11 +256,20 @@ const flame = (
   </span>
 )
 
+const ICONS = {
+  builder: lineIcon('M12 11v2M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.5 5.5a9 9 0 000 13M18.5 5.5a9 9 0 010 13'),
+  bank: lineIcon('M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'),
+  engine: lineIcon('M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1M15 5v4M9 10v4M17 15v4'),
+  make: lineIcon('M12 4v4M12 16v4M4 12h4M16 12h4M6.5 6.5l2.5 2.5M15 15l2.5 2.5M17.5 6.5L15 9M9 15l-2.5 2.5'),
+  play: lineIcon('M8 5l11 7-11 7z', true),
+  reset: lineIcon('M5 12a7 7 0 107-7H8M10 2L7 5l3 3'),
+}
+
 const VOICE_TAG: Record<Voice, string> = { siren: 'SIREN', noise: 'NOISE', spring: 'SPRING', sample: 'SAMPLE' }
 
 /**
  * The Dub Box, in three parts: the BUILDER (the keys played, and the sound being edited, one page of
- * settings at a time), the BANK (every sound, and the four quick pads) and the ENGINE (the main
+ * settings at a time), the BANK (every sound, and the four quick pads) and the ENGINE (six main
  * knobs, the channel's level and CUE). Everything is the same Dub Box the mixer's DUB page plays.
  */
 export function DubBoxPanel() {
@@ -266,7 +277,7 @@ export function DubBoxPanel() {
   const dropping = useStore(outboard).dropping
   const hp = useStore(mixer).hpDevice
   const p = d.patch
-  const [name, setName] = useState('')
+  const [renaming, setRenaming] = useState<string | null>(null) // the bank row whose name is being typed
   const [query, setQuery] = useState('')
   const [menu, setMenu] = useState<{ anchor: DOMRect; items: RowMenuItem[] } | null>(null)
   const [page, setPage] = useState<Page>(() => {
@@ -281,7 +292,6 @@ export function DubBoxPanel() {
   const [failed, setFailed] = useState(false)
   useToastError('dubbox-file', 'Dub Box', failed && "Couldn't read that audio file.")
   const picker = useRef<HTMLInputElement>(null)
-  const nameBox = useRef<HTMLInputElement>(null)
   const set = (change: Partial<Patch>) => dubBox.updatePatch(change)
   const open = (next: Page) => {
     setPage(next)
@@ -294,11 +304,15 @@ export function DubBoxPanel() {
   const loadFile = async (file: File | undefined) => {
     if (file) setFailed(!(await dubBox.loadSampleFile(file)))
   }
-  /** NEW: the plain siren, unnamed, ready to be shaped and saved. */
+  /** The FIRE 1 sound into the bank as a new one, its name open to be typed. */
+  const addSound = (base: string) => {
+    setQuery('')
+    setRenaming(dubBox.saveCopy(base))
+  }
+  /** NEW: the plain siren as a new sound of the DJ's, ready to be shaped. */
   const startNew = () => {
     dubBox.updatePatch({ ...FACTORY[0].patch, seed: undefined, echoTime: undefined })
-    setName('')
-    nameBox.current?.focus()
+    addSound('New sound')
   }
   const siren = p.voice === 'siren'
   const sample = p.voice === 'sample'
@@ -315,14 +329,24 @@ export function DubBoxPanel() {
   const padsOf = (preset: string) => d.slots.flatMap((s, i) => (s?.name === preset ? [i + 1] : []))
   const toPad = (i: number, preset: string) =>
     preset === SURPRISE_PRESET ? d.surprise && dubBox.assignSlot(i, { name: preset, patch: d.surprise }) : dubBox.assignSlotPreset(i, preset)
-  const rowItems = (row: (typeof bank)[number]): RowMenuItem[] => [
-    { label: 'Use on FIRE 1', run: () => dubBox.usePreset(row.name) },
-    { label: 'Use on FIRE 2', run: () => dubBox.setFire2(row.name) },
-    ...[0, 1, 2, 3].map((i) => ({ label: 'Put on quick pad ' + (i + 1), run: () => void toPad(i, row.name) })),
-    ...(row.kind === 'user'
-      ? [{ label: 'Delete sound', danger: true, confirm: 'Delete for good?', run: () => dubBox.deletePreset(row.name) }]
-      : []),
-  ]
+  /** EDIT: the sound into the Builder, on FIRE 1. Tweaks already being made to it are kept. */
+  const edit = (preset: string) => {
+    if (d.preset !== null || d.basePreset !== preset) dubBox.usePreset(preset)
+    open('sound')
+  }
+  // The ⋮ of a sound is about the sound itself; keys and pads take it by dragging it onto them.
+  const rowItems = (row: (typeof bank)[number]): RowMenuItem[] => {
+    const own = row.kind === 'user'
+    const kept = "The app's sounds stay as they are. MAKE makes one of your own"
+    return [
+      { label: 'Rename', disabled: !own, hint: own ? undefined : kept, run: () => setRenaming(row.name) },
+      { label: 'Edit', run: () => edit(row.name) },
+      ...(own && d.preset === null && d.basePreset === row.name
+        ? [{ label: 'Save changes', confirm: 'Replace ' + row.name + '?', run: () => dubBox.savePreset(row.name) }]
+        : []),
+      { label: 'Delete', disabled: !own, hint: own ? undefined : kept, danger: own, confirm: 'Delete for good?', run: () => dubBox.deletePreset(row.name) },
+    ]
+  }
   const cueTitle = hp
     ? 'CUE: hear the Dub Box in the headphones' + (d.cueMode === 'only' ? ', off the floor' : ', and on the floor')
     : 'Pick the headphone output in Settings › Audio'
@@ -349,28 +373,11 @@ export function DubBoxPanel() {
       <div className="dbn-cols">
         {/* ── DUB BUILDER ── */}
         <section className="dbn-col dbn-builder" aria-label="Dub builder">
-          <header className="dbn-head">
-            <b>DUB BUILDER</b>
-            <button
-              className="dbn-key dbn-end"
-              disabled={d.preset !== null || !d.basePreset}
-              onClick={() => dubBox.resetToPreset()}
-              title={d.basePreset ? 'RESET: back to ' + d.basePreset : ''}
-            >
-              RESET
-            </button>
-          </header>
+          <ColumnHead className="dbn-head" mark={ICONS.builder} title="DUB BUILDER" note="Create, edit and perform dubs" />
           <div className="dbn-fires">
             <AiFireSay />
             <FireButton target={1} />
             <FireButton target={2} />
-            <HoldButton
-              className="dbn-key dbn-fx"
-              on={d.throwing}
-              label="FX"
-              title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
-              press={(down) => dubBox.throw(down)}
-            />
             <button className={'dbn-key' + (dropping ? ' on' : '')} onClick={() => outboard.drop()} title="DROP: the bass out for one bar, back in on the one">
               DROP
             </button>
@@ -381,12 +388,21 @@ export function DubBoxPanel() {
             >
               SURPRISE
             </button>
-            <AiFireKey />
-          </div>
-          <div className="dbn-pickers">
+            <div className="dbn-aicell">
+              <AiFireKey />
+              {FEATURES.dubFx && (
+                <HoldButton
+                  className="dbn-key dbn-fx"
+                  on={d.throwing}
+                  label="FX"
+                  title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
+                  press={(down) => dubBox.throw(down)}
+                />
+              )}
+            </div>
+            {/* The second row: each FIRE key's sound under it. */}
             {([1, 2] as const).map((n) => (
               <div key={n} className="dbn-picker">
-                <b>{n}</b>
                 <button className="dbn-key" onClick={() => (n === 1 ? dubBox.stepPreset(-1) : dubBox.stepFire2(-1))} aria-label={'Previous FIRE ' + n + ' sound'} title="Previous sound">
                   ‹
                 </button>
@@ -501,38 +517,91 @@ export function DubBoxPanel() {
               </div>
             )}
           </div>
+
+          <div className="dbn-acts">
+            <button
+              className="dbn-key"
+              onClick={() => addSound(d.preset === SURPRISE_PRESET ? 'Surprise' : (d.preset ?? d.basePreset ?? 'My sound'))}
+              title="MAKE: the FIRE 1 sound as it is now becomes a sound of yours in the bank, ready to be named"
+            >
+              {ICONS.make}
+              MAKE
+            </button>
+            <HoldButton
+              className="dbn-key dbn-cream dbn-play"
+              on={d.playing}
+              label={<>{ICONS.play}PLAY</>}
+              title={'PLAY: hear the FIRE 1 sound' + (d.mode === 'hold' ? ' while pressed' : ', tap on, tap off')}
+              press={(down) => dubBox.fire(down)}
+            />
+            <button className={'dbn-key cue-key' + (d.cueMode === 'main' ? ' plus' : '') + (d.pfl ? ' on' : '')} aria-pressed={d.pfl} onClick={() => dubBox.togglePfl()} title={cueTitle}>
+              {phonesIcon}
+              CUE
+            </button>
+            <button
+              className="dbn-key"
+              disabled={d.preset !== null || !d.basePreset}
+              onClick={() => dubBox.resetToPreset()}
+              title={d.basePreset ? 'RESET: back to ' + d.basePreset : ''}
+            >
+              {ICONS.reset}
+              RESET
+            </button>
+          </div>
         </section>
 
         {/* ── DUB BANK ── */}
         <section className="dbn-col dbn-bank" aria-label="Dub bank">
-          <header className="dbn-head">
-            <b>DUB BANK</b>
+          <ColumnHead className="dbn-head" mark={ICONS.bank} title="DUB BANK" note="Your saved dubs">
             <input className="dbn-search" type="search" value={query} placeholder="Search…" aria-label="Search the sounds" onChange={(e) => setQuery(e.target.value)} />
             <button className="dbn-key dbn-cream" onClick={() => picker.current?.click()} title="Open an audio file from a folder as the FIRE 1 sound (or drop it on this page)">
               FILE…
             </button>
-            <button className="dbn-key" onClick={startNew} title="Start from the plain siren; shape it and save it under a name">
+            <button className="dbn-key" onClick={startNew} title="A new sound of yours, starting from the plain siren">
               + NEW
             </button>
             <input ref={picker} type="file" accept="audio/*" hidden onChange={(e) => void loadFile(e.target.files?.[0])} />
-          </header>
+          </ColumnHead>
           <ul className="dbn-list">
             {found.map((x) => (
               <li
                 key={x.kind + x.name}
-                className={d.preset === x.name ? 'on' : ''}
-                draggable
+                className={(d.preset ?? d.basePreset) === x.name ? 'on' : ''}
+                draggable={renaming !== x.name}
                 onDragStart={(e) => e.dataTransfer.setData(DUB_PRESET_DRAG, x.name)}
               >
                 <span className="dbn-num">{bank.indexOf(x) + 1}</span>
-                <button
-                  className="dbn-name"
-                  aria-pressed={d.preset === x.name}
-                  onClick={() => dubBox.usePreset(x.name)}
-                  title="Click: use it on FIRE 1. Drag it onto a FIRE key or a quick pad"
-                >
-                  {x.name}
-                </button>
+                {renaming === x.name ? (
+                  <input
+                    className="dbn-rename"
+                    autoFocus
+                    defaultValue={x.name}
+                    maxLength={30}
+                    aria-label={'New name for ' + x.name}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                      if (e.key === 'Escape') {
+                        e.stopPropagation()
+                        e.currentTarget.value = x.name
+                        e.currentTarget.blur()
+                      }
+                    }}
+                    onBlur={(e) => {
+                      setRenaming(null)
+                      dubBox.renamePreset(x.name, e.currentTarget.value)
+                    }}
+                  />
+                ) : (
+                  <button
+                    className="dbn-name"
+                    aria-pressed={d.preset === x.name}
+                    onClick={() => dubBox.usePreset(x.name)}
+                    title="Click: use it on FIRE 1. Drag it onto a FIRE key or a quick pad"
+                  >
+                    {x.name}
+                  </button>
+                )}
                 <span className="dbn-type">{VOICE_TAG[x.voice]}</span>
                 <span className="dbn-on" title="Quick pads that have it">
                   {padsOf(x.name).join(' ') || '–'}
@@ -549,32 +618,6 @@ export function DubBoxPanel() {
             ))}
             {!found.length && <li className="dbn-empty">Nothing matches.</li>}
           </ul>
-          <form
-            className="dbn-save"
-            onSubmit={(e) => {
-              e.preventDefault()
-              dubBox.savePreset(name)
-              setName('')
-            }}
-          >
-            <input ref={nameBox} value={name} maxLength={30} placeholder="Name your sound" aria-label="Name of the sound to save" onChange={(e) => setName(e.target.value)} />
-            <button className="dbn-key" disabled={!name.trim() || FACTORY.some((x) => x.name === name.trim())}>
-              SAVE
-            </button>
-            <select
-              value=""
-              aria-label="Assign the FIRE 1 sound to a quick pad"
-              title="Keep the sound FIRE 1 has now on a quick pad"
-              onChange={(e) => e.target.value && dubBox.assignSlot(Number(e.target.value))}
-            >
-              <option value="">ASSIGN TO PAD</option>
-              {d.slots.map((s, i) => (
-                <option key={i} value={i}>
-                  Pad {i + 1} · {s?.name ?? 'empty'}
-                </option>
-              ))}
-            </select>
-          </form>
           <div className="dbn-quick" role="group" aria-label="Quick pads">
             <div className="dbn-quickhead">
               <span>QUICK PADS</span>
@@ -636,9 +679,7 @@ export function DubBoxPanel() {
 
         {/* ── DUB ENGINE ── */}
         <section className="dbn-col dbn-engine" aria-label="Dub engine">
-          <header className="dbn-head">
-            <b>DUB ENGINE</b>
-          </header>
+          <ColumnHead className="dbn-head" mark={ICONS.engine} title="DUB ENGINE" note="Shape and process your dub" />
           <div className="dbn-enginebody">
             <div className="dbn-main">
               <div className="dbn-group">
@@ -655,8 +696,9 @@ export function DubBoxPanel() {
                 </div>
               </div>
               <div className="dbn-group">
-                <small title="FILTER and LEVEL are the channel's: FIRE 1, FIRE 2 and the pads">CHANNEL · FIRE 1 + 2</small>
+                <small title="SPRING, FILTER and LEVEL work on the channel: FIRE 1, FIRE 2 and the pads">CHANNEL · FIRE 1 + 2</small>
                 <div>
+                  <Slider k="spring" label="Spring" show={pct} hint="Spring reverb on the whole channel. Saved with the FIRE 1 sound" />
                   <div className="dbn-knob">
                     <Knob label="FILTER" value={d.filter} format={filterText} onChange={(v) => dubBox.setFilter(v)} />
                     <output>{filterText(d.filter)}</output>
@@ -674,11 +716,13 @@ export function DubBoxPanel() {
                 <Fader value={d.level} label="Dub Box output" reset={0.8} onChange={(v) => dubBox.setLevel(v)} />
               </div>
               <output>{dbText(d.level)}</output>
-              <button className={'dbn-key dbn-cue' + (d.pfl ? ' on' : '')} aria-pressed={d.pfl} onClick={() => dubBox.togglePfl()} title={cueTitle}>
-                {phonesIcon}
-                CUE
-              </button>
-              <CueModeKeys mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
+              <span className="cue-pair">
+                <button className={'dbn-key dbn-cue cue-key' + (d.cueMode === 'main' ? ' plus' : '') + (d.pfl ? ' on' : '')} aria-pressed={d.pfl} onClick={() => dubBox.togglePfl()} title={cueTitle}>
+                  {phonesIcon}
+                  CUE
+                </button>
+                <CuePlus cue={d.pfl} mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
+              </span>
             </div>
           </div>
         </section>

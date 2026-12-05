@@ -26,7 +26,20 @@ const LEVEL_PEAK = 0.89
 const LEVEL_MAX = 4
 const WAVE_BINS = 56
 
+/** Colours a pad can be given: red, green and blue, and the warm ones of the sound system. */
+export const PAD_COLORS = [
+  { id: 'red', label: 'Red', value: '#d4493f' },
+  { id: 'green', label: 'Green', value: '#4f9d57' },
+  { id: 'blue', label: 'Blue', value: '#4a86d8' },
+  { id: 'gold', label: 'Gold', value: '#e5ae26' },
+  { id: 'amber', label: 'Valve amber', value: '#dc7527' },
+] as const
+export type PadColor = (typeof PAD_COLORS)[number]['id']
+export const PAD_NAME_MAX = 24
+
 export interface Pad {
+  label: string | null // the DJ's own name for the pad; `name` stays the sound's
+  color: PadColor | null
   name: string | null
   playing: boolean
   looping: boolean
@@ -35,7 +48,12 @@ export interface Pad {
   peaks: number[] // the shape of the sound, 0..1
 }
 
-const EMPTY: Pad = { name: null, playing: false, looping: false, duration: 0, gain: 0, peaks: [] }
+/** What the pad is called on screen. */
+export const padName = (p: Pad): string | null => (p.name === null ? null : (p.label ?? p.name))
+
+type Look = Pick<Pad, 'label' | 'color'>
+
+const EMPTY: Pad = { label: null, color: null, name: null, playing: false, looping: false, duration: 0, gain: 0, peaks: [] }
 
 /** The factor that levels a sound, and its drawing. */
 function measure(buffer: AudioBuffer): { level: number; peaks: number[] } {
@@ -67,6 +85,7 @@ const LS_CUE_MODE = 'vx_sampler_cue_mode'
 const LS_MODE = 'vx_sampler_mode'
 const LS_GAINS = 'vx_sampler_gains'
 const LS_VOLUME = 'vx_sampler_volume'
+const LS_LOOKS = 'vx_sampler_looks'
 
 function read<T>(key: string, parse: (v: string) => T, otherwise: T): T {
   try {
@@ -92,6 +111,17 @@ const savedGains = (): number[] => {
 }
 const savedVolume = (): number => read(LS_VOLUME, (v) => clamp(Number(v), 0, 1), 0.8)
 
+const savedLooks = (): Look[] => {
+  const list = read<unknown>(LS_LOOKS, JSON.parse, [])
+  return Array.from({ length: PADS }, (_, i) => {
+    const x = (Array.isArray(list) ? list[i] : null) as Partial<Look> | null
+    return {
+      label: typeof x?.label === 'string' && x.label ? x.label.slice(0, PAD_NAME_MAX) : null,
+      color: PAD_COLORS.find((c) => c.id === x?.color)?.id ?? null,
+    }
+  })
+}
+
 const savedCueMode = (): CueMode => read(LS_CUE_MODE, (v) => (v === 'main' ? 'main' : 'only'), 'only')
 
 function db(): Promise<IDBDatabase> {
@@ -113,7 +143,7 @@ async function dbRun<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) =
 }
 
 /**
- *   pad ─► its gain ─► input ─┬─► out (volume) ─► floor (closed on CUE ONLY) ─► master, or the Dub Box
+ *   pad ─► its gain ─► input ─┬─► out (volume) ─► floor (closed on CUE without +M) ─► master, or the Dub Box
  *                  └─► phones (open on CUE) ─► headphones
  *   shouts ─► shoutOut (volume) ─► the same place, CUE or not: they belong to the performance
  */
@@ -129,7 +159,8 @@ class Sampler extends Store<SamplerState> {
 
   constructor() {
     const gains = savedGains()
-    super({ pads: Array.from({ length: PADS }, (_, i) => ({ ...EMPTY, gain: gains[i] })), mode: savedMode(), volume: savedVolume(), cue: false, cueMode: savedCueMode() })
+    const looks = savedLooks()
+    super({ pads: Array.from({ length: PADS }, (_, i) => ({ ...EMPTY, ...looks[i], gain: gains[i] })), mode: savedMode(), volume: savedVolume(), cue: false, cueMode: savedCueMode() })
     const gain = (v: number): GainNode => {
       const g = mixer.ctx.createGain()
       g.gain.value = v
@@ -146,7 +177,7 @@ class Sampler extends Store<SamplerState> {
     onPhonesLost(() => {
       this.stopPreview()
       if (this.state.cue && this.state.cueMode === 'only') {
-        toast.warn('Headphones disconnected', 'The Sampler is on CUE ONLY, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-sampler' })
+        toast.warn('Headphones disconnected', 'The Sampler was on CUE without +M, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-sampler' })
       }
     })
     void this.restore()
@@ -190,6 +221,7 @@ class Sampler extends Store<SamplerState> {
       const buffer = await sfx(id)
       this.stop(index)
       this.setGain(index, 0)
+      this.setLook(index, { label: null, color: null })
       this.hold(index, buffer, sfxLabel(id))
       await dbRun('readwrite', (s) => s.put({ name: sfxLabel(id), sfx: id }, index)).catch(() => undefined)
       return true
@@ -275,6 +307,7 @@ class Sampler extends Store<SamplerState> {
       const buffer = await mixer.ctx.decodeAudioData(data.slice(0))
       this.stop(index)
       this.setGain(index, 0)
+      this.setLook(index, { label: null, color: null })
       const name = file.name.replace(/\.[^.]+$/, '')
       this.hold(index, buffer, name)
       await dbRun('readwrite', (s) => s.put({ name, data }, index)).catch(() => undefined)
@@ -289,6 +322,7 @@ class Sampler extends Store<SamplerState> {
     this.buffers[index] = null
     this.levels[index] = 1
     this.setGain(index, 0)
+    this.setLook(index, { label: null, color: null })
     this.patch(index, { name: null, duration: 0, peaks: [] })
     // Remembered as emptied, so a built-in effect does not come back on its own.
     void dbRun('readwrite', (s) => s.put({ cleared: true }, index)).catch(() => undefined)
@@ -317,6 +351,21 @@ class Sampler extends Store<SamplerState> {
     this.patch(index, { gain: clamp(db, -PAD_GAIN, PAD_GAIN) })
     this.voices[index]?.gain.gain.setTargetAtTime(this.padLevel(index), mixer.ctx.currentTime, 0.01)
     keep(LS_GAINS, JSON.stringify(this.state.pads.map((p) => p.gain)))
+  }
+
+  private setLook(index: number, change: Partial<Look>): void {
+    this.patch(index, change)
+    keep(LS_LOOKS, JSON.stringify(this.state.pads.map((p) => ({ label: p.label, color: p.color }))))
+  }
+
+  /** The DJ's name for a pad; empty (or the sound's own) goes back to the sound's name. */
+  setName(index: number, name: string): void {
+    const label = name.slice(0, PAD_NAME_MAX)
+    this.setLook(index, { label: label.trim() && label !== this.state.pads[index].name ? label : null })
+  }
+
+  setColor(index: number, color: PadColor | null): void {
+    this.setLook(index, { color })
   }
 
   /** Pad pressed. What it does is the playback mode's. */

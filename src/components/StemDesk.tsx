@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { AUX_FX, linkTop, plugin, type AuxFx } from '../engine/plugin'
+import { AUX_FX, faderGroup, linkTop, plugin, type AuxFx } from '../engine/plugin'
 import { decks, type Deck } from '../engine/deck'
 import { STEMS, type Stem } from '../engine/stems'
 import { clamp, useStore } from '../store'
@@ -96,15 +96,32 @@ function Send({ i, deck, stem, picking }: { i: number; deck: DeckName; stem: Ste
 }
 
 /** FX ALL: one fader for the sends of this channel's group. It follows the knobs, and the AI's moves. */
-function FxFader({ deck, stem }: { deck: DeckName; stem: Stem }) {
-  const link = useStore(plugin).link[deck][stem]
-  const value = useEngineValue(() => linkTop(link, (i) => plugin.sendNow(i, deck, stem)))
-  const none = !link.on.some(Boolean)
-  return <Fader value={value} reset={0} marks={SEND_MARKS} label={'Deck ' + deck + ' ' + STEM_NAME[stem] + ' FX ALL send' + (none ? ' (press 1–4 under the knobs to put AUX on it)' : '')} onChange={(v) => plugin.setFader(deck, stem, v)} />
+function FxFader({ deck, stem, fallback }: { deck: DeckName; stem: Stem; fallback: number }) {
+  const p = useStore(plugin)
+  const link = p.link[deck][stem]
+  const group = { ...link, on: faderGroup(link, (i) => p.send[i][deck][stem], fallback) }
+  const value = useEngineValue(() => linkTop(group, (i) => plugin.sendNow(i, deck, stem)))
+  const names = group.on.flatMap((on, i) => (on ? ['AUX ' + (i + 1)] : [])).join(' + ')
+  return (
+    <Fader
+      value={value}
+      reset={0}
+      marks={SEND_MARKS}
+      label={'Deck ' + deck + ' ' + STEM_NAME[stem] + ' send to ' + names + ' (1–4 under the knobs choose)'}
+      onChange={(v) => plugin.setFader(deck, stem, v, fallback)}
+    />
+  )
+}
+
+/** Sends on fader: the AUX key pressed in the returns column puts every channel's send into it on the faders. */
+function SendFader({ deck, stem, i }: { deck: DeckName; stem: Stem; i: number }) {
+  useStore(plugin)
+  const value = useEngineValue(() => plugin.sendNow(i, deck, stem))
+  return <Fader value={value} reset={0} marks={SEND_MARKS} label={'Deck ' + deck + ' ' + STEM_NAME[stem] + ' send to AUX ' + (i + 1)} onChange={(v) => plugin.setSend(i, deck, stem, v)} />
 }
 
 /** One stem of one deck: its sends into the four AUX, its level (or FX ALL send), the ON/OFF name plate and cue. */
-function Strip({ deck, stem, meter, fxAll }: { deck: Deck; stem: Stem; meter: (el: HTMLElement | null) => void; fxAll: boolean }) {
+function Strip({ deck, stem, meter, fxAll, fallback, onFader }: { deck: Deck; stem: Stem; meter: (el: HTMLElement | null) => void; fxAll: boolean; fallback: number; onFader: number | null }) {
   const s = useStore(deck)
   const p = useStore(plugin)
   const d = deck.name as DeckName
@@ -112,16 +129,22 @@ function Strip({ deck, stem, meter, fxAll }: { deck: Deck; stem: Stem; meter: (e
   const muted = !s.stems[stem]
   const cued = s.stemCue === stem
   return (
-    <div className={'desk-strip' + (can ? '' : ' off') + (muted ? ' muted' : '') + (fxAll && !p.link[d][stem].on.some(Boolean) ? ' nogroup' : '')} role="group" aria-label={'Deck ' + d + ' ' + STEM_NAME[stem]}>
+    <div className={'desk-strip' + (can ? '' : ' off') + (muted ? ' muted' : '')} role="group" aria-label={'Deck ' + d + ' ' + STEM_NAME[stem]}>
       <div className="desk-sends" role="group" aria-label={STEM_NAME[stem] + ' sends'}>
         {p.aux.map((aux, i) => (
-          <div key={i} className={'desk-send aux' + (i + 1) + (aux.fx === 'none' ? ' empty' : '')}>
-            <Send i={i} deck={d} stem={stem} picking={fxAll} />
+          <div key={i} className={'desk-send aux' + (i + 1) + (aux.fx === 'none' ? ' empty' : '') + (onFader !== null && onFader !== i ? ' aside' : '')}>
+            <Send i={i} deck={d} stem={stem} picking={fxAll && onFader === null} />
           </div>
         ))}
       </div>
       <div className="desk-level">
-        {fxAll ? <FxFader deck={d} stem={stem} /> : <Fader value={s.stemVol[stem]} label={'Deck ' + d + ' ' + STEM_NAME[stem] + ' level'} onChange={(v) => deck.setStemVol(stem, v)} />}
+        {onFader !== null ? (
+          <SendFader deck={d} stem={stem} i={onFader} />
+        ) : fxAll ? (
+          <FxFader deck={d} stem={stem} fallback={fallback} />
+        ) : (
+          <Fader value={s.stemVol[stem]} label={'Deck ' + d + ' ' + STEM_NAME[stem] + ' level'} onChange={(v) => deck.setStemVol(stem, v)} />
+        )}
         <span className="desk-meter" aria-hidden="true">
           <i ref={meter} />
         </span>
@@ -153,7 +176,7 @@ function Strip({ deck, stem, meter, fxAll }: { deck: Deck; stem: Stem; meter: (e
 }
 
 /** Five strips of one deck, with their meters running while they are on screen, and its VOLUME / FX ALL page. */
-function DeckStrips({ deck, fxAll, onPage, name }: { deck: Deck; fxAll: boolean; onPage: (on: boolean) => void; name?: React.ReactNode }) {
+function DeckStrips({ deck, fxAll, onPage, name, fallback, onFader }: { deck: Deck; fxAll: boolean; onPage: (on: boolean) => void; name?: React.ReactNode; fallback: number; onFader: number | null }) {
   const s = useStore(deck)
   const bars = useRef<Partial<Record<Stem, HTMLElement | null>>>({})
   useEffect(() => {
@@ -170,18 +193,9 @@ function DeckStrips({ deck, fxAll, onPage, name }: { deck: Deck; fxAll: boolean;
   }, [deck])
   const d = deck.name
   return (
-    <section className={'desk-deck ' + d.toLowerCase() + (fxAll ? ' fxall' : '')} aria-label={'Deck ' + d + ' stems'}>
+    <section className={'desk-deck ' + d.toLowerCase() + (onFader !== null ? ' sof sof' + (onFader + 1) : fxAll ? ' fxall' : '')} aria-label={'Deck ' + d + ' stems'}>
       <header className="desk-deckhead" title={deck.canStems ? s.title || undefined : 'Stems work on files (and YouTube in the desktop app)'}>
         {name ?? <em>DECK {d}</em>}
-        {/* The same sends on another surface: switching changes nothing in the sound. */}
-        <span className="seg desk-page" role="radiogroup" aria-label={'What the faders of deck ' + d + ' do'}>
-          <button role="radio" aria-checked={!fxAll} className={fxAll ? '' : 'on'} onClick={() => onPage(false)} title="The faders set the level of each stem">
-            VOLUME
-          </button>
-          <button role="radio" aria-checked={fxAll} className={fxAll ? 'on' : ''} onClick={() => onPage(true)} title="The faders send each stem into the AUX picked under its knobs, all together">
-            FX ALL
-          </button>
-        </span>
         {/* The stem presets (same as the deck's RIDDIM pads): the song taken apart in one press. */}
         <span className="desk-presets" role="group" aria-label={'Deck ' + d + ' stem presets'}>
           {RIDDIM_PADS.map((r, i) => (
@@ -199,9 +213,20 @@ function DeckStrips({ deck, fxAll, onPage, name }: { deck: Deck; fxAll: boolean;
         </span>
       </header>
       <div className="desk-strips">
+        {/* VOL | FX ALL beside the scale they change. The same sends on another surface: nothing in the sound moves. */}
+        <span className="desk-page" role="radiogroup" aria-label={'What the faders of deck ' + d + ' do'}>
+          <button role="radio" aria-checked={onFader === null && !fxAll} className={'desk-key' + (onFader === null && !fxAll ? ' on' : '')} onClick={() => onPage(false)} title="VOLUME: the faders set the level of each stem">
+            VOL
+          </button>
+          <button role="radio" aria-checked={onFader === null && fxAll} className={'desk-key' + (onFader === null && fxAll ? ' on' : '')} onClick={() => onPage(true)} title="FX ALL: the faders send each stem into the AUX picked under its knobs, all together">
+            FX
+            <br />
+            ALL
+          </button>
+        </span>
         <div className="desk-scale" aria-hidden="true">
           <span>
-            {(fxAll ? SEND_MARKS : DB_MARKS).map((m) => (
+            {(onFader !== null || fxAll ? SEND_MARKS : DB_MARKS).map((m) => (
               <i key={m.label} style={{ bottom: capAt(m.at) }}>
                 {m.label}
               </i>
@@ -209,7 +234,7 @@ function DeckStrips({ deck, fxAll, onPage, name }: { deck: Deck; fxAll: boolean;
           </span>
         </div>
         {STEMS.map((st) => (
-          <Strip key={st} deck={deck} stem={st} fxAll={fxAll} meter={(el) => (bars.current[st] = el)} />
+          <Strip key={st} deck={deck} stem={st} fxAll={fxAll} fallback={fallback} onFader={onFader} meter={(el) => (bars.current[st] = el)} />
         ))}
       </div>
     </section>
@@ -312,8 +337,11 @@ function AuxEdit({ i, onPick }: { i: number; onPick: (i: number) => void }) {
   )
 }
 
-/** One AUX return: its effect's name, return level, EDIT (shows it between the decks) and BYP. */
-function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit: () => void }) {
+/**
+ * One AUX return: its key (the effect's name; pressed, the faders send into it), return level, EDIT
+ * (shows it between the decks) and BYP.
+ */
+function AuxReturn({ i, editing, onEdit, onFader, onKey }: { i: number; editing: boolean; onEdit: () => void; onFader: boolean; onKey: () => void }) {
   const p = useStore(plugin)
   const aux = p.aux[i]
   const fx = AUX_FX.find((f) => f.id === aux.fx)!
@@ -323,13 +351,17 @@ function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit
   return (
     <div className={'desk-ret aux' + (i + 1) + (empty ? ' empty' : '') + (aux.bypass ? ' bypassed' : '') + (fed && !empty && !aux.bypass ? ' live' : '')}>
       <div className="desk-ret-top">
-        <span className="desk-ret-name" title={fx.hint}>
+        <button
+          className={'desk-auxkey' + (onFader ? ' on' : '')}
+          aria-pressed={onFader}
+          aria-label={'AUX ' + (i + 1) + ' (' + fx.label + ') on the faders'}
+          onClick={onKey}
+          title={onFader ? 'Press again: the faders go back to what they were' : 'AUX ' + (i + 1) + ' (' + fx.hint + ') on the faders of both decks: each fader is that stem’s send into it'}
+        >
+          <b>AUX {i + 1}</b>
+          <small>{fx.label}</small>
           <i aria-hidden="true" />
-          <span>
-            AUX {i + 1}
-            <small>{fx.label}</small>
-          </span>
-        </span>
+        </button>
         {/* The ring shows the real return level, from zero; double-click still goes back to 70%. */}
         <Knob label="RETURN" value={aux.ret} min={0} max={1} reset={0.7} origin={0} format={pct} onChange={(v) => plugin.updateAux(i, { ret: v })} />
         <button className={'desk-key edit' + (editing ? ' on' : '')} aria-pressed={editing} onClick={onEdit} title={'Show AUX ' + (i + 1) + ' (' + fx.label + ') in the effect column between the decks'}>
@@ -354,7 +386,7 @@ function AuxReturn({ i, editing, onEdit }: { i: number; editing: boolean; onEdit
 }
 
 /** Right side: the four AUX returns. */
-function AuxReturns({ edit, onEdit }: { edit: number; onEdit: (i: number) => void }) {
+function AuxReturns({ edit, onEdit, onFader, onKey }: { edit: number; onEdit: (i: number) => void; onFader: number | null; onKey: (i: number) => void }) {
   const p = useStore(plugin)
   return (
     <section className="desk-aux" aria-label="AUX returns">
@@ -362,7 +394,7 @@ function AuxReturns({ edit, onEdit }: { edit: number; onEdit: (i: number) => voi
         <b>AUX RETURNS</b>
       </header>
       {p.aux.map((_, i) => (
-        <AuxReturn key={i} i={i} editing={edit === i} onEdit={() => onEdit(i)} />
+        <AuxReturn key={i} i={i} editing={edit === i} onEdit={() => onEdit(i)} onFader={onFader === i} onKey={() => onKey(i)} />
       ))}
     </section>
   )
@@ -390,8 +422,8 @@ function savedEdit(): number | null {
 /**
  * The desk (FX tab): each stem of each deck is a channel strip with sends into four AUX, a fader, a
  * meter, an ON/OFF name plate and a headphone cue. Each deck has two pages for its faders, VOLUME and
- * FX ALL, like the layers of a digital desk. Between the decks, the effect of one AUX under the hand;
- * the four returns on the right. Both decks side by side when they fit; on a narrow window, DECK A /
+ * FX ALL, like the layers of a digital desk, and an AUX key on the right puts the sends into that AUX on
+ * all of them. Between the decks, the effect of one AUX under the hand; the four returns on the right. Both decks side by side when they fit; on a narrow window, DECK A /
  * DECK B picks one (it follows the deck on air until one is picked).
  */
 export function StemDesk({ children }: { children?: React.ReactNode }) {
@@ -399,7 +431,10 @@ export function StemDesk({ children }: { children?: React.ReactNode }) {
   const [both, setBoth] = useState(true)
   const [picked, setPicked] = useState<DeckName | null>(null)
   const [pages, setPages] = useState(savedPages)
+  // Sends on fader, as on a digital desk: the AUX whose key is down. A layer over the pages, not kept.
+  const [onFader, setOnFader] = useState<number | null>(null)
   const page = (d: DeckName, on: boolean) => {
+    setOnFader(null)
     const next = { ...pages, [d]: on }
     setPages(next)
     try {
@@ -419,6 +454,10 @@ export function StemDesk({ children }: { children?: React.ReactNode }) {
     } catch {
       /* not remembered */
     }
+  }
+  const auxKey = (i: number) => {
+    setOnFader(onFader === i ? null : i)
+    if (onFader !== i) choose(i)
   }
   const a = useStore(decks[0])
   const b = useStore(decks[1])
@@ -457,13 +496,13 @@ export function StemDesk({ children }: { children?: React.ReactNode }) {
           {shown.map((deck, n) => (
             <Fragment key={deck.name}>
               {both && n === 1 && column}
-              <DeckStrips deck={deck} fxAll={pages[deck.name as DeckName]} onPage={(on) => page(deck.name as DeckName, on)} name={both ? undefined : tabs} />
+              <DeckStrips deck={deck} fallback={edit} onFader={onFader} fxAll={pages[deck.name as DeckName]} onPage={(on) => page(deck.name as DeckName, on)} name={both ? undefined : tabs} />
             </Fragment>
           ))}
           {!both && column}
         </div>
       </div>
-      <AuxReturns edit={edit} onEdit={choose} />
+      <AuxReturns edit={edit} onEdit={choose} onFader={onFader} onKey={auxKey} />
       {children}
     </div>
   )

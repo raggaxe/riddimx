@@ -170,7 +170,7 @@ main { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling
 .sec { --c: #ff8a3d; display: grid; gap: 8px; padding: 8px; background: var(--panel); }
 .fxp .sec, .mix .sec { --c: #7fdcff; }
 .perf { position: sticky; top: -8px; z-index: 3; margin: -8px -8px 0; padding: 8px; background: var(--bg);
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-bottom: 1px solid var(--line); }
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-bottom: 1px solid var(--line); }
 .perf .big { height: 76px; font-size: 15px; display: grid; place-content: center; gap: 2px; line-height: 1; }
 .perf .big small { font-size: 10px; opacity: .7; }
 .perf .da { --c: var(--a); } .perf .db { --c: var(--b); }
@@ -199,6 +199,11 @@ main { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling
 .pf { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 .flip { height: 36px; border: 1px solid var(--line); background: var(--raise); border-radius: 0; font-size: 10px; font-weight: 700; letter-spacing: .04em; color: var(--dim); }
 .flip.on { color: var(--c); border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c); }
+.flip.red.on { color: #fff; background: #d9474c; border-color: #f0777b; box-shadow: none; }
+.flip.cue { color: #f2c94c; border-color: #6b5a24; }
+.flip.cue.plus { color: #e0676b; border-color: #6e3336; }
+.flip.cue.on { color: #171204; background: #f2c230; border-color: #ffdb6e; box-shadow: none; }
+.flip.cue.on.plus { color: #fff; background: #d9474c; border-color: #f0777b; }
 .pf .btn { height: 44px; font-size: 11px; }
 
 @media (orientation: landscape) and (min-width: 600px) {
@@ -571,7 +576,6 @@ function dubPage() {
     button('DUB<small>A</small>', 'deckA.dub', { cls: 'btn big da', hold: true, lit: (s) => s.A.dub }),
     button('DUB<small>B</small>', 'deckB.dub', { cls: 'btn big db', hold: true, lit: (s) => s.B.dub }),
     button('FIRE', 'dubbox.fire', { cls: 'btn big', hold: true, lit: (s) => s.dub.playing }),
-    button('THROW', 'dubbox.throw', { cls: 'btn big', hold: true, lit: (s) => s.dub.throwing }),
   )
   const preset = el('div', 'preset')
   const name = el('b', '', '—')
@@ -636,7 +640,8 @@ function buildPanels(panels) {
           row.append(opts)
           rows.append(row)
         } else if (c.kind === 'switch') {
-          const b = el('button', 'flip', c.label)
+          const b = el('button', c.red ? 'flip red' : c.cue ? 'flip cue' : 'flip', c.label)
+          if (c.cue) updaters.push((s) => b.classList.toggle('plus', !!pv(s, c.cue)))
           b.addEventListener('click', () => { send({ t: 'p', k: c.k, v: !pv(S, c.k) }); buzz() })
           updaters.push((s) => b.classList.toggle('on', !!pv(s, c.k)))
           flips.append(b)

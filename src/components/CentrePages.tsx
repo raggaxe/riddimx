@@ -3,7 +3,7 @@ import { EnginePanel, GearIcon } from './EnginePanel'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
-import { CueModeKeys } from './CueModeKeys'
+import { CuePlus } from './CueKeys'
 import { DecayKeys } from './DecayKeys'
 import { DubSoundMenu, SoundChoices, type FireKey } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
@@ -92,10 +92,9 @@ export function AiFireSay() {
 function DubCue() {
   const d = useStore(dubBox)
   return (
-    <>
-    <CueModeKeys mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
+    <span className="cue-pair">
     <button
-      className={'cp-b cp-sq cp-cue' + (d.pfl ? ' on' : '')}
+      className={'cp-b cp-sq cp-cue cue-key' + (d.cueMode === 'main' ? ' plus' : '') + (d.pfl ? ' on' : '')}
       aria-pressed={d.pfl}
       aria-label="Pre-listen the Dub Box in the headphones"
       onClick={() => dubBox.togglePfl()}
@@ -103,7 +102,8 @@ function DubCue() {
     >
       {phonesIcon}
     </button>
-    </>
+    <CuePlus cue={d.pfl} mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
+    </span>
   )
 }
 

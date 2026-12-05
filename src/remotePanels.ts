@@ -20,7 +20,7 @@ const decayOptions = DECAY_BARS.map((n) => ({ v: String(n), label: n + (n === 1 
 
 type Num = { kind: 'knob'; k: string; label: string; center?: boolean; get(): number; set(v: number): void; show(): string }
 type Pick = { kind: 'choice'; k: string; label: string; wrap?: boolean; options: { v: string; label: string }[]; get(): string; set(v: string): void }
-type Flip = { kind: 'switch'; k: string; label: string; get(): boolean; set(on: boolean): void }
+type Flip = { kind: 'switch'; k: string; label: string; red?: boolean; cue?: string; get(): boolean; set(on: boolean): void }
 /** A one-shot of the panel (back to the default…): the phone sends true. */
 type Do = { kind: 'do'; k: string; label: string; run(): void }
 type Btn = { kind: 'button'; id: string; label: string; hold?: boolean; lit?: string } // lit: key of a switch / value lighting it
@@ -152,8 +152,8 @@ const dubBoxSections: Section[] = [
       },
       { kind: 'choice', k: 'box.decay', label: 'DECAY', options: decayOptions, get: () => String(dubBox.get().decay), set: (v) => dubBox.setDecay(decayBars(Number(v))) },
       { kind: 'switch', k: 'box.latch', label: 'LATCH FIRE', get: () => dubBox.get().mode === 'latch', set: (on) => dubBox.setMode(on ? 'latch' : 'hold') },
-      { kind: 'switch', k: 'box.cue', label: 'CUE (PHONES)', get: () => dubBox.get().pfl, set: (on) => on !== dubBox.get().pfl && dubBox.togglePfl() },
-      { kind: 'switch', k: 'box.cueonly', label: 'CUE ONLY (OFF THE FLOOR)', get: () => dubBox.get().cueMode === 'only', set: (on) => dubBox.setCueMode(on ? 'only' : 'main') },
+      { kind: 'switch', k: 'box.cue', label: 'CUE (PHONES)', cue: 'box.cueplus', get: () => dubBox.get().pfl, set: (on) => on !== dubBox.get().pfl && dubBox.togglePfl() },
+      { kind: 'switch', k: 'box.cueplus', label: '+M (CUE ALSO ON THE FLOOR)', red: true, get: () => dubBox.get().cueMode === 'main', set: (on) => dubBox.setCueMode(on ? 'main' : 'only') },
       { kind: 'switch', k: 'box.loop', label: 'SAMPLE LOOP', get: () => patch().loop, set: (on) => dubBox.updatePatch({ loop: on }) },
       { kind: 'switch', k: 'box.reverse', label: 'SAMPLE REVERSE', get: () => patch().reverse, set: (on) => dubBox.updatePatch({ reverse: on }) },
       { kind: 'do', k: 'box.reset2', label: 'UNDO TWEAKS', run: () => dubBox.resetToPreset() },
@@ -420,17 +420,7 @@ const samplerSection: Section = {
       get: () => sm().mode,
       set: (v) => sampler.setMode(v as PlayMode),
     },
-    {
-      kind: 'choice',
-      k: 'smp.cuemode',
-      label: 'WITH CUE ON',
-      options: [
-        { v: 'only', label: 'ONLY' },
-        { v: 'main', label: '+MAIN' },
-      ],
-      get: () => sm().cueMode,
-      set: (v) => sampler.setCueMode(v as 'only' | 'main'),
-    },
+    { kind: 'switch', k: 'smp.cueplus', label: '+M (CUE ALSO ON THE FLOOR)', red: true, get: () => sm().cueMode === 'main', set: (on) => sampler.setCueMode(on ? 'main' : 'only') },
     knob('smp.volume', 'OUTPUT', lin(0, 1), () => sm().volume, (x) => sampler.setVolume(x), pct),
     ...Array.from({ length: PADS }, (_, i): Num => ({
       kind: 'knob',
@@ -441,7 +431,7 @@ const samplerSection: Section = {
       set: (u) => sampler.setGain(i, Math.round(u * PAD_GAIN * 2) / 2),
       show: () => db(sm().pads[i].gain),
     })),
-    { kind: 'switch', k: 'smp.cue', label: 'CUE', get: () => sm().cue, set: (on) => on !== sm().cue && sampler.toggleCue() },
+    { kind: 'switch', k: 'smp.cue', label: 'CUE', cue: 'smp.cueplus', get: () => sm().cue, set: (on) => on !== sm().cue && sampler.toggleCue() },
     { kind: 'do', k: 'smp.stop', label: 'STOP ALL', run: () => sampler.stopAll() },
   ],
 }
@@ -468,7 +458,7 @@ export function panelLayout() {
     }
     if (c.kind === 'do') return { kind: c.kind, k: c.k, label: c.label }
     if (c.kind === 'knob') return { kind: c.kind, k: c.k, label: c.label, center: !!c.center }
-    return { kind: c.kind, k: c.k, label: c.label }
+    return { kind: c.kind, k: c.k, label: c.label, red: c.red, cue: c.cue }
   }
   return Object.fromEntries(Object.entries(PANELS).map(([page, secs]) => [page, secs.map((s) => ({ ...s, controls: s.controls.map(strip) }))]))
 }

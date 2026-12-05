@@ -2,8 +2,8 @@ import { mixer } from './mixer'
 import { toast } from '../toasts'
 
 /**
- * CUE on a sound source (Dub Box, Sampler) has two modes: ONLY takes it off the floor and puts it in
- * the headphones; + MAIN is the headphones as well as the floor.
+ * CUE on a sound source (Dub Box, Sampler): it goes to the headphones and off the floor ('only'), or,
+ * with the +M key lit, to the headphones as well as the floor ('main').
  */
 export type CueMode = 'only' | 'main'
 

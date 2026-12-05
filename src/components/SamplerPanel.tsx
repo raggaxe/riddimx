@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
-import { PAD_GAIN, PLAY_MODES, sampler } from '../engine/sampler'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { PAD_COLORS, PLAY_MODES, padName, sampler } from '../engine/sampler'
 import { useStore } from '../store'
 import { ui } from '../ui'
-import { CueModeKeys } from './CueModeKeys'
+import { CuePlus } from './CueKeys'
 import { Fader } from './StemDesk'
 import { SoundLibrary, putOnPad, secs } from './SoundLibrary'
 import { padHold } from './padHold'
+import { PadEdit } from './PadEdit'
+import { PadGain } from './PadGain'
 
 type View = 'pads' | 'drops'
 // Drops (jingles made with a voice) moved to the Voice tab, beside the live mic.
@@ -13,9 +15,6 @@ const VIEWS: { id: View; label: string; hint: string }[] = [{ id: 'pads', label:
 const LS_VIEW = 'vx_sampler_view'
 
 const volumeDb = (v: number) => (v < 0.001 ? '−∞ dB' : (20 * Math.log10(v)).toFixed(1).replace('-', '−') + ' dB')
-
-/** -2.5 → "−2.5 dB", 0 → "0 dB" */
-const db = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + ' dB'
 
 /** The shape of a pad's sound, mirrored round its middle. */
 function Wave({ peaks }: { peaks: number[] }) {
@@ -26,6 +25,9 @@ function Wave({ peaks }: { peaks: number[] }) {
     </svg>
   )
 }
+
+/** A pad's colour as the style sheet takes it: its stripe, and the ink of its number and wave. */
+const padPaint = (id: string) => ({ '--pad': PAD_COLORS.find((c) => c.id === id)!.value })
 
 /** Typing in a field must not fire pads. */
 const typing = (el: EventTarget | null) =>
@@ -48,6 +50,8 @@ export function SamplerPanel() {
     }
   })
   const [over, setOver] = useState<number | null>(null) // pad a sound is being dragged over
+  const [editing, setEditing] = useState<{ pad: number; anchor: DOMRect } | null>(null) // the pencil's box
+  const closeEdit = useCallback(() => setEditing(null), [])
   // Bumped on every new play, so the drain bar restarts when a pad is retriggered.
   const [plays, setPlays] = useState<number[]>(() => s.pads.map(() => 0))
   const was = useRef(s.pads.map((p) => p.playing))
@@ -136,7 +140,8 @@ export function SamplerPanel() {
             {s.pads.map((pad, i) => (
               <div
                 key={i}
-                className={'sample' + (pad.name ? ' loaded' : '') + (pad.playing ? ' playing' : '') + (over === i ? ' over' : '')}
+                className={'sample' + (pad.name ? ' loaded' : '') + (pad.playing ? ' playing' : '') + (over === i ? ' over' : '') + (pad.color ? ' tinted' : '')}
+                style={pad.color ? (padPaint(pad.color) as CSSProperties) : undefined}
                 onDragOver={(e) => {
                   e.preventDefault()
                   if (over !== i) setOver(i)
@@ -152,7 +157,7 @@ export function SamplerPanel() {
                 <button
                   className="sample-hit"
                   {...(pad.name ? padHold(i) : { onClick: () => choose(i) })}
-                  aria-label={pad.name ? 'Pad ' + (i + 1) + ': ' + pad.name : 'Pad ' + (i + 1) + ' empty: pick a file'}
+                  aria-label={pad.name ? 'Pad ' + (i + 1) + ': ' + padName(pad) : 'Pad ' + (i + 1) + ' empty: pick a file'}
                   title={
                     pad.name
                       ? PLAY_MODES.find((m) => m.id === s.mode)!.hint + ' (key ' + (i + 1) + '). Drop another sound here to swap'
@@ -163,28 +168,28 @@ export function SamplerPanel() {
                   {pad.playing && <i key={plays[i]} className={'sample-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: pad.duration + 's' }} />}
                   <b>{i + 1}</b>
                   {pad.name && <em>{secs(pad.duration)}</em>}
-                  <span>{pad.name ?? '+ sound'}</span>
+                  <span>{padName(pad) ?? '+ sound'}</span>
                   {pad.name && <Wave peaks={pad.peaks} />}
                 </button>
                 {pad.name && (
-                  <label className="sample-gain" title="This pad's own gain, on top of the levelling. Double-click: 0 dB">
-                    <input
-                      type="range"
-                      min={-PAD_GAIN}
-                      max={PAD_GAIN}
-                      step={0.5}
-                      value={pad.gain}
-                      aria-label={'Pad ' + (i + 1) + ' gain'}
-                      onChange={(e) => sampler.setGain(i, Number(e.target.value))}
-                      onDoubleClick={() => sampler.setGain(i, 0)}
-                    />
-                    <output>{db(pad.gain)}</output>
-                  </label>
-                )}
-                {pad.name && (
-                  <button className="sample-clear" onClick={() => sampler.clear(i)} aria-label={'Remove the sound from pad ' + (i + 1)} title="Remove from the pad (the file stays where it is)">
-                    ×
-                  </button>
+                  <div className="sample-foot">
+                    <PadGain index={i} value={pad.gain} />
+                    <button
+                      className={editing?.pad === i ? 'on' : ''}
+                      aria-label={'Edit the name and colour of pad ' + (i + 1)}
+                      title="Name and colour of the pad"
+                      onClick={(e) => setEditing({ pad: i, anchor: e.currentTarget.getBoundingClientRect() })}
+                    >
+                      <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                        <path d="M3 13l1-3.5L11 2.5 13.5 5 6.5 12 3 13zM9.5 4l2.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                    <button onClick={() => sampler.clear(i)} aria-label={'Remove the sound from pad ' + (i + 1)} title="Remove from the pad (the file stays where it is)">
+                      <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
+                        <path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  </div>
                 )}
               </div>
             ))}
@@ -196,8 +201,9 @@ export function SamplerPanel() {
               <Fader value={s.volume} reset={0.8} label="Sampler volume" onChange={(v) => sampler.setVolume(v)} />
             </div>
             <output>{volumeDb(s.volume)}</output>
+            <span className="cue-pair">
             <button
-              className={'btn small sp-cue' + (s.cue ? ' on' : '')}
+              className={'btn small sp-cue cue-key' + (s.cueMode === 'main' ? ' plus' : '') + (s.cue ? ' on' : '')}
               aria-pressed={s.cue}
               onClick={() => sampler.toggleCue()}
               title={'CUE: hear the Sampler in the headphones' + (s.cueMode === 'only' ? ', off the floor' : ', and on the floor') + '. Needed to listen while browsing'}
@@ -207,12 +213,14 @@ export function SamplerPanel() {
               </svg>
               CUE
             </button>
-            <CueModeKeys mode={s.cueMode} onMode={(m) => sampler.setCueMode(m)} />
+            <CuePlus cue={s.cue} mode={s.cueMode} onMode={(m) => sampler.setCueMode(m)} />
+            </span>
             <button className="btn small sp-stop" disabled={!s.pads.some((p) => p.playing)} onClick={() => sampler.stopAll()} title="Stop all pads (Esc)">
               Stop
             </button>
           </div>
           <SoundLibrary />
+          {editing && s.pads[editing.pad].name && <PadEdit index={editing.pad} pad={s.pads[editing.pad]} anchor={editing.anchor} onClose={closeEdit} />}
         </div>
       )}
       <input
