@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup 4 · Dub FX (antes Tape Echo)</title>
+<style>
+:root{--bg:#0e0d0a;--panel:#161410;--panel-2:#1e1b15;--line:#2c281f;--text:#ece6d8;--dim:#958c7a;--gold:#f2c230;--sel-bg:color-mix(in srgb,#f2c230 16%,#1d1a15);--sel-ring:inset 0 0 0 1px color-mix(in srgb,#f2c230 42%,transparent);--sel-ink:#f7d35f;--cream:#d8d2c4;--ink:#17140f;--a:#e5484d;--b:#4aa8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050504;color:var(--text);font:11px -apple-system,"system-ui",Roboto,sans-serif;padding:14px}
+button{font:inherit;color:inherit;background:var(--panel-2);border:1px solid #3a352a;border-radius:6px;cursor:pointer;font-weight:700;font-size:10px;letter-spacing:.05em;white-space:nowrap;padding:0 9px}
+button.on{background:var(--sel-bg);box-shadow:var(--sel-ring);border-color:transparent;color:var(--sel-ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.ctl button{height:28px;padding:0 12px;font-size:11px}
+.ctl span{width:14px}
+#fit{overflow:hidden}
+.frame{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 8px;transform-origin:top left;overflow:hidden}
+.tabs{height:31px;display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.tabs b{font-size:11px;padding:5px 10px;border-radius:6px;color:var(--dim)}
+.tabs b.cur{background:var(--gold);color:var(--ink)}
+.body{display:flex;flex-direction:column;gap:6px;padding:6px 0}
+.band{flex:1;min-height:0;border:1px solid var(--line);border-radius:6px;display:flex}
+.sec{min-width:0;display:flex;flex-direction:column;padding:5px 10px 6px;gap:4px}
+.sec+.sec{border-left:1px solid var(--line)}
+.sec h3{font-size:11px;letter-spacing:.09em;height:15px;flex:none;white-space:nowrap}
+.sec h3 em{font-style:normal;color:var(--dim);font-size:9px;font-weight:700}
+.in{flex:1;min-height:0;display:flex;align-items:center;gap:8px}
+.keys{display:grid;grid-template-columns:1fr 58px;grid-template-rows:1fr 1fr;gap:6px 6px;flex:1;min-height:0}
+.deck{font-size:12px;letter-spacing:.1em;border-width:1.5px}
+.deck.a{border-color:var(--a);color:#f27a7e;background:#241214}
+.deck.b{border-color:var(--b);color:#7cc0ff;background:#111e2c}
+.deck:active{filter:brightness(1.5)}
+.knob{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:9px;font-weight:700;letter-spacing:.05em;white-space:nowrap}
+.knob i{width:var(--d,42px);height:var(--d,42px);border-radius:50%;background:#26231c;border:3px solid #34302a;position:relative}
+.knob i:after{content:"";position:absolute;left:calc(50% - 1px);top:2px;width:2px;height:36%;background:#e9e4d8;transform-origin:50% calc(var(--d,42px)/2 - 5px);transform:rotate(var(--r))}
+.knob.big{--d:62px}.knob.sm{--d:26px}
+.knobs{display:flex;justify-content:space-around;align-items:center;flex:1}
+.stack{display:flex;flex-direction:column;gap:4px;min-width:0}
+.stack button{height:24px}
+.sel{height:26px;border:1px solid #3a352a;background:#0b0a08;border-radius:6px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;min-width:96px}
+.sel:after{content:"⌄";color:var(--dim)}
+.row{display:flex;align-items:center;gap:4px;flex:none}
+.row button{height:23px;flex:none}
+.lab{font-size:9px;color:var(--dim);letter-spacing:.09em;font-weight:700}
+.seg{display:flex}.seg button{border-radius:0;padding:0 7px;height:23px}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.meter{display:flex;gap:3px;align-self:stretch;padding:2px 0}
+.meter i{width:7px;border-radius:2px;background:repeating-linear-gradient(#0000 0 5px,#161410 5px 7px),linear-gradient(to top,#35c46a 0 40%,#f2c230 40% 52%,#2a271f 52%)}
+.presets{display:flex;gap:4px;flex:none}.presets button{height:23px;flex:1;padding:0 4px}
+/* 1280×800: the tab is only 278 px tall */
+.short .body{gap:4px}
+.short .sec{padding-top:3px;padding-bottom:3px;gap:3px}
+.short .row button,.short .seg button,.short .presets button{height:20px}
+.short .stack{gap:3px}
+.short .stack button{height:21px}
+.short .stack .row button{height:20px}
+.short .sel{height:21px}
+.short .keys{gap:5px 6px}
+/* version B */
+.modes{display:flex;gap:4px;flex:none;height:28px}
+.modes button{flex:1;font-size:11px;letter-spacing:.1em}
+.modes button.cur{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.modes small{font-weight:600;letter-spacing:0;opacity:.75;margin-left:6px;font-size:10px}
+.bwrap{flex:1;min-height:0;display:flex;gap:6px}
+.bwrap .deck{font-size:10px;letter-spacing:.04em;padding:0 2px;min-width:0}.bwrap .keys{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+p.note{max-width:900px;color:var(--dim);margin-top:12px;line-height:1.55;font-size:12px}
+p.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <button data-v="a" class="on">A · os dois à vista</button>
+  <button data-v="b">B · chave THROW | DUB</button>
+  <span></span>
+  <button data-s="1440" class="on">Tela 1440×900</button>
+  <button data-s="1280">Tela 1280×800</button>
+</div>
+<div id="fit"><div class="frame" id="frame">
+  <div class="tabs"><b>Library</b><b>Sampler</b><b>Dub Box</b><b class="cur">Dub FX</b><b>Drops</b><b>Stem Mixer</b><b>Master</b><b>Download</b></div>
+  <div class="body" id="body"></div>
+</div></div>
+<p class="note" id="note"></p>
+<script>
+let v='a',size=1440,mode='throw';
+const k=(n,r,c='')=>`<span class="knob ${c}"><i style="--r:${r}deg"></i>${n}</span>`;
+const decay=`<div class="row"><span class="lab">DECAY</span><div class="seg"><button>1 BAR</button><button class="on">2 BARS</button></div><button>2×</button></div>`;
+const throwKeys=(full)=>`<div class="sec" style="width:${full?210:196}px;flex:none"><h3>THROW</h3><div class="keys"><button class="deck a">THROW A</button>${k('SEND A',-135,full?'':'sm')}<button class="deck b">THROW B</button>${k('SEND B',-135,full?'':'sm')}</div></div>`;
+const dubKeys=(full)=>`<div class="sec" style="width:${full?210:196}px;flex:none"><h3>DUB</h3><div class="keys" style="grid-template-columns:1fr"><button class="deck a">DUB A</button><button class="deck b">DUB B</button></div></div>`;
+function throwBody(full){const d=full?(size===1440?'':''):'';return `
+<div class="sec" style="flex:1.05"><h3>TIME <em>FOLLOWS THE MUSIC</em></h3><div class="in"><div class="stack" style="flex:1"><span class="sel">3/8</span><button>TAP · 1000 MS</button><div class="row"><button class="on" style="flex:1">TO BAR</button><button style="flex:1">HOLD</button></div></div>${k('TIME',-5,full?'big':'')}</div></div>
+<div class="sec" style="flex:1.15"><h3>TAPE</h3><div class="knobs">${k('FEEDBACK',0,full?'big':'')}${k('TONE',-12,full?'big':'')}${k('WEAR',-40,full?'big':'')}</div>${decay}</div>
+<div class="sec" style="flex:none;width:${size===1440?170:140}px"><h3>SPRING</h3><div class="in" style="justify-content:center">${k('SPRING',-30,full?'big':'')}<div class="stack"><button class="on">ON</button><button>HIT</button></div></div></div>
+<div class="sec" style="flex:none;width:${size===1440?138:122}px"><h3>OUTPUT</h3><div class="in" style="justify-content:center">${k('LEVEL',80,full?'big':'')}<span class="meter"><i></i><i></i></span></div></div>`}
+function dubBody(full){const d=full?'big':'';return `
+<div class="sec" style="flex:1.55"><h3>DUB ECHO <em>THE DUB KEY OF DECK A AND B</em></h3><div class="presets"><button class="on">Classic</button><button>Dry throw</button><button>Space</button><button>Old tape</button><button>Short</button></div>
+<div class="knobs">${k('TIME',-30,d)}${k('FDBK',45,d)}${k('TONE',-60,d)}${k('LOW CUT',-75,d)}${k('SPRING',-135,d)}${k('LEVEL',45,d)}</div></div>
+<div class="sec" style="flex:none;width:${size===1440?300:262}px"><div class="row" style="height:15px"><h3>BEHAVIOUR</h3><span style="flex:1"></span><button style="height:17px;font-size:9px">RESET</button><button style="height:17px;font-size:9px">⋯</button></div><div class="stack" style="flex:1;justify-content:space-evenly">
+<div class="row"><span class="lab" style="width:52px">TRIGGER</span><div class="seg"><button class="on">HOLD</button><button>LATCH</button></div></div>
+<div class="row"><span class="lab" style="width:52px">MUSIC</span><div class="seg"><button class="on">KEEP</button><button>CUT</button></div></div>
+<div class="row"><span class="lab" style="width:52px">RELEASE</span><div class="seg"><button class="on">NATURAL TAIL</button><button>FAST CUT</button></div></div>
+<div class="row"><span class="lab" style="width:52px">DECAY</span><div class="seg"><button>1 BAR</button><button class="on">2 BARS</button></div><button>2×</button></div></div></div>`}
+function draw(){
+  const f=document.getElementById('frame'),w=size===1440?1424:1264,h=size===1440?378:278;
+  f.style.width=w+'px';f.style.height=h+'px';f.classList.toggle('short',size===1280);
+  const b=document.getElementById('body');b.style.height=(h-33)+'px';b.style.padding=size===1280?'4px 0':'';
+  if(v==='a'){b.innerHTML=`<div class="band">${throwKeys(false)}${throwBody(false)}</div><div class="band">${dubKeys(false)}${dubBody(false)}</div>`}
+  else{b.innerHTML=`<div class="modes"><button data-m="throw" class="${mode==='throw'?'cur':''}">THROW<small>tape echo</small></button><button data-m="dub" class="${mode==='dub'?'cur':''}">DUB<small>decks A and B</small></button></div>
+  <div class="bwrap"><div class="band" style="flex:none;flex-direction:column;width:200px"><div class="sec" style="flex:1"><h3>PLAY</h3><div class="keys" style="grid-template-columns:1fr 1fr"><button class="deck a">THROW A</button><button class="deck b">THROW B</button><button class="deck a">DUB A</button><button class="deck b">DUB B</button></div><div class="row" style="justify-content:space-around;height:56px">${k('SEND A',-135,'sm')}${k('SEND B',-135,'sm')}</div></div></div><div class="band">${mode==='throw'?throwBody(true):dubBody(true)}</div></div>`}
+  document.getElementById('note').innerHTML=(v==='a'?'<b>A · os dois à vista</b>: THROW em cima, DUB embaixo. Nada escondido; os knobs ficam menores que hoje.':'<b>B · chave THROW | DUB</b>: knobs grandes, um ajuste por vez. As quatro teclas de tocar (THROW e DUB) ficam sempre à vista.')+' São dois ecos separados, cada um com o seu TIME, TONE, SPRING, LEVEL e DECAY. Os controles do DUB são os mesmos do painel DUB. Novidade: as teclas DUB A e DUB B também nesta aba. Desenho apenas.';
+  const z=Math.min(1,(innerWidth-30)/w);f.style.transform=`scale(${z})`;document.getElementById('fit').style.height=(h*z)+'px';
+  document.querySelectorAll('.ctl [data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+  document.querySelectorAll('.ctl [data-s]').forEach(x=>x.classList.toggle('on',+x.dataset.s===size));
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-s],[data-m]');if(!t)return;
+  if(t.dataset.v)v=t.dataset.v;else if(t.dataset.s)size=+t.dataset.s;else mode=t.dataset.m;draw()});
+addEventListener('resize',draw);draw();
+</script>
+</body>
+</html>

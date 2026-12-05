@@ -4,10 +4,11 @@ import { deckA, deckB, type Deck } from '../engine/deck'
 import { useStore } from '../store'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
-import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox } from '../engine/dubbox'
-import { sampler, padName } from '../engine/sampler'
+import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, QUICK_PADS } from '../engine/dubbox'
+import { sampler, padName, padLength } from '../engine/sampler'
 import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
-import { DubPage, FxSide, MicPage } from './CentrePages'
+import { FxSide, MicPage } from './CentrePages'
+import { DubPage } from './DubPage'
 import { DubSoundMenu } from './DubSoundMenu'
 import { useState } from 'react'
 import logo from '../assets/riddimx-x.svg'
@@ -225,7 +226,7 @@ export function SoundPads({ page, setPage }: { page: number; setPage(p: number):
                   : 'Pad ' + (i + 1) + ' empty: pick a sound in the Sampler tab'
               }
             >
-              {pad.playing && <i className={'dbx-pad-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: pad.duration + 's' }} />}
+              {pad.playing && <i className={'dbx-pad-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: padLength(pad) + 's' }} />}
               <b>{i + 1}</b>
               <span className="dbx-slot-name">{padName(pad) ?? '+ sound'}</span>
             </button>
@@ -277,7 +278,7 @@ export function DubBoxStrip() {
   }
   const slots = (
     <div className="dbx-slots">
-      {d.slots.map((slot, i) => (
+      {d.slots.slice(0, QUICK_PADS).map((slot, i) => (
         <button
           key={i}
           className={'dbx-slot' + (slot ? '' : ' empty') + (d.slotPlaying === i ? ' on' : '')}

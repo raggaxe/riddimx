@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { myDrops, type DropRecipe } from '../engine/mydrops'
+import { holds } from '../engine/dropkey'
+import { dropToEdit, myDrops, type DropRecipe } from '../engine/mydrops'
 import { MicTake, STYLES, SUGGESTIONS, canSpeak, render, speak, toWav, voices, type DropOptions, type Voice } from '../engine/drops'
 import { mixer } from '../engine/mixer'
-import { sampler, padName } from '../engine/sampler'
+import { DROP_PAD, sampler } from '../engine/sampler'
 import { SFX } from '../engine/soundsystem'
-import { clamp, useStore } from '../store'
+import { useStore } from '../store'
 import { Knob } from './Knob'
 import { ClipPicker, cut } from './ClipPicker'
 import { ColumnHead, lineIcon } from './ColumnHead'
 import { Fader } from './StemDesk'
 import { useToastError } from './Toaster'
-import { padHold } from './padHold'
 import { RowMenu } from './RowMenu'
+import { DragField, typedNumber } from './DragField'
+import { SoundEditor } from './SoundEditor'
+import { DropSend, type DropTarget } from './DropSend'
+import { DROP_DRAG } from './SoundLibrary'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -69,9 +73,18 @@ const GROUPS: [string, (v: Voice) => boolean][] = [
 /** Best Brazilian voice the Mac has: Luciana, else any pt_BR. */
 const brazilian = (v: Voice[]) => v.find((x) => x.name.startsWith('Luciana')) ?? v.find((x) => x.lang === 'pt_BR' && natural(x))
 
-/** The drop at its level (the channel fader). */
-function leveled(buffer: AudioBuffer, level: number): AudioBuffer {
-  if (level >= 0.999) return buffer
+/** The drop at its level (the channel fader) and, with NORMALIZE, its peak back just under full (-1 dB). */
+function leveled(buffer: AudioBuffer, level: number, normalize: boolean): AudioBuffer {
+  let factor = level
+  if (normalize) {
+    let peak = 0
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const d = buffer.getChannelData(c)
+      for (let i = 0; i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]))
+    }
+    if (peak > 0) factor *= Math.min(4, 0.89 / peak)
+  }
+  if (Math.abs(factor - 1) < 0.005) return buffer
   const out = new AudioBuffer({
     length: buffer.length,
     numberOfChannels: buffer.numberOfChannels,
@@ -79,7 +92,7 @@ function leveled(buffer: AudioBuffer, level: number): AudioBuffer {
   })
   for (let c = 0; c < buffer.numberOfChannels; c++) {
     const d = buffer.getChannelData(c).slice()
-    for (let i = 0; i < d.length; i++) d[i] *= level
+    for (let i = 0; i < d.length; i++) d[i] *= factor
     out.copyToChannel(d, c)
   }
   return out
@@ -87,18 +100,11 @@ function leveled(buffer: AudioBuffer, level: number): AudioBuffer {
 
 const play = <path d="M5 3v10l8-5z" fill="currentColor" />
 const stop = <path d="M4 4h8v8H4z" fill="currentColor" />
-const flame = (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path
-      d="M12 3c.5 3.5 5.500 5.500 5.500 10.5a5.500 5.500 0 0 1-11 0c0-2.200 1-3.700 2.300-5 .2 1.500 1 2.500 2 2.800C10.300 8.500 10.800 5.500 12 3Z"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.800"
-      strokeLinejoin="round"
-    />
-  </svg>
-)
 const dbText = (v: number) => (v < 0.001 ? '−∞ dB' : (20 * Math.log10(v)).toFixed(1).replace('-', '−') + ' dB')
+/** The GAIN field's floor: below it the drop is silent. */
+const QUIETEST = -48
+const toDb = (level: number) => (level < 0.001 ? QUIETEST : Math.max(QUIETEST, 20 * Math.log10(level)))
+const fromDb = (db: number) => (db <= QUIETEST ? 0 : Math.min(1, Math.pow(10, db / 20)))
 const headphones = (
   <svg viewBox="0 0 16 16" aria-hidden="true">
     <path d="M2.8 10V8a5.2 5.2 0 0110.4 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
@@ -117,83 +123,17 @@ const ICONS = {
   make: lineIcon('M12 9a3 3 0 100 6 3 3 0 000-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100'),
   folder: lineIcon('M3 7a1 1 0 011-1h5l2 2h9a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1z'),
   save: lineIcon('M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6'),
-  pads: lineIcon('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z'),
   wav: lineIcon('M3 12h1M7 9v6M11 5v14M15 9v6M19 11v2'),
 }
 
-/** A length as the wave box writes it: 0:04.6. */
-const clock = (s: number) => Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0')
-
-/** The drop's waveform, with two handles that trim its start and end (dragged, or double-click: whole). */
-function Wave({ buffer, trim, onTrim }: { buffer: AudioBuffer | null; trim: [number, number]; onTrim: (t: [number, number]) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const box = useRef<HTMLDivElement>(null)
-  const grab = useRef<0 | 1 | null>(null)
-  useEffect(() => {
-    const c = canvas.current
-    if (!c) return
-    const w = (c.width = Math.max(1, c.clientWidth * devicePixelRatio))
-    const h = (c.height = Math.max(1, c.clientHeight * devicePixelRatio))
-    const g = c.getContext('2d')!
-    g.clearRect(0, 0, w, h)
-    if (!buffer) return
-    const d = buffer.getChannelData(0)
-    const step = Math.max(1, Math.floor(d.length / w))
-    for (let x = 0; x < w; x++) {
-      let peak = 0
-      for (let i = x * step; i < (x + 1) * step && i < d.length; i++) peak = Math.max(peak, Math.abs(d[i]))
-      const bar = Math.max(1, peak * h * 0.92)
-      const inside = x / w >= trim[0] && x / w <= trim[1]
-      g.fillStyle = inside ? '#55c867' : '#2c4a31'
-      g.fillRect(x, (h - bar) / 2, 1, bar)
-    }
-  }, [buffer, trim])
-  const at = (clientX: number) => {
-    const r = box.current!.getBoundingClientRect()
-    return clamp((clientX - r.left) / r.width, 0, 1)
-  }
-  const drag = (clientX: number) => {
-    const v = at(clientX)
-    if (grab.current === 0) onTrim([Math.min(v, trim[1] - 0.03), trim[1]])
-    if (grab.current === 1) onTrim([trim[0], Math.max(v, trim[0] + 0.03)])
-  }
-  return (
-    <div
-      ref={box}
-      className={'drk-wave' + (buffer ? '' : ' empty')}
-      onPointerDown={(e) => {
-        if (!buffer) return
-        const v = at(e.clientX)
-        grab.current = Math.abs(v - trim[0]) <= Math.abs(v - trim[1]) ? 0 : 1
-        e.currentTarget.setPointerCapture(e.pointerId)
-        drag(e.clientX)
-      }}
-      onPointerMove={(e) => grab.current !== null && e.currentTarget.hasPointerCapture(e.pointerId) && drag(e.clientX)}
-      onPointerUp={() => (grab.current = null)}
-      onDoubleClick={() => onTrim([0, 1])}
-      title={buffer ? 'Drag the handles to trim the start and end. Double-click: the whole drop' : undefined}
-    >
-      <canvas ref={canvas} aria-hidden="true" />
-      {buffer ? (
-        <>
-          <i className="drk-handle" style={{ left: trim[0] * 100 + '%' }} aria-hidden="true" />
-          <i className="drk-handle" style={{ left: trim[1] * 100 + '%' }} aria-hidden="true" />
-        </>
-      ) : (
-        <span>Make a drop: type it, record it or cut it from a track</span>
-      )}
-    </div>
-  )
-}
-
 /**
- * Drops, laid out as a desk like the Stem mixer: the DROP channel (where the voice comes from, its
- * waveform with trim, the style as presets, its knobs, a level fader, CUE in the headphones), the
- * sampler PADS beside it like the AUX returns (LOAD puts the drop on one), and MY DROPS on the right:
- * every drop made here is kept there as it is made, and opens on the desk again with a click.
+ * Drops, in three columns: on the left the DROP BUILDER (CREATE: where the voice comes from) or, for the
+ * drop chosen in the bank, the DROP EDITOR (EDIT: the same editor the Sampler has); in the middle the
+ * DROP BANK, where every drop made here is kept as it is made, with SEND TO the DROP key or a pad; and
+ * on the right the VOICE EFFECTS with the drop's level.
  */
 export function DropsPanel() {
-  const pads = useStore(sampler).pads
+  const { pads, drop: dropKey } = useStore(sampler)
   const hp = !!useStore(mixer).hpDevice
   const [saved, setSaved] = useState(load)
   const { text, source, voice, rate, options } = saved
@@ -202,6 +142,9 @@ export function DropsPanel() {
   const [drop, setDrop] = useState<AudioBuffer | null>(null) // with the style, before trim and level
   const [trim, setTrimState] = useState<[number, number]>([0, 1])
   const [level, setLevelState] = useState(1)
+  const [normalize, setNormalizeState] = useState(true)
+  const [plain, setPlain] = useState(false) // a drop kept before the desk: its sound as it is
+  const [view, setView] = useState<'create' | 'edit'>('create')
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   useToastError('drops', 'Drops', error)
@@ -209,12 +152,12 @@ export function DropsPanel() {
   const [recording, setRecording] = useState(false)
   const [listen, setListen] = useState(true) // play the drop again after each change
   const [current, setCurrent] = useState<string | null>(null) // its entry in My drops
-  const [onPad, setOnPad] = useState<number | null>(null)
   const take = useRef<MicTake | null>(null)
   const spoken = useRef('') // text|voice|rate of the voice in `raw`
   const clipName = useRef('') // the track a cut came from
   const heardChange = useRef(false)
   const dirty = useRef(false) // changed here since it was opened: keep it in My drops
+  const another = useRef(false) // CREATE was pressed over a kept drop: the next voice gets its own entry
 
   const update = (change: Partial<Saved>) => {
     const next = { ...saved, ...change }
@@ -228,6 +171,7 @@ export function DropsPanel() {
   const setOptions = (change: Partial<DropOptions>) => {
     heardChange.current = listen
     dirty.current = true
+    setPlain(false)
     update({ options: { ...options, ...change } })
   }
   const setTrim = (t: [number, number]) => {
@@ -238,10 +182,20 @@ export function DropsPanel() {
     dirty.current = true
     setLevelState(v)
   }
+  const setNormalize = (on: boolean) => {
+    dirty.current = true
+    setNormalizeState(on)
+  }
   /** A new voice on the desk (made, recorded or cut): the trim opens up again. */
   const newVoice = (v: AudioBuffer | null) => {
+    if (v && another.current) {
+      another.current = false
+      setCurrent(null)
+      setPicked(null)
+    }
     dirty.current = true
     setTrimState([0, 1])
+    setPlain(false)
     setRaw(v)
     if (!v) setDrop(null)
   }
@@ -267,6 +221,7 @@ export function DropsPanel() {
   // The style is applied again on every change, so turning a knob is heard right away.
   useEffect(() => {
     if (!raw) return
+    if (plain) return setDrop(raw)
     let stale = false
     const timer = window.setTimeout(async () => {
       try {
@@ -275,7 +230,7 @@ export function DropsPanel() {
         setDrop(next)
         if (heardChange.current) {
           heardChange.current = false
-          cue(final(next, trim, level))
+          cue(final(next, trim, level, normalize))
         }
       } catch {
         if (!stale) setError("Couldn't apply the style.")
@@ -286,10 +241,10 @@ export function DropsPanel() {
       window.clearTimeout(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw, options])
+  }, [raw, options, plain])
 
-  const final = (d: AudioBuffer, t: [number, number], l: number) => leveled(t[0] > 0.001 || t[1] < 0.999 ? cut(d, t[0] * d.duration, t[1] * d.duration) : d, l)
-  const out = useMemo(() => (drop ? final(drop, trim, level) : null), [drop, trim, level])
+  const final = (d: AudioBuffer, t: [number, number], l: number, n: boolean) => leveled(t[0] > 0.001 || t[1] < 0.999 ? cut(d, t[0] * d.duration, t[1] * d.duration) : d, l, n)
+  const out = useMemo(() => (drop ? final(drop, trim, level, normalize) : null), [drop, trim, level, normalize])
 
   const name =
     source === 'mic' ? 'My voice' : source === 'track' ? 'Cut ' + clipName.current.slice(0, 20) : (text.trim() || 'Drop').replace(/[!?.,]+$/, '').slice(0, 24)
@@ -297,7 +252,6 @@ export function DropsPanel() {
   // Every drop made or changed here is kept in My drops (one entry per drop, updated as it changes).
   useEffect(() => {
     if (!out || !raw || !dirty.current) return
-    setOnPad(null)
     const timer = window.setTimeout(async () => {
       dirty.current = false
       const recipe: DropRecipe = {
@@ -306,6 +260,8 @@ export function DropsPanel() {
         options,
         trim,
         level,
+        normalize,
+        plain,
         raw: toWav(raw).buffer,
       }
       if (current && (await myDrops.update(current, out, recipe))) return
@@ -315,7 +271,7 @@ export function DropsPanel() {
     }, 700)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [out])
+  }, [out, normalize])
 
   /** CUE: listen to it in the headphones. Without headphones nothing plays: it never goes to the mix. */
   const cue = (buffer: AudioBuffer | null = out) => {
@@ -387,36 +343,50 @@ export function DropsPanel() {
     setHearing(id)
     sampler.previewBuffer(buffer, () => setHearing((h) => (h === id ? null : h)))
   }
-  /** A kept drop back on the desk, with its voice and settings, to change it. */
+  /**
+   * A kept drop in the editor, with its voice and settings, to change it. One kept before the desk has
+   * only its sound: it opens as it is, and takes a style if one is picked.
+   */
   const open = async (id: string) => {
+    setPicked(id)
     const r = await myDrops.recipe(id)
-    if (!r) return
-    const v = await mixer.ctx.decodeAudioData(r.raw.slice(0))
+    const v = r ? await mixer.ctx.decodeAudioData(r.raw.slice(0)) : await myDrops.buffer(id)
+    if (!v) return setError("Couldn't open that drop.")
     dirty.current = false
-    spoken.current = r.source === 'mac' ? r.text + '|' + voice + '|' + rate : ''
-    update({
-      source: r.source === 'track' ? 'track' : r.source,
-      text: r.text,
-      options: r.options,
-    })
-    setTrimState(r.trim)
-    setLevelState(r.level)
+    another.current = false
+    spoken.current = r?.source === 'mac' ? r.text + '|' + voice + '|' + rate : ''
+    const clean = STYLES.find((x) => x.id === 'limpo')!
+    update(r ? { source: r.source, text: r.text, options: r.options } : { source: 'track', options: { style: clean.id, ...clean.set, sfx: '', sfxAt: 'end' } })
+    setTrimState(r?.trim ?? [0, 1])
+    setLevelState(r?.level ?? 1)
+    setNormalizeState(r?.normalize ?? true)
+    setPlain(r ? !!r.plain : true)
+    setDrop(null) // the last one's sound must not be taken for this one's
     setRaw(v)
     setCurrent(id)
-    setPicked(id)
-    setOnPad(null)
+    setView('edit')
   }
+  const asked = useStore(dropToEdit).id
+  useEffect(() => {
+    if (!asked) return
+    dropToEdit.ask(null)
+    void open(asked)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked])
   /** + NEW: an empty desk; the next drop gets its own entry in My drops. */
   const fresh = () => {
     sampler.stopPreview()
     dirty.current = false
+    another.current = false
     setRaw(null)
     setDrop(null)
     setTrimState([0, 1])
     setLevelState(1)
+    setNormalizeState(true)
+    setPlain(false)
     setCurrent(null)
     setPicked(null)
-    setOnPad(null)
+    setView('create')
   }
 
   const picker = useRef<HTMLInputElement>(null)
@@ -446,23 +416,22 @@ export function DropsPanel() {
   }
 
   const chosen = mine.find((d) => d.id === (picked ?? current)) ?? null
-  /** The pads that hold this drop (loaded from here: same name and length). */
-  const padsOf = (d: { name: string; duration: number }) =>
-    pads.flatMap((p, i) => (p.name === d.name && Math.abs(p.duration - d.duration) < 0.05 ? [i + 1] : []))
+  /** Where this drop is: the DROP key and the pads that hold it. */
+  const placesOf = (d: { name: string; duration: number }) => [...(holds(dropKey, d) ? ['DROP'] : []), ...pads.flatMap((p, i) => (holds(p, d) ? [String(i + 1)] : []))]
 
   /** The sound the bank's keys act on: the drop on the desk, or the kept one when another row is picked. */
   const chosenWav = async (id: string): Promise<Uint8Array<ArrayBuffer> | null> => {
-    if (id === current && out) return toWav(out)
+    // The bank's own sound, unless the desk has a change not kept yet: rendering again can differ a little.
+    if (id === current && out && dirty.current) return toWav(out)
     const w = await myDrops.wav(id)
     return w ? w.slice() : null
   }
-  /** ASSIGN TO PAD: the picked drop goes on that pad; with nothing picked, the one on the desk. */
-  const assign = async (index: number) => {
-    const wav = chosen ? await chosenWav(chosen.id) : out ? toWav(out) : null
+  /** SEND: a copy of the drop goes on a pad or the DROP key, as loud as it was made. */
+  const send = async (slot: number, what: DropTarget) => {
+    const wav = what.id ? await chosenWav(what.id) : out ? toWav(out) : null
     if (!wav) return
-    const ok = await sampler.load(index, new File([wav], (chosen?.name ?? name) + '.wav', { type: 'audio/wav' }))
-    if (ok) setOnPad(index)
-    else setError("The pad didn't take the sound.")
+    const ok = await sampler.load(slot, new File([wav], what.name + '.wav', { type: 'audio/wav' }), false)
+    if (!ok) setError((slot === DROP_PAD ? 'The DROP key' : 'The pad') + " didn't take the sound.")
   }
   const exportKept = async (id: string, as: string) => {
     const w = await chosenWav(id)
@@ -471,7 +440,7 @@ export function DropsPanel() {
   /** SAVE COPY: the drop on the desk gets a second entry, which the desk goes on changing. */
   const saveCopy = async () => {
     if (!out || !raw) return
-    const recipe: DropRecipe = { source, text, options, trim, level, raw: toWav(raw).buffer }
+    const recipe: DropRecipe = { source, text, options, trim, level, normalize, plain, raw: toWav(raw).buffer }
     const base = mine.find((d) => d.id === current)?.name ?? name
     const row = await myDrops.save((base.slice(0, 35) + ' copy').trim(), out, recipe)
     if (!row) return setError("Couldn't keep the drop in the app.")
@@ -490,7 +459,17 @@ export function DropsPanel() {
   const style = STYLES.find((x) => x.id === options.style) ?? STYLES[0]
   const groups = GROUPS.map(([label, test]) => [label, list.filter(test)] as const).filter(([, vs]) => vs.length)
   const ready = raw && spoken.current === text + '|' + voice + '|' + rate
-  const plate = out ? (mine.find((d) => d.id === current)?.name ?? name) : 'NO DROP'
+  const plate = mine.find((d) => d.id === current)?.name ?? (out ? name : 'No drop')
+  const target: DropTarget | null = chosen ?? (out ? { id: null, name, duration: out.duration } : null)
+  const editing = view === 'edit' && !!raw
+  const length = drop?.duration ?? 0
+  /** The editor's cut, in seconds; the desk keeps it as parts of the whole. */
+  const cutAt = (from: number, to: number) => {
+    if (!drop) return
+    const t: [number, number] = [from / drop.duration, to / drop.duration]
+    setTrim(t)
+    if (listen) cue(final(drop, t, level, normalize))
+  }
 
   const listenKey = () => (playing ? sampler.stopPreview() : cue())
   const cueTitle = hp ? 'Listen in the headphones (the floor does not hear it)' : 'Set up the headphones in Settings › Audio to listen'
@@ -505,9 +484,74 @@ export function DropsPanel() {
   return (
     <div className="dro">
       <div className="dro-cols">
-        {/* ── DROP BUILDER: where the voice comes from, and the drop it makes ── */}
-        <section className="dro-col dro-builder" aria-label="Drop builder">
-          <ColumnHead className="dro-head" mark={ICONS.builder} title="DROP BUILDER" note="Create a custom drop (voice or sample)" />
+        {/* ── DROP BUILDER (where the voice comes from) or DROP EDITOR (the chosen drop) ── */}
+        <section className="dro-col dro-builder" aria-label={editing ? 'Drop editor' : 'Drop builder'}>
+          <ColumnHead className="dro-head" mark={ICONS.builder} title={editing ? 'DROP EDITOR' : 'DROP BUILDER'} note={editing ? plate : 'Create a custom drop (voice or sample)'}>
+            <div className="dro-view" role="radiogroup" aria-label="Create a drop or edit it">
+              <button
+                role="radio"
+                aria-checked={!editing}
+                className={'dro-key' + (!editing ? ' on' : '')}
+                onClick={() => {
+                  if (editing) another.current = true
+                  setView('create')
+                }}
+                title="CREATE: type it, record it or cut it from a track. A new drop: the one in the editor stays as it is"
+              >
+                CREATE
+              </button>
+              <button
+                role="radio"
+                aria-checked={editing}
+                className={'dro-key' + (editing ? ' on' : '')}
+                disabled={!raw}
+                onClick={() => {
+                  another.current = false
+                  setView('edit')
+                }}
+                title="EDIT: the start, end and level of the drop on the desk"
+              >
+                EDIT
+              </button>
+            </div>
+          </ColumnHead>
+          {editing ? (
+            <SoundEditor
+              buffer={drop}
+              start={trim[0] * length}
+              end={trim[1] * length}
+              onTrim={cutAt}
+              gain={
+                <DragField
+                  className="sed-field"
+                  value={toDb(level)}
+                  min={QUIETEST}
+                  max={0}
+                  step={0.5}
+                  format={(db) => dbText(fromDb(db))}
+                  parse={typedNumber}
+                  onChange={(db) => setLevel(fromDb(db))}
+                  label="Drop gain"
+                  title="The drop's level. Drag up or down, or click and type, in dB"
+                />
+              }
+              playing={playing}
+              onPlay={listenKey}
+              playTitle={cueTitle}
+              normalize={normalize}
+              onNormalize={setNormalize}
+              waiting="Making the drop…"
+            >
+              <button className={'sed-key sed-cue' + (playing ? ' on' : '')} aria-pressed={playing} disabled={!out} onClick={listenKey} title={cueTitle}>
+                {headphones}
+                CUE
+              </button>
+              <button className={'sed-key' + (listen ? ' on' : '')} aria-pressed={listen} onClick={() => setListen(!listen)} title="Hear the drop again after every change (in the headphones)">
+                AUTO CUE
+              </button>
+            </SoundEditor>
+          ) : (
+            <>
           <div className="dro-seg" role="group" aria-label="Where the voice comes from">
             {(
               [
@@ -586,19 +630,6 @@ export function DropsPanel() {
             )}
           </div>
 
-          {/* Cutting from a track, the picker has the room until there is a drop to show. */}
-          {(source !== 'track' || drop) && (
-            <div className="dro-wave" title={out ? plate : undefined}>
-              <button className="dro-key dro-wavekey" disabled={!out} onClick={listenKey} aria-label={playing ? 'Stop the drop' : 'Listen to the drop'} title={cueTitle}>
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  {playing ? stop : play}
-                </svg>
-              </button>
-              <Wave buffer={drop} trim={trim} onTrim={setTrim} />
-              <output>{clock(out ? out.duration : 0)}</output>
-            </div>
-          )}
-
           <div className="dro-actions">
             {source === 'mac' && (
               <button
@@ -632,6 +663,8 @@ export function DropsPanel() {
               AUTO CUE
             </button>
           </div>
+            </>
+          )}
         </section>
 
         {/* ── DROP BANK: every drop made here, kept as it is made ── */}
@@ -666,7 +699,15 @@ export function DropsPanel() {
           <ul className="dro-list">
             {!mine.length && <li className="dro-empty">Every drop you make is kept here, ready for any set.</li>}
             {mine.map((d, i) => (
-              <li key={d.id} className={d.id === (picked ?? current) ? 'on' : ''}>
+              <li
+                key={d.id}
+                className={d.id === (picked ?? current) ? 'on' : ''}
+                draggable={renaming !== d.id}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(DROP_DRAG, d.id)
+                  e.dataTransfer.effectAllowed = 'copy'
+                }}
+              >
                 <button className="dro-hear" onClick={() => void hear(d.id)} aria-label={(hearing === d.id ? 'Stop ' : 'Listen to ') + d.name} title={cueTitle}>
                   <svg viewBox="0 0 16 16" aria-hidden="true">
                     {hearing === d.id ? stop : play}
@@ -692,20 +733,22 @@ export function DropsPanel() {
                   <button
                     className="dro-name"
                     onClick={() => {
+                      if (d.id !== current || !raw) return void open(d.id)
+                      another.current = false
                       setPicked(d.id)
-                      if (d.editable) void open(d.id)
+                      setView('edit')
                     }}
                     onDoubleClick={() => setRenaming(d.id)}
-                    title={
-                      (d.editable ? 'Click: open it on the desk to change it' : 'Kept before the desk: listen, or put it on a pad') +
-                      ' · Double-click: rename'
-                    }
+                    title="Click: open it in the editor · Double-click: rename · Drag onto a SEND key"
+
                   >
                     {d.name}
                   </button>
                 )}
                 <span className="dro-time">{d.duration.toFixed(1)}s</span>
-                <span className={'dro-on' + (padsOf(d).length ? ' has' : '')}>{padsOf(d).join(' ') || '—'}</span>
+                <span className={'dro-on' + (placesOf(d).length ? ' has' : '')} title={placesOf(d).join(' ') || undefined}>
+                  {placesOf(d).join(' ') || '—'}
+                </span>
                 <button
                   className="dro-more"
                   aria-label={'More for ' + d.name}
@@ -722,36 +765,19 @@ export function DropsPanel() {
               anchor={menu.anchor}
               onClose={() => setMenu(null)}
               items={[
-                { label: 'Open on the desk', disabled: !menuRow.editable, run: () => void open(menuRow.id) },
+                { label: 'Open in the editor', run: () => void open(menuRow.id) },
                 { label: 'Rename', run: () => setRenaming(menuRow.id) },
                 { label: 'Export WAV', run: () => void exportKept(menuRow.id, menuRow.name) },
-                { label: 'Delete drop', danger: true, confirm: 'Delete for good?', hint: 'Pads that have it keep their copy', run: () => remove(menuRow.id) },
+                { label: 'Delete drop', danger: true, confirm: 'Delete for good?', hint: 'Pads and the DROP key keep their copy', run: () => remove(menuRow.id) },
               ]}
             />
           )}
+          <DropSend target={target} send={(slot, what) => void send(slot, what)} />
           <div className="dro-bankkeys">
             <button className="dro-key" disabled={!out} onClick={() => void saveCopy()} title="Keep the drop on the desk as a second entry (every drop is already saved as you make it)">
               {ICONS.save}
               SAVE COPY
             </button>
-            <span className="dro-assignwrap">
-              {ICONS.pads}
-              <select
-              className="dro-assign"
-              value=""
-              disabled={!chosen && !out}
-              aria-label="Assign to pad"
-              title={'Put ' + (chosen?.name ?? 'the drop on the desk') + ' on a sampler pad'}
-              onChange={(e) => e.target.value && void assign(Number(e.target.value))}
-            >
-              <option value="">ASSIGN TO PAD</option>
-              {pads.map((p, i) => (
-                <option key={i} value={i}>
-                  Pad {i + 1} · {padName(p) ?? 'empty'}
-                </option>
-              ))}
-              </select>
-            </span>
             <button
               className="dro-key"
               disabled={!chosen && !out}
@@ -761,20 +787,6 @@ export function DropsPanel() {
               {ICONS.wav}
               EXPORT WAV
             </button>
-          </div>
-          <div className="dro-pads" role="group" aria-label="Sampler pads">
-            <span>PADS</span>
-            {pads.map((p, i) => (
-              <button
-                key={i}
-                className={'dro-pad' + (p.playing ? ' playing' : '') + (onPad === i ? ' fresh' : '')}
-                disabled={!p.name}
-                {...padHold(i)}
-                title={p.name ? 'Play pad ' + (i + 1) + ': ' + padName(p) + ' (on the floor)' : 'Pad ' + (i + 1) + ' is empty'}
-              >
-                {i + 1}
-              </button>
-            ))}
           </div>
         </section>
 
@@ -877,11 +889,6 @@ export function DropsPanel() {
           </div>
         </section>
       </div>
-      <footer className="dro-about">
-        <span className="dro-flame">{flame}</span>
-        <b>ABOUT DROPS</b>
-        <p>Short voice phrases, shouts and custom messages to fire during your set.</p>
-      </footer>
     </div>
   )
 }

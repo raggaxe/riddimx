@@ -147,7 +147,7 @@ function savedCentre(): Centre {
   try {
     // ?centre=dub opens that page (handy for links and screenshots).
     const c = new URLSearchParams(location.search).get('centre') ?? localStorage.getItem(LS_CENTRE)
-    // DECK DUB now opens from the DUB page (ENGINE) and TAPE from each deck's THROW gear.
+    // DECK DUB is now on the DUB page (SETTINGS › DUB) and TAPE opens from each deck's THROW gear.
     return c === 'dub' || c === 'fx' || c === 'mic' ? c : c === 'echo' ? 'dub' : c === 'aux' ? 'fx' : 'mixer'
   } catch {
     return 'mixer'
@@ -197,7 +197,7 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
   }
 
   setCentre(asked: Centre): void {
-    // DECK DUB and TAPE are no longer pages: their settings open from DUB's ENGINE and the decks' THROW gear.
+    // DECK DUB and TAPE are no longer pages: their settings are on the DUB page and the decks' THROW gear.
     const centre: Centre = asked === 'echo' ? 'dub' : asked === 'tape' ? 'mixer' : asked
     // A Pro page asked from Simple mode (a MIDI button, a shortcut) switches to Pro so it can show.
     if (this.state.mode === 'simple' && !SIMPLE_CENTRES.includes(centre)) this.setMode('pro')

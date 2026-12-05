@@ -268,7 +268,7 @@ export interface DubBoxState {
   padMode: 'hold' | 'latch' // the 4 pads: sound while held, or one press on / one press off
   followKey: boolean // siren snaps to the key of the playing deck
   decay: DecayBars // bars the echo rings on after FIRE, a pad or THROW is let go
-  slots: ({ name: string; patch: Patch } | null)[] // 4 quick buttons on the mixer, each a whole sound
+  slots: ({ name: string; patch: Patch } | null)[] // the SOUNDS pads, each a whole sound; the first four are the quick pads
   slotPlaying: number | null
   fire2: { name: string; patch: Patch } // the second FIRE key: its own sound, whatever FIRE has
   fire2Playing: boolean // it has a voice of its own: it sounds over FIRE and the pads
@@ -278,6 +278,20 @@ export interface DubBoxState {
   playing: boolean
   throwing: boolean
 }
+
+/** Sounds on the SOUNDS pads of the DUB page. */
+export const SOUND_PADS = 16
+/** The first of them are the quick pads: on the mixer, in the Dub Box tab, on the phone and the controller. */
+export const QUICK_PADS = 4
+
+/** What the pads hold until the DJ puts other sounds on them; the last ones start empty. */
+const PAD_SOUNDS = ['Classic siren', 'Laser', 'Whoosh', 'Spring', 'Alarm', 'Police', 'Zip', 'Thunder', 'Wind', 'Pew tom', 'Lickshot']
+
+const factoryPads = (): DubBoxState['slots'] =>
+  Array.from({ length: SOUND_PADS }, (_, i) => {
+    const found = FACTORY.find((f) => f.name === PAD_SOUNDS[i])
+    return found ? { name: found.name, patch: found.patch } : null
+  })
 
 const LS = 'vx_dubbox'
 /** Name of the temporary preset holding the last SURPRISE sound (one at a time, kept until the next one). */
@@ -297,7 +311,7 @@ function restore(): DubBoxState {
     followKey: false,
     decay: 2,
     sampler: false,
-    slots: ['Classic siren', 'Laser', 'Whoosh', 'Spring'].map((name) => ({ name, patch: FACTORY.find((f) => f.name === name)!.patch })),
+    slots: factoryPads(),
     slotPlaying: null,
     fire2: { name: 'Spring', patch: FACTORY.find((f) => f.name === 'Spring')!.patch },
     fire2Playing: false,
@@ -309,7 +323,12 @@ function restore(): DubBoxState {
   try {
     const saved = JSON.parse(localStorage.getItem(LS) || '{}')
     const slots = Array.isArray(saved.slots)
-      ? saved.slots.slice(0, 4).map((x: { name: string; patch: Patch } | null) => x && { name: renamed(x.name), patch: { ...base, ...x.patch } })
+      ? // Saved when there were only the quick pads: the others come with their own sounds.
+        fresh.slots.map((own, i) => {
+          if (i >= saved.slots.length) return own
+          const x: { name: string; patch: Patch } | null = saved.slots[i]
+          return x && { name: renamed(x.name), patch: { ...base, ...x.patch } }
+        })
       : fresh.slots
     if (typeof saved.preset === 'string') saved.preset = renamed(saved.preset)
     if (typeof saved.basePreset === 'string') saved.basePreset = renamed(saved.basePreset)
