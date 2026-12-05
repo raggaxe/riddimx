@@ -161,6 +161,8 @@ main { flex: 1; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling
 .preset b { text-align: center; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sampler { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .sampler .pad { font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+.sampler:not(.hi) .pad:nth-child(n+9), .sampler.hi .pad:nth-child(-n+8) { display: none; }
+.bank { display: grid; grid-template-columns: 1fr 64px 64px; gap: 4px; align-items: center; }
 .moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .moves .btn { height: 44px; font-size: 10px; }
 
@@ -588,15 +590,25 @@ function dubPage() {
     slots.append(b)
   }
   const sampler = el('div', 'sampler')
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 16; i++) {
     const b = button(String(i + 1), 'sampler.pad' + (i + 1), { cls: 'pad', hold: true, lit: (s) => s.sampler[i] && s.sampler[i].on })
     updaters.push((s) => { b.textContent = (s.sampler[i] && s.sampler[i].name) || String(i + 1) })
     sampler.append(b)
   }
+  const bank = el('div', 'bank', '<span class="lbl2">SAMPLER</span>')
+  const keys = ['1–8', '9–16'].map((range, page) => {
+    const key = el('button', 'flip' + (page ? '' : ' on'), range)
+    key.onclick = () => {
+      sampler.classList.toggle('hi', page === 1)
+      keys.forEach((k, n) => k.classList.toggle('on', n === page))
+    }
+    return key
+  })
+  bank.append(...keys)
   moves = el('div', 'moves')
   p.append(top, preset, el('div', 'slot'), el('div', 'lbl2', 'QUICK PADS'), slots,
     faderRow('VOLUME', () => 'dubbox.level', () => 'dub.level', { show: (v) => Math.round(v * 100) + '%' }),
-    el('div', 'lbl2', 'SAMPLER'), sampler, el('div', 'lbl2', 'TRANSITIONS'), moves)
+    bank, sampler, el('div', 'lbl2', 'TRANSITIONS'), moves)
   return p
 }
 

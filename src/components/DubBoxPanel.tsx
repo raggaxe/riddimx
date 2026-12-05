@@ -20,6 +20,7 @@ import {
   type NoiseColor,
   type Patch,
   type Voice,
+  QUICK_PADS,
 } from '../engine/dubbox'
 import { mixer } from '../engine/mixer'
 import { outboard } from '../engine/outboard'
@@ -326,7 +327,7 @@ export function DubBoxPanel() {
     ...d.user.map((x) => ({ name: x.name, voice: x.patch.voice, kind: 'user' as const })),
   ]
   const found = query.trim() ? bank.filter((x) => x.name.toLowerCase().includes(query.trim().toLowerCase())) : bank
-  const padsOf = (preset: string) => d.slots.flatMap((s, i) => (s?.name === preset ? [i + 1] : []))
+  const padsOf = (preset: string) => d.slots.slice(0, QUICK_PADS).flatMap((s, i) => (s?.name === preset ? [i + 1] : []))
   const toPad = (i: number, preset: string) =>
     preset === SURPRISE_PRESET ? d.surprise && dubBox.assignSlot(i, { name: preset, patch: d.surprise }) : dubBox.assignSlotPreset(i, preset)
   /** EDIT: the sound into the Builder, on FIRE 1. Tweaks already being made to it are kept. */
@@ -630,7 +631,7 @@ export function DubBoxPanel() {
               </div>
             </div>
             <div className="dbn-slots">
-              {d.slots.map((slot, i) => (
+              {d.slots.slice(0, QUICK_PADS).map((slot, i) => (
                 <div
                   key={i}
                   className={'dbn-slot' + (d.slotPlaying === i ? ' playing' : '') + (slot ? '' : ' empty')}

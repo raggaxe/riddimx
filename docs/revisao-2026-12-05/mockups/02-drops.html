@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup 2 · Drops com editor e envio</title>
+<style>
+:root{--bg:#0e0d0a;--panel:#161410;--panel-2:#1e1b15;--line:#2c281f;--text:#ece6d8;--dim:#958c7a;--gold:#f2c230;--sel-bg:color-mix(in srgb,#f2c230 16%,#1d1a15);--sel-ring:inset 0 0 0 1px color-mix(in srgb,#f2c230 42%,transparent);--sel-ink:#f7d35f;--cream:#d8d2c4;--ink:#17140f;--ok:#35c46a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050504;color:var(--text);font:12px -apple-system,"system-ui",Roboto,sans-serif;padding:14px}
+button{font:inherit;color:inherit;background:var(--panel-2);border:1px solid #3a352a;border-radius:6px;cursor:pointer;font-weight:700;font-size:10px;letter-spacing:.06em;white-space:nowrap}
+button.on{background:var(--sel-bg);box-shadow:var(--sel-ring);border-color:transparent;color:var(--sel-ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.ctl button{height:28px;padding:0 12px;font-size:11px}
+.ctl span{width:14px}
+#fit{overflow:hidden;position:relative}
+.frame{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 8px;transform-origin:top left;overflow:hidden;position:relative}
+.tabs{height:31px;display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+.tabs b{font-size:11px;padding:5px 10px;border-radius:6px;color:var(--dim)}
+.tabs b.cur{background:var(--gold);color:var(--ink)}
+.body{display:grid;gap:10px;padding:6px 0 4px}
+.col{min-width:0;display:flex;flex-direction:column;gap:6px;min-height:0}
+.col+.col{border-left:1px solid var(--line);padding-left:10px}
+.head{height:28px;display:flex;align-items:center;gap:5px;flex:none}
+.head h3{font-size:11px;letter-spacing:.08em;white-space:nowrap}
+.head h3 em{font-style:normal;color:var(--dim);font-weight:600}
+.fill{flex:1}
+.head button{height:25px;padding:0 9px}
+.lab{font-size:9px;color:var(--dim);letter-spacing:.1em;font-weight:700}
+.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;flex:none}
+.row3 button{height:28px}
+.input{height:30px;border:1px solid #3a352a;background:#0b0a08;border-radius:6px;display:flex;align-items:center;padding:0 10px;flex:none;font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;flex:none}.chips button{height:24px;padding:0 9px;letter-spacing:0}
+.sel{height:27px;border:1px solid #3a352a;background:#0b0a08;border-radius:6px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:11px;min-width:0;white-space:nowrap;overflow:hidden}
+.sel:after{content:"⌄";color:var(--dim);margin-left:6px}
+.wave{flex:1;position:relative;background:#0b0a08;border:1px solid var(--line);border-radius:6px;min-height:0}
+.wave svg{position:absolute;inset:6px 0;width:100%;height:calc(100% - 12px)}
+.area{position:absolute;top:0;bottom:0;left:6%;right:18%;background:#f2c23022;border-left:2px solid var(--gold);border-right:2px solid var(--gold)}
+.area i{position:absolute;bottom:3px;font-style:normal;font-size:9px;font-weight:800;background:var(--gold);color:var(--ink);border-radius:3px;padding:1px 4px}
+.area i.s{left:2px}.area i.e{right:2px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:none}
+.nums label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.field{height:25px;display:flex;align-items:center;justify-content:center;background:#0b0a08;border:1px solid #3a352a;border-radius:6px;font-variant-numeric:tabular-nums;font-size:11px}
+.acts{display:flex;gap:4px;flex:none}.acts button{height:28px;padding:0 9px}
+.cream{background:var(--cream)!important;color:var(--ink)!important;border-color:var(--cream)!important}
+.cue{border-color:#6b5a24;color:#f2c94c}
+.list{flex:1;min-height:0;overflow:hidden}
+.row{display:grid;grid-template-columns:20px 1fr 30px auto 12px;gap:6px;align-items:center;height:25px;border-bottom:1px solid #221f18;font-size:11px;cursor:pointer}
+.row.cur{background:#2a2415}
+.row .t{color:var(--dim);text-align:right}
+.row .p{border:1px solid #3a352a;border-radius:4px;text-align:center;font-size:9px;color:var(--sel-ink);padding:1px 5px;min-width:20px}
+.row button{height:19px}
+.row .send{padding:0 7px;font-size:9px}
+.sendbox{flex:none;border-top:1px solid var(--line);padding-top:5px;display:flex;flex-direction:column;gap:4px}
+.sendhead{display:flex;align-items:center;gap:6px}
+.sendhead .lab b{color:var(--text)}
+.dropkey{height:28px;width:100%}
+.sendtop{display:flex;flex-direction:column;gap:4px}
+/* 1280×800: the tab is only 278 px tall; the SEND block gets shorter so the bank keeps its rows */
+.short .col{gap:4px}
+.short .head{height:24px}
+.short .head button{height:22px}
+.short .row{height:22px}
+.short .row button{height:18px}
+.short .sendbox{gap:3px;padding-top:4px}
+.short .sendtop{flex-direction:row;align-items:center;gap:8px}
+.short .sendhead{flex:none;max-width:46%;overflow:hidden;white-space:nowrap}
+.short .dropkey{flex:1;width:auto;height:22px}
+.short .keys button{height:20px;font-size:10px}
+.short .sendbox .acts button{height:22px}
+.keys{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.keys button{height:25px;font-size:11px;padding:0}
+.keys button.empty{border-style:dashed;color:var(--dim);background:transparent}
+.keys button.empty.on{background:var(--sel-bg);color:var(--sel-ink)}
+.pop{position:absolute;background:#1b1812;border:1px solid #6b5a24;border-radius:8px;box-shadow:0 12px 34px #000c;padding:8px;width:372px;display:flex;flex-direction:column;gap:5px;z-index:2}
+.pop[hidden]{display:none}
+.pop .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.pop .grid button{height:32px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;letter-spacing:0;min-width:0;padding:0 3px}
+.pop .grid small{font-size:9px;font-weight:600;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pop .grid button.on small{color:var(--sel-ink)}
+.fx{display:grid;grid-template-columns:1fr 58px;gap:8px;min-height:0;flex:1}
+.fxl{display:flex;flex-direction:column;gap:7px;min-width:0}
+.styles{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.styles button{height:26px}
+.knobs{display:grid;grid-template-columns:repeat(6,1fr);flex:1;align-items:center}
+.knob{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:9px;font-weight:700;letter-spacing:.06em}
+.knob i{width:32px;height:32px;border-radius:50%;background:#26231c;border:3px solid #34302a;position:relative}
+.knob i:after{content:"";position:absolute;left:12px;top:1px;width:2px;height:11px;background:#e9e4d8;transform-origin:50% 12px;transform:rotate(var(--r))}
+.fire{display:grid;grid-template-columns:1fr 1fr 50px;gap:6px;align-items:center;flex:none}
+.out{display:flex;flex-direction:column;align-items:center;gap:5px}
+.fader{flex:1;width:26px;position:relative;min-height:0}
+.fader:before{content:"";position:absolute;left:11px;top:2px;bottom:2px;width:4px;background:#000}
+.fader i{position:absolute;left:0;width:26px;height:16px;top:6%;border-radius:3px;background:linear-gradient(#e9e4d8,#a9a291)}
+.db{font-size:10px;border:1px solid var(--line);border-radius:6px;padding:2px 5px;white-space:nowrap}
+.out .cue{width:100%;height:26px}
+p.note{max-width:900px;color:var(--dim);margin-top:12px;line-height:1.5}
+p.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <button data-v="a" class="on">A · teclas fixas</button>
+  <button data-v="b">B · grade com nomes</button>
+  <span></span>
+  <button data-l="edit" class="on">Som selecionado</button>
+  <button data-l="create">Criando um drop</button>
+  <span></span>
+  <button data-s="1440" class="on">Tela 1440×900</button>
+  <button data-s="1280">Tela 1280×800</button>
+</div>
+<div id="fit"><div class="frame" id="frame">
+  <div class="tabs"><b>Library</b><b>Sampler</b><b>Dub Box</b><b>Dub FX</b><b class="cur">Drops</b><b>Stem Mixer</b><b>Master</b><b>Download</b></div>
+  <div class="body" id="body">
+    <section class="col" id="left"></section>
+    <section class="col">
+      <div class="head"><h3>DROP BANK</h3><span class="fill"></span><button class="cream">Folder</button><button>+ NEW</button></div>
+      <div class="list" id="list"></div>
+      <div id="below"></div>
+    </section>
+    <section class="col">
+      <div class="head"><h3>VOICE EFFECTS</h3></div>
+      <div class="fx">
+        <div class="fxl">
+          <div class="styles"><button class="on">MC</button><button>DUB</button><button>GIANT</button><button>MEGAPHONE</button><button>RADIO</button><button>CLEAN</button></div>
+          <div class="knobs" id="knobs"></div>
+          <span class="lab">FIRE SOUND</span>
+          <div class="fire"><span class="sel">Jah!</span><span class="sel">at the end</span><span class="knob"><i style="--r:60deg"></i>LEVEL</span></div>
+        </div>
+        <div class="out"><div class="fader"><i></i></div><span class="db">0.0 dB</span><button class="cue">CUE</button></div>
+      </div>
+    </section>
+  </div>
+  <div class="pop" id="pop" hidden></div>
+</div></div>
+<p class="note" id="note"></p>
+<script>
+const drops=[['Pull up selecta','1.0',[2]],['Dub nois','7.1',[]],['Chama','7.1',['DROP']],['Jah bless','2.4',[]],['Reload','1.8',[11]]];
+const pads=['Air horn','Pull up selecta','Laser dub','Dub siren','Fire!','Jah!','Greetings','Bo!','','','Reload','','','','',''];
+let v='a',left='edit',size=1440,cur=2,open=true,target='DROP';
+function wave(n,seed,h){let s='';for(let i=0;i<n;i++){const x=Math.abs(Math.sin(i*12.9898+seed*78.233)*43758.5%1),y=Math.max(3,(.15+.85*x)*h*(.35+.65*Math.abs(Math.sin(i/9+seed))));s+=`<rect x="${i*(300/n)}" y="${(h-y)/2}" width="${180/n}" height="${y}"/>`}return s}
+const editor=()=>`<div class="head"><h3>DROP EDITOR <em>— ${drops[cur][0].toUpperCase()}</em></h3><span class="fill"></span><button data-l="create">CREATE</button><button class="on">EDIT</button></div>
+<div class="wave"><svg viewBox="0 0 300 100" preserveAspectRatio="none" fill="#35c46a">${wave(130,cur+1,100)}</svg><div class="area"><i class="s">0:00.4</i><i class="e">0:05.8</i></div></div>
+<div class="nums"><label><span class="lab">START</span><span class="field">0:00.4</span></label><label><span class="lab">END</span><span class="field">0:05.8</span></label><label><span class="lab">LENGTH</span><span class="field">0:05.4</span></label><label><span class="lab">GAIN</span><span class="field">0.0 dB</span></label></div>
+<div class="acts"><button class="cream" style="min-width:70px">▶ PLAY</button><button class="on">NORMALIZE</button><button>WHOLE SOUND</button><span class="fill"></span><button class="cue">CUE</button><button class="on">AUTO CUE</button></div>`;
+const creator=()=>`<div class="head"><h3>DROP BUILDER</h3><span class="fill"></span><button class="on">CREATE</button><button data-l="edit">EDIT</button></div>
+<div class="row3"><button class="on">✎ TYPE</button><button>RECORD</button><button>FROM A TRACK</button></div>
+<div class="input">Pull up selecta!</div>
+<div class="chips"><button>RiddimX sound!</button><button class="on">Pull up selecta!</button><button>Fire pon di dance!</button><button>Hold the tune!</button><button>Big up the massive!</button><button>Jah Rastafari!</button></div>
+<div style="display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center"><span class="lab">VOICE</span><span class="sel">Daniel</span><span class="lab">RHYTHM</span><span style="height:5px;background:#6b6458;border-radius:3px"></span></div>
+<span class="fill"></span>
+<div class="acts"><button style="flex:1">✳ MAKE</button><button class="cream" style="flex:1">▶ PLAY</button><button class="cue" style="flex:1">CUE</button><button class="on" style="flex:1">AUTO CUE</button></div>`;
+const sendKeys=()=>{const on=drops[cur][2];return `<div class="sendbox"><div class="sendtop"><div class="sendhead"><span class="lab">SEND <b>${drops[cur][0].toUpperCase()}</b> TO</span></div>
+<button class="dropkey${on.includes('DROP')?' on':''}" data-t="DROP">DROP KEY${on.includes('DROP')?' · loaded':''}</button></div>
+<div class="keys">${pads.map((p,i)=>`<button data-t="${i+1}" class="${p?'':'empty'}${on.includes(i+1)?' on':''}" title="${p||'empty'}">${i+1}</button>`).join('')}</div>
+<div class="acts"><button style="flex:1">SAVE COPY</button><button style="flex:1">EXPORT WAV</button></div></div>`};
+const plainKeys=()=>`<div class="sendbox"><div class="acts"><button style="flex:1">SAVE COPY</button><button style="flex:1">EXPORT WAV</button></div></div>`;
+function draw(){
+  const f=document.getElementById('frame'),w=size===1440?1424:1264,h=size===1440?378:278;
+  f.style.width=w+'px';f.style.height=h+'px';f.classList.toggle('short',size===1280);
+  const b=document.getElementById('body');b.style.height=(h-33)+'px';
+  b.style.gridTemplateColumns=size===1440?'540px 420px 1fr':'440px 404px 1fr';
+  document.getElementById('left').innerHTML=left==='edit'?editor():creator();
+  document.getElementById('list').innerHTML=drops.map((d,i)=>`<div class="row${i===cur?' cur':''}" data-r="${i}"><button>▶</button><span>${d[0]}</span><span class="t">${d[1]}s</span>${v==='a'?`<span class="p">${d[2].join(' ')||'—'}</span>`:`<button class="send${i===cur&&open?' on':''}" data-send="${i}">${d[2].length?d[2].join(' ')+' ▾':'SEND ▾'}</button>`}<span>⋮</span></div>`).join('');
+  document.getElementById('below').innerHTML=v==='a'?sendKeys():plainKeys();
+  document.getElementById('knobs').innerHTML=[['PITCH',20],['ECHO',-60],['TIME',-110],['VERB',-100],['DIRTY',-65],['BASS',25]].map(k=>`<span class="knob"><i style="--r:${k[1]}deg"></i>${k[0]}</span>`).join('');
+  const pop=document.getElementById('pop');pop.hidden=!(v==='b'&&open);
+  if(!pop.hidden){const on=drops[cur][2];pop.innerHTML=`<span class="lab">SEND ${drops[cur][0].toUpperCase()} TO</span><button class="dropkey${on.includes('DROP')?' on':''}" data-t="DROP">DROP KEY · ${on.includes('DROP')?'loaded':'Chama'}</button><div class="grid">${pads.map((p,i)=>`<button data-t="${i+1}" class="${on.includes(i+1)?'on':''}">${i+1}<small>${p||'empty'}</small></button>`).join('')}</div>`;
+    pop.style.left=(size===1440?992:872)+'px';pop.style.top='40px'}
+  document.getElementById('note').innerHTML=(v==='a'?'<b>A · teclas fixas.</b> Um clique manda o drop selecionado para a tecla DROP ou para um dos 16 pads, sem abrir nada. Tracejado = pad vazio; dourado = onde este drop já está; passar o mouse mostra o que há no pad. Substitui o menu ASSIGN TO PAD e a fileira que só tocava os pads.':'<b>B · grade com nomes.</b> O botão SEND da linha abre uma grade com o nome de cada pad e a tecla DROP. Dá para ver o que vai ser trocado e a lista ganha altura, mas são dois cliques.')+' Nas duas, também dá para arrastar o drop. Pad ocupado pede confirmação antes de trocar. O editor é o mesmo do Sampler. Desenho apenas.';
+  const k=Math.min(1,(innerWidth-28)/w);f.style.transform=`scale(${k})`;document.getElementById('fit').style.height=(h*k)+'px';
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-v],[data-s],[data-l],[data-send],[data-t],[data-r]');if(!t)return;
+  const mark=(a)=>document.querySelectorAll('.ctl [data-'+a+']').forEach(x=>x.classList.toggle('on',x.dataset[a]===t.dataset[a]));
+  if(t.dataset.v){v=t.dataset.v;open=v==='b';mark('v')}
+  else if(t.dataset.s){size=+t.dataset.s;mark('s')}
+  else if(t.dataset.l){left=t.dataset.l;mark('l')}
+  else if(t.dataset.send){const i=+t.dataset.send;open=!(open&&i===cur);cur=i}
+  else if(t.dataset.t){const k=t.dataset.t==='DROP'?'DROP':+t.dataset.t;drops.forEach(d=>d[2]=d[2].filter(x=>x!==k));drops[cur][2].push(k);if(k!=='DROP')pads[k-1]=drops[cur][0];open=false}
+  else if(t.dataset.r){cur=+t.dataset.r;left='edit';document.querySelectorAll('.ctl [data-l]').forEach(x=>x.classList.toggle('on',x.dataset.l==='edit'))}
+  draw()});
+addEventListener('resize',draw);draw();
+</script>
+</body>
+</html>

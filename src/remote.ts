@@ -2,7 +2,7 @@ import { Store } from './store'
 import { desktop, type RemoteInfo } from './engine/ytremote'
 import { decks } from './engine/deck'
 import { mixer } from './engine/mixer'
-import { dubBox } from './engine/dubbox'
+import { dubBox, QUICK_PADS } from './engine/dubbox'
 import { sampler, padName } from './engine/sampler'
 import { STEMS } from './engine/stems'
 import { padModes } from './padmode'
@@ -239,7 +239,7 @@ export function snapshot() {
       playing: x.playing,
       throwing: x.throwing,
       level: r2(x.level),
-      slots: x.slots.map((sl) => sl?.name ?? null),
+      slots: x.slots.slice(0, QUICK_PADS).map((sl) => sl?.name ?? null),
       slot: x.slotPlaying,
     },
     sampler: sampler.get().pads.map((p) => ({ name: padName(p), on: p.playing })),

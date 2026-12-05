@@ -30,7 +30,7 @@ export const SFX: Sfx[] = [
   { id: 'siren', label: 'Dub siren' },
 ]
 
-/** What each of the eight pads holds until the user puts something else there. */
+/** What the first eight pads hold until the user puts something else there; the others start empty. */
 export const DEFAULT_PADS = ['airhorn', 'pull-up', 'laser-dub', 'siren', 'fire', 'jah', 'greetings', 'bo']
 
 export const sfxLabel = (id: string): string => SFX.find((x) => x.id === id)?.label ?? id

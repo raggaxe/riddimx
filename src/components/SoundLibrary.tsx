@@ -7,7 +7,7 @@ import { useStore } from '../store'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 
 const SFX_DRAG = 'application/x-vx-sfx'
-const DROP_DRAG = 'application/x-vx-drop'
+export const DROP_DRAG = 'application/x-vx-drop'
 const LS_BANK = 'vx_sampler_bank'
 const MOST = 400 // rows drawn at once; the search finds the rest
 type Bank = 'fx' | 'mine'
@@ -19,7 +19,7 @@ export const secs = (t: number) =>
 async function dropToPad(index: number, id: string): Promise<void> {
   const name = myDrops.get().list.find((d) => d.id === id)?.name
   const wav = name ? await myDrops.wav(id) : null
-  if (wav) await sampler.load(index, new File([wav.slice()], name + '.wav', { type: 'audio/wav' }))
+  if (wav) await sampler.load(index, new File([wav.slice()], name + '.wav', { type: 'audio/wav' }), false)
 }
 
 /** A sound let go over a pad: an effect, a drop, one of My sounds, or a file from the Finder. */

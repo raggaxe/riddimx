@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Mockup 3 · Painel DUB com três ajustes</title>
+<style>
+:root{--bg:#0e0d0a;--panel:#161410;--panel-2:#1e1b15;--line:#2c281f;--text:#ece6d8;--dim:#958c7a;--gold:#f2c230;--sel-bg:color-mix(in srgb,#f2c230 16%,#1d1a15);--sel-ring:inset 0 0 0 1px color-mix(in srgb,#f2c230 42%,transparent);--sel-ink:#f7d35f;--cream:#d8d2c4;--ink:#17140f;--red:#c8383d;--red-soft:#e5686d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050504;color:var(--text);font:11px -apple-system,"system-ui",Roboto,sans-serif;padding:14px}
+button{font:inherit;color:inherit;background:var(--panel-2);border:1px solid #3a352a;border-radius:6px;cursor:pointer;font-weight:700;font-size:9px;letter-spacing:.04em;white-space:nowrap;padding:0}
+button.on{background:var(--sel-bg);box-shadow:var(--sel-ring);border-color:transparent;color:var(--sel-ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
+.ctl button{height:28px;padding:0 12px;font-size:11px}
+.ctl span{width:14px}
+#fit{overflow:hidden}
+.frame{background:var(--panel);border:1px solid var(--line);border-radius:10px;height:410px;position:relative;transform-origin:top left}
+.tabs{position:absolute;left:7px;right:7px;top:4px;height:30px;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tabs b{display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--panel-2);font-size:11px;letter-spacing:.1em}
+.tabs b.cur{background:var(--gold);color:var(--ink)}
+.page{position:absolute;left:8px;top:42px;height:276px;display:flex;flex-direction:column;gap:6px}
+.master{position:absolute;right:7px;top:42px;width:80px;height:276px;border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:9px;letter-spacing:.1em}
+.under{position:absolute;left:7px;right:7px;top:326px;height:78px;display:grid;grid-template-rows:1fr 1fr;gap:6px}
+.under div{border:1px dashed var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:9px;letter-spacing:.1em}
+.box{border:1px solid var(--line);border-radius:6px}
+.lab{font-size:9px;color:var(--dim);letter-spacing:.08em;font-weight:700}
+.top{height:154px;display:grid;grid-template-columns:168px 1fr;padding:5px 6px;gap:7px}
+.perf,.padsec{display:flex;flex-direction:column;gap:4px;min-width:0}
+.perf{border-right:1px solid var(--line);padding-right:7px}
+.h{height:20px;display:flex;align-items:center;gap:3px;flex:none}
+.h b{font-size:9.5px;letter-spacing:.08em;white-space:nowrap}
+.fill{flex:1}
+.key{display:grid;grid-template-columns:1fr 28px;grid-template-rows:40px 16px;gap:2px 4px}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0}
+.big strong{font-size:15px;letter-spacing:.08em;line-height:1.1}
+.big small{font-size:9px;font-weight:600;letter-spacing:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.big.fire{background:var(--red);border-color:var(--red-soft);color:#fff}
+.big.edit{box-shadow:0 0 0 2px var(--gold)}
+.pick{display:grid;grid-template-columns:20px 1fr 20px;gap:2px;min-width:0}
+.pick span{background:#0b0a08;border:1px solid #3a352a;border-radius:5px;font-size:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.side{grid-column:2;grid-row:1 / span 2;display:grid;grid-template-rows:1fr 1fr;gap:3px}
+.side svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+.side button{display:flex;align-items:center;justify-content:center}
+.padsec .h button{height:19px;padding:0 5px}
+.grid{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:1fr 1fr;gap:4px;min-height:0}
+.grid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;padding:0 2px}
+.grid strong{font-size:14px}
+.grid small{font-size:9px;font-weight:600;letter-spacing:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cue{border-color:#6b5a24;color:#f2c94c}
+.cuerow{display:flex;gap:3px;flex:none;height:22px}
+.cuerow .cue{flex:1;height:22px;letter-spacing:.12em}
+.cuerow .plusm{width:30px;height:22px;opacity:.7}
+.cuerow .cue.red{border-color:#6e3336;color:#e0676b}
+.cuerow .cue.lit{background:#f2c230;border-color:#ffdb6e;color:#171204}
+.cuerow .cue.lit.red{background:#d9474c;border-color:#f0777b;color:#fff}
+.cuerow .plusm.lit{background:#d9474c;border-color:#f0777b;color:#fff;opacity:1}
+.vt.withcue{grid-template-rows:repeat(3,1fr) 27px}
+.vt.withcue .cuerow{border-top:1px solid var(--line);padding-top:4px;height:27px}
+.vt.withcue .cuerow .cue{height:22px;min-width:0;letter-spacing:.04em}
+.vt.withcue .cuerow .plusm{width:24px}
+.set{flex:1;min-height:0;display:flex;overflow:hidden}
+.set.fire{border-color:#8d3236}.set.drop{border-color:#8f897b}.set.dub{border-color:#6b5a24}
+.vt{width:76px;flex:none;border-right:1px solid var(--line);display:grid;grid-template-rows:repeat(3,1fr);gap:3px;padding:4px}
+.vt button,.ht button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;min-width:0;overflow:hidden}
+.vt button strong,.ht button strong{font-size:10px;letter-spacing:.1em}
+.vt button small{font-size:9px;font-weight:600;letter-spacing:0;color:var(--dim);max-width:100%;overflow:hidden;text-overflow:ellipsis;display:none}
+.vt button.cur,.ht button.cur{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.cont{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:space-between;padding:4px 5px}
+.ln{display:flex;align-items:center;gap:2px;height:20px;flex:none;min-width:0}
+.ln button{height:20px;padding:0 5px}
+.seg{display:flex}.seg button{border-radius:0;padding:0 4px}.ln .seg button{padding:0 4px;letter-spacing:.01em}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+.knobs{display:flex;justify-content:space-between;align-items:center;flex:1;min-height:0}
+.knob{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;font-weight:700;letter-spacing:.03em;white-space:nowrap}
+.knob i{width:27px;height:27px;border-radius:50%;background:#26231c;border:3px solid #34302a;position:relative}
+.knob i:after{content:"";position:absolute;left:9.5px;top:1px;width:2px;height:9px;background:#e9e4d8;transform-origin:50% 9.5px;transform:rotate(var(--r))}
+.says{flex:1;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:9.5px;padding:0 8px;line-height:1.35}
+.bcol{flex:1;min-width:0;display:flex;flex-direction:column}
+.ht{height:27px;flex:none;display:grid;grid-template-columns:1fr 1fr 1fr;gap:3px;padding:3px 4px 0}
+.ht button{flex-direction:row;gap:5px;padding:0 5px}
+.ht button small{font-size:9px;font-weight:600;letter-spacing:0;opacity:.75;overflow:hidden;text-overflow:ellipsis}
+.set.b{flex-direction:column}
+.set.b .cont{padding:3px 5px}.set.b .knob i{width:24px;height:24px}.set.b .knob i:after{left:8px;height:8px;transform-origin:50% 8.5px}.set.b .knob{gap:1px}
+p.note{max-width:900px;color:var(--dim);margin-top:12px;line-height:1.55;font-size:12px}
+p.note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <button data-c="pads" class="on">CUE sob os pads</button>
+  <button data-c="tabs">CUE sob as abas</button>
+  <span></span>
+  <button data-tab="fire">Ajustando FIRE</button>
+  <button data-tab="drop">Ajustando DROP</button>
+  <button data-tab="dub" class="on">Ajustando DUB</button>
+  <span></span>
+  <button data-s="1440" class="on">Tela 1440×900</button>
+  <button data-s="1280">Tela 1280×800</button>
+</div>
+<div id="fit"><div class="frame" id="frame">
+  <div class="tabs"><b>MIXER</b><b class="cur">DUB</b><b>FX</b><b>MIC</b></div>
+  <div class="page" id="page"></div>
+  <div class="master">MASTER</div>
+  <div class="under"><div>CROSSFADER (como hoje)</div><div>TRANSIÇÕES (como hoje)</div></div>
+</div></div>
+<p class="note" id="note"></p>
+<script>
+let v='a',cuePos='pads',tab='dub',size=1440,bank='sampler',pg=0;
+const pads={sampler:['Air horn','Pull up!','Laser dub','Dub siren','Fire!','Jah!','Greetings','Bo!','—','—','Reload','—','—','—','—','—'],sounds:['Classic siren','Laser','Whoosh','Spring','Alarm','Police','Zip','Thunder','Wind','Fog horn','Air horn','Riser','Bomb','Echo stab','—','—']};
+const dice='<svg viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="3"/><path d="M5.5 5.5h.01M10.5 10.5h.01M8 8h.01M10.5 5.5h.01M5.5 10.5h.01" stroke-width="2.2"/></svg>';
+const wav='<svg viewBox="0 0 16 16"><path d="M2 6.5v3M5 4v8M8 2v12M11 5v6M14 6.5v3"/></svg>';
+const knob=(n,r)=>`<span class="knob"><i style="--r:${r}deg"></i>${n}</span>`;
+const knobs=a=>`<div class="knobs">${a.map(k=>knob(...k)).join('')}</div>`;
+const key=(id,label,name,diceTip)=>`<div class="key"><button class="big ${id==='fire'?'fire':''}${tab===id?' edit':''}"><strong>${label}</strong><small>${name}</small></button>
+<div class="pick"><button>‹</button><span>${name}</span><button>›</button></div>
+<div class="side"><button title="${diceTip}">${dice}</button><button class="${tab===id?'on':''}" data-tab="${id}" title="Edit ${label}">${wav}</button></div></div>`;
+const body={
+ fire:()=>`<div class="ln"><span class="lab">SOUND · Last surprise</span><span class="fill"></span><button>AI FIRE</button><button>RESET</button><button>⋯</button></div>
+   ${knobs([['PITCH',40],['LFO',-40],['ECHO',10],['SPRING',-80],['FILTER',0],['LEVEL',-30]])}
+   <div class="ln"><span class="lab">DECAY</span><div class="seg"><button>1 BAR</button><button class="on">2 BARS</button></div><button>2×</button><span class="fill"></span><button>OPEN IN DUB BOX</button></div>`,
+ drop:()=>`<div class="ln"><span class="lab">DROP · Chama</span><span class="fill"></span><button>RESET</button><button>⋯</button></div>
+   <div class="knobs" style="justify-content:flex-start">${'<span style="width:62px;display:flex">'+knob('LEVEL',20)+'</span>'}<span class="says">A voz e os efeitos do drop são ajustados na aba Drops.</span></div>
+   <div class="ln"><div class="seg"><button class="on">ON THE BAR</button><button>NOW</button></div><button title="Also takes the bass out for one bar, as DROP does today">BASS CUT 1 BAR</button><span class="fill"></span><button>EDIT IN DROPS</button></div>`,
+ dub:()=>`<div class="ln"><button class="on">Classic</button><button>Dry throw</button><button>Space</button><button>Old tape</button><button>Short</button><span class="fill"></span><button>RESET</button><button>⋯</button></div>
+   ${knobs([['TIME',-30],['FDBK',45],['TONE',-60],['LOW CUT',-75],['SPRING',-135],['LEVEL',45]])}
+   <div class="ln"><div class="seg"><button class="on">HOLD</button><button>LATCH</button></div><div class="seg"><button class="on">KEEP</button><button>CUT</button></div><div class="seg"><button class="on">NATURAL TAIL</button><button>FAST CUT</button></div><span class="fill"></span><button class="on" title="DECAY">2 BARS ▾</button></div>`
+};
+const tabs=[['fire','FIRE','Last surprise'],['drop','DROP','Chama'],['dub','DUB','decks A+B']];
+function draw(){
+  const f=document.getElementById('frame'),w=size===1440?583:560,pw=size===1440?475:452;
+  f.style.width=w+'px';
+  const p=document.getElementById('page');p.style.width=pw+'px';
+  const cueRow='<div class="cuerow"><button class="cue">CUE</button><button class="plusm">+M</button></div>';
+  const settings=v==='a'
+   ?`<section class="box set ${tab}"><div class="vt ${cuePos==='tabs'?'withcue':''}">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'cur':''}"><strong>${t[1]}</strong></button>`).join('')}${cuePos==='tabs'?cueRow:''}</div><div class="cont">${body[tab]()}</div></section>`
+   :`<section class="box set b ${tab}"><div class="ht">${tabs.map(t=>`<button data-tab="${t[0]}" class="${tab===t[0]?'cur':''}"><strong>${t[1]}</strong><small>${t[2]}</small></button>`).join('')}</div><div class="cont">${body[tab]()}</div></section>`;
+  p.innerHTML=`<section class="box top"><div class="perf"><div class="h"><b>DUB PERFORMANCE</b></div>${key('fire','FIRE','Last surprise','SURPRISE: a random sound for FIRE')}${key('drop','DROP','Chama','A random drop from the bank')}</div>
+   <div class="padsec"><div class="h"><div class="seg"><button data-bank="sounds" class="${bank==='sounds'?'on':''}">SOUNDS</button><button data-bank="sampler" class="${bank==='sampler'?'on':''}">SAMPLER</button></div><span class="fill"></span><div class="seg"><button data-pg="0" class="${pg?'':'on'}">1–8</button><button data-pg="1" class="${pg?'on':''}">9–16</button></div></div>
+   <div class="grid">${pads[bank].slice(pg*8,pg*8+8).map((n,i)=>`<button class="${bank==='sampler'&&pg===0&&i===0?'on':''}"><strong>${pg*8+i+1}</strong><small>${n}</small></button>`).join('')}</div>${cuePos==='pads'?cueRow:''}</div></section>${settings}`;
+  document.getElementById('note').innerHTML=(cuePos==='pads'?'<b>CUE sob os pads</b>: tecla larga, perto de onde a mão toca; os pads ficam um pouco mais baixos.':'<b>CUE sob as abas</b>: os pads mantêm a altura; o CUE fica no canto de baixo, separado das abas por uma linha.')+' Abas na lateral (A). CUE amarelo = só no fone; com +M aceso, CUE e +M ficam vermelhos (aqui dá para clicar). Mesmos 276 px de altura de hoje.';
+  const k=Math.min(1.6,(innerWidth-30)/w);f.style.transform=`scale(${k})`;document.getElementById('fit').style.height=(412*k)+'px';
+  document.querySelectorAll('.ctl [data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
+  document.querySelectorAll('.ctl [data-c]').forEach(x=>x.classList.toggle('on',x.dataset.c===cuePos));
+  document.querySelectorAll('.ctl [data-s]').forEach(x=>x.classList.toggle('on',+x.dataset.s===size));
+}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-c],[data-s],[data-tab],[data-bank],[data-pg]');if(!t)return;
+  if(t.dataset.c)cuePos=t.dataset.c;else if(t.dataset.s)size=+t.dataset.s;else if(t.dataset.tab)tab=t.dataset.tab;else if(t.dataset.bank)bank=t.dataset.bank;else if(t.dataset.pg)pg=+t.dataset.pg;
+  draw()});
+let cueOn=false,plusOn=false;
+function paintCue(){const c=document.querySelector('.cuerow .cue'),m=document.querySelector('.cuerow .plusm');if(!c)return;c.className='cue'+(cueOn?' lit':'')+(plusOn?' red':'');m.className='plusm'+(plusOn?' lit':'')}
+const base=draw;draw=()=>{base();paintCue()};
+document.addEventListener('click',e=>{if(e.target.closest('.cuerow .cue'))cueOn=!cueOn;else if(e.target.closest('.cuerow .plusm'))plusOn=!plusOn;else return;paintCue()});
+addEventListener('resize',()=>draw());draw();
+</script>
+</body>
+</html>

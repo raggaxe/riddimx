@@ -21,6 +21,8 @@ export interface DropRecipe {
   options: DropOptions
   trim: [number, number] // 0..1 of the styled drop
   level: number // 0..1
+  normalize?: boolean // the cut brought back to full level (drops kept without it: yes)
+  plain?: boolean // the sound as it came, no style on it (a drop kept before the desk, then cut)
   raw: ArrayBuffer // the voice before the style, as WAV
 }
 
@@ -142,3 +144,12 @@ class MyDrops extends Store<{ list: SavedDrop[] }> {
 }
 
 export const myDrops = new MyDrops()
+
+/** A drop asked for from elsewhere (EDIT IN DROPS on the DUB page): the Drops tab opens it and clears this. */
+class DropToEdit extends Store<{ id: string | null }> {
+  ask(id: string | null): void {
+    this.set({ id })
+  }
+}
+
+export const dropToEdit = new DropToEdit({ id: null })

@@ -12,7 +12,7 @@ import { MixerView } from './components/MixerView'
 import { LibraryPanel } from './components/LibraryPanel'
 import { PluginPanel } from './components/PluginPanel'
 import { MasterPanel } from './components/MasterPanel'
-import { EchoUnit } from './components/Rack'
+import { DubFxPanel } from './components/DubFxPanel'
 import { SettingsModal } from './components/SettingsModal'
 import { SpotifyPanel } from './components/SpotifyPanel'
 import { DownloadPanel } from './components/DownloadPanel'
@@ -99,7 +99,7 @@ export function App() {
           {tabButton('library', 'Library')}
           {tabButton('sampler', 'Sampler')}
           {tabButton('dubbox', 'Dub Box')}
-          {tabButton('echo', 'Tape Echo')}
+          {tabButton('echo', 'Dub FX')}
           {tabButton('voice', 'Drops')}
           {tabButton('plugin', 'Stem Mixer')}
           {tabButton('master', 'Master')}
@@ -112,11 +112,7 @@ export function App() {
           {tab === 'library' && <LibraryPanel />}
           {tab === 'sampler' && <SamplerPanel />}
           {tab === 'dubbox' && <DubBoxPanel />}
-          {tab === 'echo' && (
-            <div className="echo-panel">
-              <EchoUnit />
-            </div>
-          )}
+          {tab === 'echo' && <DubFxPanel />}
           {tab === 'voice' && <VoiceTab />}
           {tab === 'plugin' && <PluginPanel />}
           {tab === 'master' && <MasterPanel />}
