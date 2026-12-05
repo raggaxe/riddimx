@@ -1,4 +1,5 @@
 import { mixer } from './engine/mixer'
+import { PAD_GAIN, PADS, PLAY_MODES, sampler, type PlayMode } from './engine/sampler'
 import { mic, VOICE_PRESETS, VOICE_TIMES, type VoiceTime } from './engine/mic'
 import { COMP_PRESETS, DYNAMICS_DEFAULT, LIMITS } from './engine/dynamics'
 import { dubBox, FACTORY, PATCH_LIMITS, ECHO_BEATS, type Patch } from './engine/dubbox'
@@ -6,6 +7,7 @@ import { dubSettings, DUB_BEATS, DUB_LIMITS, DUB_PRESETS } from './engine/dub'
 import { DIVISIONS, outboard } from './engine/outboard'
 import { isolator } from './engine/isolator'
 import { autoDub } from './engine/autodub'
+import { DECAY_BARS, decayBars } from './engine/echoloop'
 
 /**
  * The phone controller's sound-shaping pages (Dub Box, deck DUB, tape echo, isolator, compressor…), described as
@@ -14,9 +16,11 @@ import { autoDub } from './engine/autodub'
  * true / false for switches. Buttons are the same action ids as a MIDI controller.
  */
 
+const decayOptions = DECAY_BARS.map((n) => ({ v: String(n), label: n + (n === 1 ? ' BAR' : ' BARS') }))
+
 type Num = { kind: 'knob'; k: string; label: string; center?: boolean; get(): number; set(v: number): void; show(): string }
 type Pick = { kind: 'choice'; k: string; label: string; wrap?: boolean; options: { v: string; label: string }[]; get(): string; set(v: string): void }
-type Flip = { kind: 'switch'; k: string; label: string; get(): boolean; set(on: boolean): void }
+type Flip = { kind: 'switch'; k: string; label: string; red?: boolean; cue?: string; get(): boolean; set(on: boolean): void }
 /** A one-shot of the panel (back to the default…): the phone sends true. */
 type Do = { kind: 'do'; k: string; label: string; run(): void }
 type Btn = { kind: 'button'; id: string; label: string; hold?: boolean; lit?: string } // lit: key of a switch / value lighting it
@@ -146,8 +150,10 @@ const dubBoxSections: Section[] = [
         get: () => String(patch().echoBeats),
         set: (v) => dubBox.updatePatch({ echoBeats: Number(v) }),
       },
+      { kind: 'choice', k: 'box.decay', label: 'DECAY', options: decayOptions, get: () => String(dubBox.get().decay), set: (v) => dubBox.setDecay(decayBars(Number(v))) },
       { kind: 'switch', k: 'box.latch', label: 'LATCH FIRE', get: () => dubBox.get().mode === 'latch', set: (on) => dubBox.setMode(on ? 'latch' : 'hold') },
-      { kind: 'switch', k: 'box.rehearse', label: 'REHEARSE (PHONES ONLY)', get: () => dubBox.get().rehearse, set: (on) => dubBox.setRehearse(on) },
+      { kind: 'switch', k: 'box.cue', label: 'CUE (PHONES)', cue: 'box.cueplus', get: () => dubBox.get().pfl, set: (on) => on !== dubBox.get().pfl && dubBox.togglePfl() },
+      { kind: 'switch', k: 'box.cueplus', label: '+M (CUE ALSO ON THE FLOOR)', red: true, get: () => dubBox.get().cueMode === 'main', set: (on) => dubBox.setCueMode(on ? 'main' : 'only') },
       { kind: 'switch', k: 'box.loop', label: 'SAMPLE LOOP', get: () => patch().loop, set: (on) => dubBox.updatePatch({ loop: on }) },
       { kind: 'switch', k: 'box.reverse', label: 'SAMPLE REVERSE', get: () => patch().reverse, set: (on) => dubBox.updatePatch({ reverse: on }) },
       { kind: 'do', k: 'box.reset2', label: 'UNDO TWEAKS', run: () => dubBox.resetToPreset() },
@@ -199,6 +205,7 @@ const deckDub: Section = {
     dubKnob('space', 'SPRING', false, pct),
     dubKnob('drift', 'TAPE', false, pct),
     dubKnob('level', 'LEVEL', false, pct),
+    { kind: 'choice', k: 'dub.decay', label: 'DECAY', options: decayOptions, get: () => String(dub().decay), set: (v) => dubSettings.update({ decay: decayBars(Number(v)) }) },
     { kind: 'switch', k: 'dub.cut', label: 'CUTS THE MUSIC', get: () => dub().dry === 'cut', set: (on) => dubSettings.update({ dry: on ? 'cut' : 'keep' }) },
     { kind: 'switch', k: 'dub.fade', label: 'RELEASE, DIES', get: () => dub().release === 'fade', set: (on) => dubSettings.update({ release: on ? 'fade' : 'ring' }) },
     { kind: 'switch', k: 'dub.latch', label: 'LATCH DUB', get: () => dub().mode === 'latch', set: (on) => dubSettings.update({ mode: on ? 'latch' : 'hold' }) },
@@ -233,12 +240,14 @@ const fxSections: Section[] = [
       knob('echo.level', 'LEVEL', lin(0, 1), () => ob().echoLevel, (x) => outboard.update({ echoLevel: x }), pct),
       knob('echo.sendA', 'SEND A', lin(0, 1), () => ob().send.A, (x) => outboard.setSend('A', x), pct),
       knob('echo.sendB', 'SEND B', lin(0, 1), () => ob().send.B, (x) => outboard.setSend('B', x), pct),
-      { kind: 'button', id: 'rack.crash', label: 'KICK THE SPRING' },
+      { kind: 'choice', k: 'echo.decay', label: 'DECAY', options: decayOptions, get: () => String(ob().decay), set: (v) => outboard.update({ decay: decayBars(Number(v)) }) },
+      { kind: 'switch', k: 'echo.springOn', label: 'SPRING ON', get: () => ob().springOn, set: (on) => outboard.update({ springOn: on }) },
+      { kind: 'button', id: 'rack.crash', label: 'HIT THE SPRING' },
       {
         kind: 'do',
         k: 'echo.reset',
         label: 'BACK TO DEFAULT',
-        run: () => outboard.update({ division: '3/8', timeMode: 'sync', feedback: 0.55, tone: 0.45, wobble: 0.35, spring: 0.4, echoLevel: 0.8 }),
+        run: () => outboard.update({ division: '3/8', timeMode: 'sync', feedback: 0.55, tone: 0.45, wobble: 0.35, spring: 0.4, springOn: true, echoLevel: 0.8 }),
       },
     ],
   },
@@ -397,9 +406,39 @@ const micSections: Section[] = [
   },
 ]
 
+// ───────── Sampler: how the pads play, their levels, CUE and STOP (the pads themselves are on the DUB page) ─────────
+const sm = () => sampler.get()
+const samplerSection: Section = {
+  title: 'Sampler',
+  hint: 'play mode, CUE, levels, STOP',
+  controls: [
+    {
+      kind: 'choice',
+      k: 'smp.mode',
+      label: 'PLAY MODE',
+      options: PLAY_MODES.map((m) => ({ v: m.id, label: m.label })),
+      get: () => sm().mode,
+      set: (v) => sampler.setMode(v as PlayMode),
+    },
+    { kind: 'switch', k: 'smp.cueplus', label: '+M (CUE ALSO ON THE FLOOR)', red: true, get: () => sm().cueMode === 'main', set: (on) => sampler.setCueMode(on ? 'main' : 'only') },
+    knob('smp.volume', 'OUTPUT', lin(0, 1), () => sm().volume, (x) => sampler.setVolume(x), pct),
+    ...Array.from({ length: PADS }, (_, i): Num => ({
+      kind: 'knob',
+      k: 'smp.gain' + (i + 1),
+      label: 'PAD ' + (i + 1),
+      center: true,
+      get: () => sm().pads[i].gain / PAD_GAIN,
+      set: (u) => sampler.setGain(i, Math.round(u * PAD_GAIN * 2) / 2),
+      show: () => db(sm().pads[i].gain),
+    })),
+    { kind: 'switch', k: 'smp.cue', label: 'CUE', cue: 'smp.cueplus', get: () => sm().cue, set: (on) => on !== sm().cue && sampler.toggleCue() },
+    { kind: 'do', k: 'smp.stop', label: 'STOP ALL', run: () => sampler.stopAll() },
+  ],
+}
+
 /** Pages of the phone: their sections, in order. */
 export const PANELS: Record<'dub' | 'fx' | 'mix' | 'mic', Section[]> = {
-  dub: [...dubBoxSections, deckDub],
+  dub: [...dubBoxSections, deckDub, samplerSection],
   fx: fxSections,
   mix: masterSections,
   mic: micSections,
@@ -419,7 +458,7 @@ export function panelLayout() {
     }
     if (c.kind === 'do') return { kind: c.kind, k: c.k, label: c.label }
     if (c.kind === 'knob') return { kind: c.kind, k: c.k, label: c.label, center: !!c.center }
-    return { kind: c.kind, k: c.k, label: c.label }
+    return { kind: c.kind, k: c.k, label: c.label, red: c.red, cue: c.cue }
   }
   return Object.fromEntries(Object.entries(PANELS).map(([page, secs]) => [page, secs.map((s) => ({ ...s, controls: s.controls.map(strip) }))]))
 }

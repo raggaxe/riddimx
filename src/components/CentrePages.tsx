@@ -3,6 +3,8 @@ import { EnginePanel, GearIcon } from './EnginePanel'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
+import { CuePlus } from './CueKeys'
+import { DecayKeys } from './DecayKeys'
 import { DubSoundMenu, SoundChoices, type FireKey } from './DubSoundMenu'
 import { SoundPads } from './MixerView'
 import { phonesIcon } from './MixerDesk'
@@ -75,7 +77,7 @@ function Hold({
  * (quick pads 1–4, then the factory sounds), and FIRE, FIRE 2, DROP and SURPRISE as the big buttons.
  */
 /** What AI FIRE is about to do, laid over the top of the big keys (no room taken). */
-function AiFireSay() {
+export function AiFireSay() {
   const a = useStore(aiFire)
   if (!a.say) return null
   return (
@@ -90,15 +92,18 @@ function AiFireSay() {
 function DubCue() {
   const d = useStore(dubBox)
   return (
+    <span className="cue-pair">
     <button
-      className={'cp-b cp-sq cp-cue' + (d.pfl ? ' on' : '')}
+      className={'cp-b cp-sq cp-cue cue-key' + (d.cueMode === 'main' ? ' plus' : '') + (d.pfl ? ' on' : '')}
       aria-pressed={d.pfl}
       aria-label="Pre-listen the Dub Box in the headphones"
       onClick={() => dubBox.togglePfl()}
-      title="CUE: hear the Dub Box (FIRE and pads) in the headphones"
+      title={'CUE: hear the Dub Box (FIRE and pads) in the headphones' + (d.cueMode === 'only' ? ', off the floor' : ', and on the floor')}
     >
       {phonesIcon}
     </button>
+    <CuePlus cue={d.pfl} mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
+    </span>
   )
 }
 
@@ -106,7 +111,7 @@ function DubCue() {
  * One of the two FIRE keys, each with the name of its sound. Left click plays it, right click picks its
  * sound; a sound dragged from the Dub Box list goes on it too.
  */
-function FireButton({ target }: { target: FireKey }) {
+export function FireButton({ target }: { target: FireKey }) {
   const d = useStore(dubBox)
   const [at, setAt] = useState<{ top: number; left: number } | null>(null)
   const [over, setOver] = useState(false)
@@ -174,7 +179,7 @@ function FireButton({ target }: { target: FireKey }) {
   )
 }
 
-function AiFireKey() {
+export function AiFireKey() {
   const a = useStore(aiFire)
   const on = a.armed || a.firing
   return (
@@ -331,16 +336,6 @@ export function DubPage() {
             </div>
           )}
           <span className="dp-fill" />
-          {pro && (
-            <button
-              className={'cp-b' + (d.rehearse ? ' on' : '')}
-              aria-pressed={d.rehearse}
-              onClick={() => dubBox.setRehearse(!d.rehearse)}
-              title="Hear the Dub Box (FIRE and pads) in the headphones only, not on the floor"
-            >
-              REHEARSE
-            </button>
-          )}
           <DubCue />
         </header>
         {sounds ? (
@@ -564,7 +559,7 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
           {/* The DUB key on each deck: how it is held, what the music does meanwhile and after. */}
           <div className="cp-row cp-ghead cp-gsep">
             <span className="cp-grp">BEHAVIOUR</span>
-            <span className="cp-note">trigger · dry signal · release</span>
+            <span className="cp-note">trigger · dry signal · release · decay</span>
           </div>
           <div className="cp-row cp-keyrows" style={{ flexWrap: 'wrap' }}>
             <div className="cp-seg" role="radiogroup" aria-label="Trigger mode" title="Trigger mode: HOLD echoes while the DUB key is held, LATCH stays on until pressed again">
@@ -603,7 +598,7 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
                 CUT
               </button>
             </div>
-            <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the echo rings out with its NATURAL TAIL, or FAST CUT">
+            <div className="cp-seg" role="radiogroup" aria-label="Release" title="Release: the echo rings out with its NATURAL TAIL for the DECAY bars, or FAST CUT">
               <button
                 role="radio"
                 aria-checked={dub.release === 'ring'}
@@ -620,6 +615,16 @@ function EffectsPage({ part }: { part: 'fx' | 'echo' | 'tape' }) {
               >
                 FAST CUT
               </button>
+            </div>
+            <div className="cp-decay">
+              <span>DECAY</span>
+              <DecayKeys
+                of="dub"
+                value={dub.decay}
+                disabled={dub.release === 'fade'}
+                onChange={(decay) => dubSettings.update({ decay })}
+                title={dub.release === 'fade' ? 'DECAY works with NATURAL TAIL' : 'DECAY: after the DUB key is let go, the echo ends within these bars (2× doubles them)'}
+              />
             </div>
           </div>
         </section>
@@ -868,13 +873,10 @@ export function AuxStrip() {
   )
 }
 
-/** MIC page: the live mic of the Voice tab, in the centre (TALK, level, duck, presets, colour, echo, spring, output). */
+/** MIC page: the MC's mic in the centre of the mixer. */
 export function MicPage() {
   return (
     <div className="cp cp-mic">
-      <button className="cp-b cp-more cp-mic-more" onClick={() => ui.openSettings('audio')} title="Mic input and its settings (Settings › Audio)" aria-label="Mic input settings">
-        ⋯
-      </button>
       <VoicePanel />
     </div>
   )

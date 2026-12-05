@@ -120,7 +120,11 @@ const LS_MODE = 'vx_ui_mode'
  * Put away for now: Spotify (its protected audio needs the app signed by castLabs EVS before it plays
  * on the decks). Download is back: direct audio links, and YouTube through the DJ's own MeTube server.
  */
-export const FEATURES = { spotify: false, download: true }
+export const FEATURES = {
+  spotify: false,
+  download: true,
+  dubFx: false, // the Dub Box's FX key (throw into its echo): a second effect over FIRE that is not wanted
+}
 /** Tabs that exist in this build. */
 export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' ? FEATURES.download : true)
 /** Tabs shown in Simple mode. */

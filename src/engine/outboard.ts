@@ -3,7 +3,8 @@ import { mixer } from './mixer'
 import { decks, type Deck } from './deck'
 import { isolator } from './isolator'
 import { mic } from './mic'
-import { discard, flatFilter, ringOut } from './echoloop'
+import { ECHO_OVER, RUNAWAY_OVER, guardEcho, musicLevel } from './echoguard'
+import { decayBars, decaySeconds, discard, flatFilter, letGoFeedback, narrowBand, ringOut, type DecayBars } from './echoloop'
 
 /**
  * Outboard gear in the rack, on the master: a tape echo with a spring reverb (fed by throws from
@@ -12,6 +13,9 @@ import { discard, flatFilter, ringOut } from './echoloop'
  *   deck A / B (post fader) ─► throw ─► tape echo ─► spring ─► return ─┐
  *   masterGain ─► weight (sub shelf, kill) ─► compressor … ◄────────────┘ (return goes in before the fader)
  */
+
+/** How loud the music of the decks is on the master: what the echoes returning there are held against. */
+export const airLevel = musicLevel(mixer.ctx, ...decks.map((d) => d.sendTap))
 
 export const DIVISIONS = [
   { id: '1/8', beats: 0.5 },
@@ -31,9 +35,11 @@ export interface OutboardState {
   tone: number // 0..1, dark to bright
   wobble: number // 0..1, tape wow and flutter
   spring: number // 0..1, spring reverb on the echo
+  springOn: boolean // the echo goes into the spring; HIT sounds the tank either way
   echoLevel: number // 0..1, return level
   throwing: { A: boolean; B: boolean }
   throwMode: 'bar' | 'hold' // THROW button: cuts the music into the echo until the next bar, or works while held
+  decay: DecayBars // bars the echo rings on after a THROW is let go
   send: { A: number; B: number } // 0..1, how much of each deck always feeds the echo (THROW = all of it)
   timeMode: 'sync' | 'manual' // echo time from the tempo of the music, or set by hand (TIME / TAP)
   manualTime: number // seconds, 0.05..2
@@ -145,6 +151,7 @@ class Outboard extends Store<OutboardState> {
   private springSend: GainNode
   private springIn: GainNode
   private returnGain: GainNode
+  private guard: GainNode // after LEVEL: holds the return near the music
   private springIr: AudioBuffer
   private loop!: { out: GainNode; springOut: GainNode; nodes: AudioNode[] }
   // weight
@@ -161,9 +168,11 @@ class Outboard extends Store<OutboardState> {
       tone: clamp(s.tone ?? 0.45, 0, 1),
       wobble: clamp(s.wobble ?? 0.35, 0, 1),
       spring: clamp(s.spring ?? 0.4, 0, 1),
+      springOn: s.springOn !== false,
       echoLevel: clamp(s.echoLevel ?? 0.8, 0, 1),
       throwing: { A: false, B: false },
       throwMode: s.throwMode === 'hold' ? 'hold' : 'bar',
+      decay: decayBars(s.decay),
       send: { A: clamp(s.send?.A ?? 0, 0, 1), B: clamp(s.send?.B ?? 0, 0, 1) },
       timeMode: s.timeMode === 'manual' ? 'manual' : 'sync',
       manualTime: clamp(s.manualTime ?? 0.375, 0.05, 2),
@@ -211,7 +220,11 @@ class Outboard extends Store<OutboardState> {
     this.springSend = ctx.createGain()
     this.springIn = ctx.createGain()
     this.springIr = springImpulse(ctx)
-    this.returnGain.connect(mixer.fxReturn)
+    this.guard = guardEcho(ctx, this.returnGain, mixer.fxReturn, {
+      music: airLevel,
+      scale: () => mixer.fxReturn.gain.value,
+      over: () => (this.narrow ? RUNAWAY_OVER : ECHO_OVER),
+    })
     this.buildEcho()
 
     // Weight: sub shelf and a bass kill, between the master fader and the compressor.
@@ -233,7 +246,10 @@ class Outboard extends Store<OutboardState> {
 
     this.apply()
     // The echo follows the tempo of what is playing.
-    window.setInterval(() => this.pushTempo(), 400)
+    window.setInterval(() => {
+      this.pushTempo()
+      this.watchRunaway()
+    }, 400)
     // The last deck stopping (or the first one starting) changes how much the echo may repeat.
     let was = playing()
     decks.forEach((d) =>
@@ -280,6 +296,7 @@ class Outboard extends Store<OutboardState> {
 
   /** The echo emptied: what was ringing in the delay line and the spring is gone. */
   private flushEcho(): void {
+    this.openLoop()
     const old = this.loop
     this.echoIn.disconnect()
     this.springSend.disconnect()
@@ -293,11 +310,89 @@ class Outboard extends Store<OutboardState> {
   }
 
   private pushFeedback(timeConstant = 0.03): void {
-    this.feedbackGain.gain.setTargetAtTime(ringOut(this.state.feedback, playing()), mixer.ctx.currentTime, timeConstant)
+    const knob = ringOut(this.state.feedback, playing()) * this.band().makeup
+    this.feedbackGain.gain.setTargetAtTime(this.tail === null ? knob : Math.min(knob, this.tail), mixer.ctx.currentTime, timeConstant)
+  }
+
+  private runawaySince: number | null = null // since when the echo has been feeding on itself
+  private narrow = false // and whether it has by now filtered itself down
+
+  /** The loop's filters: as TONE has them, or closed to a middle band. */
+  private band(): { highpass: number; lowpass: number; makeup: number } {
+    const lowpass = 700 * Math.pow(9000 / 700, this.state.tone)
+    return this.narrow ? narrowBand(140, lowpass) : { highpass: 140, lowpass, makeup: 1 }
+  }
+
+  private tuneLoop(timeConstant = 0.03): void {
+    const band = this.band()
+    const now = mixer.ctx.currentTime
+    this.toneFilter.frequency.setTargetAtTime(band.lowpass, now, timeConstant)
+    this.lowCut.frequency.setTargetAtTime(band.highpass, now, timeConstant)
+  }
+
+  /**
+   * FEEDBACK at 100% or more keeps singing, but not wide open: after DECAY bars it filters itself down,
+   * slowly, and sits under the music. Below 100% it opens up again.
+   */
+  private watchRunaway(): void {
+    if (this.tail !== null || this.damping) return // a tail being closed keeps its colour while it ends
+    const running = ringOut(this.state.feedback, playing()) >= 1
+    const now = mixer.ctx.currentTime
+    if (!running) this.runawaySince = null
+    else this.runawaySince ??= now
+    const beat = 60 / liveBpm()
+    const narrow = this.runawaySince !== null && now - this.runawaySince >= decaySeconds(this.state.decay, beat)
+    if (narrow === this.narrow) return
+    this.narrow = narrow
+    const glide = narrow ? beat * 2.4 : 0.3 // closes over a couple of bars, opens quickly
+    this.tuneLoop(glide)
+    this.pushFeedback(glide)
+  }
+
+  /** Something new thrown in: the echo is wide open again and its bars count from here. */
+  private openLoop(): void {
+    this.runawaySince = null
+    if (!this.narrow) return
+    this.narrow = false
+    this.tuneLoop(0.05)
+  }
+
+  private tail: number | null = null // the feedback while a THROW that was let go is ending
+  private tailTimer = 0
+
+  /** A THROW let go (the last one still held): its echo ends within DECAY, FEEDBACK knob untouched. */
+  private endThrownEcho(): void {
+    if (this.state.throwing.A || this.state.throwing.B) return
+    const seconds = decaySeconds(this.state.decay, 60 / liveBpm())
+    this.clearTail()
+    this.tail = letGoFeedback(this.state.feedback, this.echoTime, seconds)
+    this.pushFeedback(0.1)
+    this.tailTimer = window.setTimeout(
+      () => {
+        this.tail = null
+        this.backToKnob()
+      },
+      (seconds + 1) * 1000,
+    )
+  }
+
+  private clearTail(): void {
+    window.clearTimeout(this.tailTimer)
+    this.tail = null
+  }
+
+  /**
+   * FEEDBACK back where the knob is, after a tail was taken down. At 100% or more, what little is left in
+   * the loop would grow again: with nothing feeding the echo, it is emptied first.
+   */
+  private backToKnob(): void {
+    const { feedback, send, throwing } = this.state
+    if (feedback >= 1 && !send.A && !send.B && !throwing.A && !throwing.B) this.flushEcho()
+    else this.pushFeedback(0.3)
   }
 
   private persist(): void {
-    const { division, feedback, tone, wobble, spring, echoLevel, weight, weightHz, units, send, timeMode, manualTime, page, pageOf, throwMode } =
+    const { decay, division, feedback, tone, wobble, spring, springOn, echoLevel, weight, weightHz, units, send, timeMode, manualTime, page, pageOf, throwMode } =
       this.state
     try {
       localStorage.setItem(
@@ -308,6 +403,8 @@ class Outboard extends Store<OutboardState> {
           tone,
           wobble,
           spring,
+          springOn,
+          decay,
           echoLevel,
           weight,
           weightHz,
@@ -323,6 +420,11 @@ class Outboard extends Store<OutboardState> {
     } catch {
       /* not remembered */
     }
+  }
+
+  /** The echo's return as the master receives it (after LEVEL and the guard), for its meter. */
+  get meterNode(): AudioNode {
+    return this.guard
   }
 
   /** Delay time for the chosen division at the live tempo, in seconds. */
@@ -344,9 +446,9 @@ class Outboard extends Store<OutboardState> {
     const to = (p: AudioParam, v: number, tc = 0.03) => p.setTargetAtTime(v, now, tc)
     this.pushTempo()
     this.pushFeedback()
-    to(this.toneFilter.frequency, 700 * Math.pow(9000 / 700, s.tone))
+    this.tuneLoop()
     to(this.wowDepth.gain, 0.0004 + s.wobble * 0.0035)
-    to(this.springSend.gain, s.spring * 1.4)
+    to(this.springSend.gain, s.springOn ? s.spring * 1.4 : 0)
     to(this.returnGain.gain, s.echoLevel)
     // PESO lives on the mixer now: always in the chain (0 = flat).
     to(this.shelf.frequency, s.weightHz)
@@ -375,7 +477,11 @@ class Outboard extends Store<OutboardState> {
    * bar. Pressed again before that: back at once. In 'hold' mode it throws while held.
    */
   throwPress(deck: 'A' | 'B', down: boolean): void {
-    if (this.state.throwMode === 'hold') return this.throw(deck, down)
+    if (this.state.throwMode === 'hold') {
+      this.throw(deck, down)
+      if (!down) this.endThrownEcho()
+      return
+    }
     if (!down) return
     if (this.barThrow[deck].length) return this.endBarThrow(deck)
     const d = decks.find((x) => x.name === deck)
@@ -402,11 +508,19 @@ class Outboard extends Store<OutboardState> {
     this.barThrow[deck] = []
     if (now) decks.find((x) => x.name === deck)?.throwMute(false)
     this.throw(deck, false)
+    this.endThrownEcho()
   }
 
   /** Throw a deck into the echo (held); let go and the repeats carry on by themselves. */
   throw(deck: 'A' | 'B', on: boolean): void {
     mixer.resume()
+    // Thrown again: the echo gets all its FEEDBACK back, wide open.
+    if (on) {
+      const changed = this.tail !== null || this.narrow
+      this.clearTail()
+      this.openLoop()
+      if (changed && !this.damping) this.pushFeedback(0.01)
+    }
     const send = this.sends[deck].gain
     send.setTargetAtTime(on ? 1 : this.state.send[deck], mixer.ctx.currentTime, on ? 0.005 : 0.02)
     this.set({ throwing: { ...this.state.throwing, [deck]: on } })
@@ -426,6 +540,7 @@ class Outboard extends Store<OutboardState> {
     this.dropTimers = []
     window.clearTimeout(this.dampTimer)
     this.damping = false
+    this.clearTail()
     const now = mixer.ctx.currentTime
     for (const send of Object.values(this.sends)) {
       send.gain.cancelScheduledValues(now)
@@ -441,6 +556,7 @@ class Outboard extends Store<OutboardState> {
    * back where the DJ left it. Used at the end of ECO OUT so the old tune does not keep echoing.
    */
   damp(seconds: number): void {
+    this.clearTail()
     const now = mixer.ctx.currentTime
     const g = this.feedbackGain.gain
     g.cancelScheduledValues(now)
@@ -452,13 +568,13 @@ class Outboard extends Store<OutboardState> {
       () => {
         this.damping = false
         this.feedbackGain.gain.cancelScheduledValues(mixer.ctx.currentTime)
-        this.pushFeedback(0.3)
+        this.backToKnob()
       },
       (seconds + 2.5) * 1000,
     )
   }
 
-  /** Kick the spring tank: the crash a dub engineer gets by hitting the reverb. */
+  /** HIT: strikes the spring tank, the crash a dub engineer gets by hitting the reverb. */
   crash(): void {
     mixer.resume()
     const ctx = mixer.ctx

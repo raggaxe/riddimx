@@ -16,7 +16,7 @@ export interface Voice {
 export type DropStyle = 'limpo' | 'mc' | 'megafone' | 'gigante' | 'dub' | 'radio'
 
 /** Each style is a starting point for every knob; the knobs then take it anywhere. */
-export const STYLES: { id: DropStyle; label: string; hint: string; set: Omit<DropOptions, 'style' | 'sfx' | 'sfxAt'> }[] = [
+export const STYLES: { id: DropStyle; label: string; hint: string; set: Omit<DropOptions, 'style' | 'sfx' | 'sfxAt' | 'sfxLevel'> }[] = [
   {
     id: 'mc',
     label: 'MC',
@@ -65,6 +65,7 @@ export interface DropOptions {
   bass: number // -1..1, thin to heavy
   sfx: string // sound-system effect played with it, '' = none
   sfxAt: 'start' | 'end'
+  sfxLevel?: number // 0..1, how loud that effect is under the voice (drops kept without it: 0.8)
 }
 
 export const SUGGESTIONS = [
@@ -298,7 +299,7 @@ export async function render(voice: AudioBuffer, o: DropOptions): Promise<AudioB
     const f = ctx.createBufferSource()
     f.buffer = fx
     const level = ctx.createGain()
-    level.gain.value = 0.8
+    level.gain.value = o.sfxLevel ?? 0.8
     f.connect(level).connect(ctx.destination)
     f.start(o.sfxAt === 'start' ? 0 : start + voiceLength * 0.85)
   }

@@ -14,9 +14,9 @@ To bring it back: better alignment (word-level timing from the transcription, fo
 
 Switch: `AUTO_DUB_ON` in `src/components/Rack.tsx`. The engine (`src/engine/autodub.ts`) still works from the MIDI / keyboard mapping. Hidden in November 2026 to give the Dub Box the whole DUB FX row.
 
-## FX key on the DUB page
+## FX key of the Dub Box
 
-Taken off the DUB page in December 2026 (FIRE 2 has its place): throwing a sound effect into more echo was hard to use live. Not decided yet whether it comes back. The throw itself (`dubBox.throw` in `src/engine/dubbox.ts`) is still the FX key of the Dub Box tab.
+Switch: `FEATURES.dubFx` in `src/ui.ts`. Hidden everywhere in December 2026 (DUB page first, then the Dub Box tab and the phone's THROW): a second effect over FIRE is not wanted. The throw itself (`dubBox.throw` in `src/engine/dubbox.ts`) still works from the MIDI / gamepad mapping.
 
 ## Third-party VST3 plugins
 

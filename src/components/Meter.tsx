@@ -6,9 +6,9 @@ const toHeight = (peak: number): number => (peak > 0 ? Math.min(1, Math.max(0, (
 
 /**
  * Segmented peak meter, in quiet greys; only the top segment warms up near the limit.
- * `stereo` shows left and right side by side (the master).
+ * `stereo` shows left and right side by side (the master); `across` lays one bar on its side (the mic).
  */
-export function Meter({ node, label, stereo = false }: { node: AudioNode; label: string; stereo?: boolean }) {
+export function Meter({ node, label, stereo = false, across = false }: { node: AudioNode; label: string; stereo?: boolean; across?: boolean }) {
   const covers = useRef<(HTMLDivElement | null)[]>([])
   const box = useRef<HTMLDivElement>(null)
 
@@ -43,7 +43,7 @@ export function Meter({ node, label, stereo = false }: { node: AudioNode; label:
         const target = toHeight(peak)
         level[i] = target > level[i] ? target : level[i] * 0.93
         const cover = covers.current[i]
-        if (cover) cover.style.transform = `scaleY(${1 - level[i]})`
+        if (cover) cover.style.transform = `${across ? 'scaleX' : 'scaleY'}(${1 - level[i]})`
       })
       box.current?.classList.toggle('clip', now < hotUntil)
     }
@@ -55,10 +55,10 @@ export function Meter({ node, label, stereo = false }: { node: AudioNode; label:
         splitter.disconnect()
       } else analysers.forEach((a) => node.disconnect(a))
     }
-  }, [node, stereo])
+  }, [node, stereo, across])
 
   return (
-    <div className={'meter' + (stereo ? ' stereo' : '')} ref={box} role="img" aria-label={label}>
+    <div className={'meter' + (stereo ? ' stereo' : '') + (across ? ' across' : '')} ref={box} role="img" aria-label={label}>
       {Array.from({ length: stereo ? 2 : 1 }, (_, i) => (
         <div key={i} className="meter-bar" title={stereo ? (i === 0 ? 'Left' : 'Right') : undefined}>
           <div className="meter-cover" ref={(el) => (covers.current[i] = el)} />

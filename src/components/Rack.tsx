@@ -8,6 +8,8 @@ import { ui } from '../ui'
 import { Knob } from './Knob'
 import { DubBoxStrip } from './MixerView'
 import { MixSection } from './MasterStrip'
+import { Meter } from './Meter'
+import { DecayKeys } from './DecayKeys'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -36,70 +38,73 @@ export function EchoUnit() {
       <MixSection title="Throw" className="echo-throw">
         <div className="echo-throws">
           {(['A', 'B'] as const).map((d) => (
-            <button
-              key={d}
-              className={'ru-throw ' + d.toLowerCase() + (o.throwing[d] ? ' on' : '')}
-              {...hold(d)}
-              title={
-                o.throwMode === 'bar'
-                  ? 'Press: deck ' + d + ' drops out, its last beat rings in the echo, the music is back on the one of the next bar. Press again: back now'
-                  : 'Hold: deck ' + d + ' goes into the echo; let go and the repeats carry on'
-              }
-            >
-              THROW {d}
-            </button>
+            <div key={d} className={'echo-throwline ' + d.toLowerCase()}>
+              <button
+                className={'ru-throw ' + d.toLowerCase() + (o.throwing[d] ? ' on' : '')}
+                {...hold(d)}
+                title={
+                  o.throwMode === 'bar'
+                    ? 'Press: deck ' + d + ' drops out, its last beat rings in the echo, the music is back on the one of the next bar. Press again: back now'
+                    : 'Hold: deck ' + d + ' goes into the echo; let go and the repeats end within DECAY'
+                }
+              >
+                THROW {d}
+              </button>
+              <Knob label={'SEND ' + d} value={o.send[d]} min={0} max={1} reset={0} format={pct} onChange={(v) => outboard.setSend(d, v)} />
+            </div>
           ))}
         </div>
-        <div className="seg echo-mode" role="radiogroup" aria-label="THROW mode">
-          <button
-            role="radio"
-            aria-checked={o.throwMode === 'bar'}
-            className={o.throwMode === 'bar' ? 'on' : ''}
-            onClick={() => outboard.setThrowMode('bar')}
-            title="One press: the music stops, the echo rings, the music returns on the next bar"
-          >
-            TO BAR
-          </button>
-          <button
-            role="radio"
-            aria-checked={o.throwMode === 'hold'}
-            className={o.throwMode === 'hold' ? 'on' : ''}
-            onClick={() => outboard.setThrowMode('hold')}
-            title="Works while held; the music keeps playing under the echo"
-          >
-            HOLD
-          </button>
-        </div>
-        <Knob label="SEND A" value={o.send.A} min={0} max={1} reset={0} format={pct} onChange={(v) => outboard.setSend('A', v)} />
-        <Knob label="SEND B" value={o.send.B} min={0} max={1} reset={0} format={pct} onChange={(v) => outboard.setSend('B', v)} />
       </MixSection>
-      <MixSection title={manual ? 'Time · by hand' : 'Time · follows the music'} className="echo-time">
-        <select
-          className="ru-select"
-          value={o.division}
-          aria-label="Echo time"
-          title="Echo time from the beat of the music"
-          onChange={(e) => {
-            outboard.update({ division: e.target.value as Division })
-            outboard.syncTime()
-          }}
-        >
-          {DIVISIONS.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.id}
-            </option>
-          ))}
-        </select>
-        <button
-          className={'ru-tap' + (manual ? ' on' : '')}
-          onClick={() => outboard.tap()}
-          onDoubleClick={() => outboard.syncTime()}
-          title="Tap 2 or more times at the tempo you want. Double-click: follow the music again"
-        >
-          TAP · {Math.round(outboard.echoTime * 1000)} ms
-        </button>
+      <MixSection title="Time" note={manual ? 'by hand' : 'follows the music'} className="echo-time">
+        <div className="echo-tapcol">
+          <select
+            className="ru-select"
+            value={o.division}
+            aria-label="Echo time"
+            title="Echo time from the beat of the music"
+            onChange={(e) => {
+              outboard.update({ division: e.target.value as Division })
+              outboard.syncTime()
+            }}
+          >
+            {DIVISIONS.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.id}
+              </option>
+            ))}
+          </select>
+          <button
+            className={'ru-tap' + (manual ? ' on' : '')}
+            onClick={() => outboard.tap()}
+            onDoubleClick={() => outboard.syncTime()}
+            title="Tap 2 or more times at the tempo you want. Double-click: follow the music again"
+          >
+            TAP · {Math.round(outboard.echoTime * 1000)} ms
+          </button>
+          <div className="seg echo-mode" role="radiogroup" aria-label="THROW mode">
+            <button
+              role="radio"
+              aria-checked={o.throwMode === 'bar'}
+              className={o.throwMode === 'bar' ? 'on' : ''}
+              onClick={() => outboard.setThrowMode('bar')}
+              title="THROW, one press: the music stops, the echo rings, the music returns on the next bar"
+            >
+              TO BAR
+            </button>
+            <button
+              role="radio"
+              aria-checked={o.throwMode === 'hold'}
+              className={o.throwMode === 'hold' ? 'on' : ''}
+              onClick={() => outboard.setThrowMode('hold')}
+              title="THROW works while held; the music keeps playing under the echo"
+            >
+              HOLD
+            </button>
+          </div>
+        </div>
         <Knob
           label="TIME"
+          origin={0.05}
           value={outboard.echoTime}
           min={0.05}
           max={2}
@@ -111,6 +116,7 @@ export function EchoUnit() {
       <MixSection title="Tape" className="echo-tape">
         <Knob
           label="FEEDBACK"
+          origin={0}
           value={o.feedback}
           min={0}
           max={1.1}
@@ -129,6 +135,7 @@ export function EchoUnit() {
         />
         <Knob
           label="WEAR"
+          origin={0}
           value={o.wobble}
           min={0}
           max={1}
@@ -136,16 +143,44 @@ export function EchoUnit() {
           format={pct}
           onChange={(v) => outboard.update({ wobble: v })}
         />
+        <div className="echo-decay">
+          <span>DECAY</span>
+          <DecayKeys
+            of="echo"
+            className="seg echo-mode"
+            value={o.decay}
+            onChange={(decay) => outboard.update({ decay })}
+            title="After THROW is let go, the repeats end within these bars (2× doubles them). With FEEDBACK at 100% or more the echo keeps singing and filters itself after them"
+          />
+        </div>
       </MixSection>
       <MixSection title="Spring" className="echo-spring">
-        <Knob label="SPRING" value={o.spring} min={0} max={1} reset={0.4} format={pct} onChange={(v) => outboard.update({ spring: v })} />
-        <button className="ru-crash" onClick={() => outboard.crash()} title="Kick the spring: the crash of the spring reverb">
-          KICK
-        </button>
+        <Knob label="SPRING" origin={0} value={o.spring} min={0} max={1} reset={0.4} format={pct} onChange={(v) => outboard.update({ spring: v })} />
+        <div className="echo-springkeys">
+          <button
+            className={'ru-springon' + (o.springOn ? ' on' : '')}
+            aria-pressed={o.springOn}
+            onClick={() => outboard.update({ springOn: !o.springOn })}
+            title={o.springOn ? 'The echo goes through the spring. Click to take the spring off' : 'The spring is off the echo. Click to put it back'}
+          >
+            ON
+          </button>
+          <button className="ru-crash" onClick={() => outboard.crash()} title="HIT: strike the spring, the crash of the spring reverb (sounds even with the spring off the echo)">
+            HIT
+          </button>
+        </div>
       </MixSection>
       <MixSection title="Output" className="echo-out">
+        <div className="echo-vu">
+          <span aria-hidden="true">
+            <i>L</i>
+            <i>R</i>
+          </span>
+          <Meter node={outboard.meterNode} label="Tape echo output" stereo />
+        </div>
         <Knob
           label="LEVEL"
+          origin={0}
           value={o.echoLevel}
           min={0}
           max={1}

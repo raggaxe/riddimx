@@ -23,21 +23,27 @@ const bandDb = (v: number) => (v < 0.02 ? '−∞' : (20 * Math.log10(v) > 0 ? '
  */
 export function MixSection({
   title,
+  note,
   className = '',
   more,
   moreLabel,
   children,
 }: {
   title: string
+  /** A few smaller words after the title. */
+  note?: string
   className?: string
   more?: (e: React.MouseEvent) => void
   moreLabel?: string
   children: ReactNode
 }) {
   return (
-    <section className={'mx-sec ' + className} aria-label={title}>
+    <section className={'mx-sec ' + className} aria-label={note ? title + ', ' + note : title}>
       <header className="mx-sec-head">
-        <span>{title}</span>
+        <span>
+          {title}
+          {note && <small> – {note}</small>}
+        </span>
         {more && (
           <button className="mx-sec-more" aria-label={moreLabel} title={moreLabel} onClick={more}>
             <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">

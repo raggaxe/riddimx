@@ -67,6 +67,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
   const [zoom, setZoom] = useState(false) // close-up around the selection, to place its edges by hand
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<number | null>(null)
+  const gave = useRef(false) // a piece is on the desk because of this picker
   const stemsReady = onDeck ? s.aiStems === 'ready' : !!track?.stems
   const source = onDeck
     ? deck.clipSource(stemsReady ? part : 'full')
@@ -145,8 +146,15 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
 
   // A new selection, or a new source, gives a new piece.
   useEffect(() => {
-    if (!source || !sel || sel[1] - sel[0] < 0.15) return onClip(null, '')
-    const timer = window.setTimeout(() => onClip(cut(source, sel[0], sel[1]), title), 150)
+    if (!source || !sel || sel[1] - sel[0] < 0.15) {
+      if (gave.current) onClip(null, '')
+      gave.current = false
+      return
+    }
+    const timer = window.setTimeout(() => {
+      gave.current = true
+      onClip(cut(source, sel[0], sel[1]), title)
+    }, 150)
     return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, sel])

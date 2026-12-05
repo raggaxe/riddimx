@@ -333,7 +333,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('vx:stems-available', () => true)
   setupMusicFolder({ app, dialog, ipcMain, win })
   setupDownloads({ app, ipcMain, net, shell, win })
-  setupSounds({ dialog, ipcMain, win })
+  setupSounds({ dialog, ipcMain, shell, win })
   // New versions from GitHub: checked, downloaded and installed when the DJ restarts (see updater.cjs).
   const updater = setupUpdater(win)
   ipcMain.handle('vx:update-state', (event) => (event.sender === win.webContents ? updater.state() : null))

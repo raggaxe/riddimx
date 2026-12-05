@@ -2,8 +2,9 @@ import { Store, clamp } from '../store'
 import { mixer } from './mixer'
 import { decks } from './deck'
 import { STEMS, type Stem } from './stems'
-import { liveDeck } from './outboard'
-import { discard, flatFilter, loopCeiling, ringOut } from './echoloop'
+import { airLevel, liveDeck } from './outboard'
+import { ECHO_OVER, RUNAWAY_OVER, guardEcho } from './echoguard'
+import { decaySeconds, discard, flatFilter, loopCeiling, narrowBand, ringOut } from './echoloop'
 
 /**
  * Plugin tab: two AUX buses. Each stem of each deck (vocal, instruments, bass, kick, hats) can be sent
@@ -60,7 +61,18 @@ export interface AuxState {
   ret: number // 0..1, return level into the master
 }
 
+/**
+ * FX ALL: the AUX one channel's fader works together. `shape` is each send as a part of the loudest in
+ * the group: moving the fader keeps those parts, so the balance set on the knobs comes back with it.
+ */
+export interface FxLink {
+  on: boolean[]
+  shape: number[]
+}
+
 export interface PluginState {
+  /** link[deck][stem] */
+  link: Record<'A' | 'B', Record<Stem, FxLink>>
   aux: AuxState[]
   /** send[aux][deck][stem], 0..1 */
   send: Record<'A' | 'B', Record<Stem, number>>[]
@@ -119,6 +131,40 @@ export const DUB_SCENES: {
 const LS = 'vx_plugin'
 const zero = (): Record<Stem, number> => Object.fromEntries(STEMS.map((s) => [s, 0])) as Record<Stem, number>
 
+const noLink = (): FxLink => ({ on: DEFAULT_AUX.map(() => false), shape: DEFAULT_AUX.map(() => 1) })
+
+function restoreLink(saved: PluginState['link'] | undefined): PluginState['link'] {
+  const deck = (d: 'A' | 'B') =>
+    Object.fromEntries(
+      STEMS.map((st) => {
+        const x = saved?.[d]?.[st]
+        const clean = noLink()
+        return [st, { on: clean.on.map((_, i) => !!x?.on?.[i]), shape: clean.shape.map((v, i) => clamp(x?.shape?.[i] ?? v, 0, 1)) }]
+      }),
+    ) as Record<Stem, FxLink>
+  return { A: deck('A'), B: deck('B') }
+}
+
+/** The loudest send of a channel's group (what its FX ALL fader shows); 0 with nothing in the group. */
+export const linkTop = (link: FxLink, send: (i: number) => number): number => link.on.reduce((top, on, i) => (on ? Math.max(top, send(i)) : top), 0)
+
+/**
+ * The AUX a channel's FX ALL fader works: those picked on its numbers. With none picked yet, every AUX
+ * the channel already sends to, else `fallback` (the one shown between the decks), so a fader never
+ * moves without doing anything.
+ */
+export function faderGroup(link: FxLink, send: (i: number) => number, fallback: number): boolean[] {
+  if (link.on.some(Boolean)) return link.on
+  const fed = link.on.map((_, i) => send(i) > 0)
+  return fed.some(Boolean) ? fed : link.on.map((_, i) => i === fallback)
+}
+
+/** The parts read again from the sends as they are; with the whole group at zero they stay as given. */
+function shaped(link: FxLink, send: (i: number) => number, whenSilent: number[]): FxLink {
+  const top = linkTop(link, send)
+  return { on: link.on, shape: top > 0 ? link.shape.map((v, i) => (link.on[i] ? send(i) / top : v)) : whenSilent }
+}
+
 function saved(): Partial<PluginState> {
   try {
     return JSON.parse(localStorage.getItem(LS) || '{}')
@@ -142,6 +188,7 @@ interface Unit {
   nodes: AudioNode[]
   lfo: OscillatorNode | null
   set: (s: AuxState) => void
+  narrow?: boolean // a runaway dub echo that has filtered itself down
 }
 
 /** Whether any deck is playing: an echo that can run away only does so while there is music. */
@@ -159,7 +206,12 @@ class Aux {
   constructor(private ctx: AudioContext) {
     this.input = ctx.createGain()
     this.ret = ctx.createGain()
-    this.ret.connect(mixer.fxReturn)
+    // Echoes and delays are held near the music; the other effects go straight through.
+    guardEcho(ctx, this.ret, mixer.fxReturn, {
+      music: airLevel,
+      scale: () => mixer.fxReturn.gain.value,
+      over: () => (this.unit?.fx === 'dubecho' || this.unit?.fx === 'delay' ? (this.unit.narrow ? RUNAWAY_OVER : ECHO_OVER) : null),
+    })
     // A silent way out that is always there: the sends keep being computed while the AUX is empty or
     // bypassed, so the desk can show what the AI is doing to them.
     const mute = ctx.createGain()
@@ -269,10 +321,21 @@ class Aux {
       delay.connect(hp).connect(lp).connect(fb).connect(tape).connect(delay)
       unit.nodes = [delay, hp, lp, fb, tape, wow]
       delay.delayTime.value = Math.min(3.9, beatSeconds() * DUB_BEATS[1])
+      let since: number | null = null // since when it has been feeding on itself
       unit.set = (s) => {
         to(delay.delayTime, Math.min(3.9, beatSeconds() * DUB_BEATS[pick(s.a, 6)]))
         // Unity at about 3 o'clock; at the top each pass gives 1.2, which the ceiling holds steady.
-        to(fb.gain, ringOut(s.b * 1.2, playing()))
+        const feedback = ringOut(s.b * 1.2, playing())
+        const now = ctx.currentTime
+        if (feedback < 1) since = null
+        else since ??= now
+        // After two bars of singing it filters itself down to a middle band.
+        unit.narrow = since !== null && now - since >= decaySeconds(2, beatSeconds())
+        const band = unit.narrow ? narrowBand(280, 2600) : { highpass: 280, lowpass: 2600, makeup: 1 }
+        const glide = unit.narrow ? beatSeconds() * 2.4 : 0.1
+        hp.frequency.setTargetAtTime(band.highpass, now, glide)
+        lp.frequency.setTargetAtTime(band.lowpass, now, glide)
+        fb.gain.setTargetAtTime(feedback * band.makeup, now, unit.narrow ? glide : 0.03)
       }
     } else if (fx === 'spring' || fx === 'plate') {
       const pre = ctx.createDelay(0.1)
@@ -432,14 +495,14 @@ class Plugin extends Store<PluginState> {
           send: send.map((x, i) => ({ A: { ...x.A, ...(base!.send[i]?.A ?? {}) }, B: { ...x.B, ...(base!.send[i]?.B ?? {}) } })),
         }
       : null
-    super({ aux, send, scene, sceneBase: fullBase })
+    super({ aux, send, scene, sceneBase: fullBase, link: restoreLink(s.link) })
     this.units = aux.map(() => new Aux(mixer.ctx))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
     this.units.forEach((u, i) => u.apply(aux[i]))
     this.pushSends()
     if (migrate) this.persist() // the Delay on AUX 4 is kept from now on
-    // A synced delay follows the tempo of what is on air.
-    window.setInterval(() => this.applyEchoes(), 2000)
+    // A synced delay follows the tempo of what is on air; a runaway dub echo is watched here too.
+    window.setInterval(() => this.applyEchoes(), 500)
     // The last deck stopping (or the first one starting) changes how much the echoes may repeat.
     let was = playing()
     decks.forEach((d) =>
@@ -473,9 +536,46 @@ class Plugin extends Store<PluginState> {
 
   setSend(i: number, deck: 'A' | 'B', stem: Stem, v: number): void {
     const send = this.state.send.map((x, k) => (k === i ? { ...x, [deck]: { ...x[deck], [stem]: clamp(v, 0, 1) } } : x))
-    this.set({ send })
+    // A knob moved by hand sets the balance the FX ALL fader keeps from here on.
+    const link = this.state.link[deck][stem]
+    this.set({ send, link: link.on[i] ? this.withLink(deck, stem, shaped(link, (k) => send[k][deck][stem], link.shape.map(() => 1))) : this.state.link })
     // The hand on the knob takes that send: a move the AI had on it (and its way back) is dropped.
     this.pushSend(i, deck, stem)
+    this.persist()
+  }
+
+  private withLink(deck: 'A' | 'B', stem: Stem, link: FxLink): PluginState['link'] {
+    return { ...this.state.link, [deck]: { ...this.state.link[deck], [stem]: link } }
+  }
+
+  /** Every channel's balance read again, after the sends changed all at once (a scene, CLEAR SENDS). */
+  private reshapeAll(send: PluginState['send']): PluginState['link'] {
+    const deck = (d: 'A' | 'B') =>
+      Object.fromEntries(STEMS.map((st) => [st, shaped(this.state.link[d][st], (i) => send[i][d][st], this.state.link[d][st].shape.map(() => 1))])) as Record<Stem, FxLink>
+    return { A: deck('A'), B: deck('B') }
+  }
+
+  /** FX ALL: puts an AUX in (or out of) a channel's group. The sound does not change. */
+  toggleLink(i: number, deck: 'A' | 'B', stem: Stem): void {
+    const was = this.state.link[deck][stem]
+    const next: FxLink = { on: was.on.map((v, k) => (k === i ? !v : v)), shape: was.shape.map((v, k) => (k === i ? 1 : v)) }
+    this.set({ link: this.withLink(deck, stem, shaped(next, (k) => this.state.send[k][deck][stem], next.shape)) })
+    this.persist()
+  }
+
+  /** FX ALL: the channel's fader. Moves every send of its group to `v` times its part. */
+  setFader(deck: 'A' | 'B', stem: Stem, v: number, fallback = 0): void {
+    let link = this.state.link[deck][stem]
+    if (!link.on.some(Boolean)) {
+      // The first move picks the group, and lights its numbers.
+      const now = (i: number) => this.state.send[i][deck][stem]
+      link = shaped({ on: faderGroup(link, now, fallback), shape: link.shape.map(() => 1) }, now, link.shape.map(() => 1))
+      this.set({ link: this.withLink(deck, stem, link) })
+    }
+    const value = clamp(v, 0, 1)
+    const send = this.state.send.map((x, i) => (link.on[i] ? { ...x, [deck]: { ...x[deck], [stem]: value * link.shape[i] } } : x))
+    this.set({ send })
+    link.on.forEach((on, i) => on && this.pushSend(i, deck, stem))
     this.persist()
   }
 
@@ -494,7 +594,7 @@ class Plugin extends Store<PluginState> {
       const both = { ...zero(), ...(scene.send[i] ?? {}) }
       return { A: { ...both }, B: { ...both } }
     })
-    this.set({ aux, send, scene: id, sceneBase: base })
+    this.set({ aux, send, scene: id, sceneBase: base, link: this.reshapeAll(send) })
     aux.forEach((a, i) => this.units[i].apply(a))
     this.pushSends()
     this.persist()
@@ -505,7 +605,7 @@ class Plugin extends Store<PluginState> {
     const base = this.state.sceneBase
     if (!base) return void (this.state.scene && this.set({ scene: null }))
     const aux = this.keepBypass(base.aux)
-    this.set({ aux, send: base.send, scene: null, sceneBase: null })
+    this.set({ aux, send: base.send, scene: null, sceneBase: null, link: this.reshapeAll(base.send) })
     aux.forEach((a, i) => this.units[i].apply(a))
     this.pushSends()
     this.persist()
@@ -571,7 +671,7 @@ class Plugin extends Store<PluginState> {
   /** Every send of one AUX back to zero. */
   clearSends(i: number): void {
     const send = this.state.send.map((x, k) => (k === i ? { A: zero(), B: zero() } : x))
-    this.set({ send })
+    this.set({ send, link: this.reshapeAll(send) })
     this.pushSends()
     this.persist()
   }

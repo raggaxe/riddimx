@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { mixer } from '../engine/mixer'
 import { isolator } from '../engine/isolator'
 import { deckA, deckB, type Deck } from '../engine/deck'
-import { LUFS_TARGET, masterLoudness } from '../engine/loudness'
 import { useStore } from '../store'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { EnginePanel, GearIcon } from './EnginePanel'
-import { MasterPanel } from './MasterPanel'
+import { LufsReadout, MasterPanel } from './MasterPanel'
 import logo from '../assets/riddimx-x.svg'
 
 /**
@@ -103,33 +102,6 @@ export function DeckChannel({ deck }: { deck: Deck }) {
   )
 }
 
-/** Live loudness of the master, against the AUTO LUFS target (updated ten times a second). */
-function LufsReadout() {
-  const value = useRef<HTMLElement>(null)
-  useEffect(() => {
-    const meter = masterLoudness(mixer.ctx, mixer.masterOut)
-    const stop = meter.watch()
-    const t = window.setInterval(() => {
-      const v = meter.value
-      if (value.current) {
-        value.current.textContent = v === null ? '—' : v.toFixed(1)
-        value.current.classList.toggle('far', v !== null && Math.abs(v - LUFS_TARGET) > 3)
-      }
-    }, 100)
-    return () => {
-      window.clearInterval(t)
-      stop()
-    }
-  }, [])
-  return (
-    <div className="md-lufs" title="Live loudness of the master (last 3 s)">
-      <small>LUFS</small>
-      <b ref={value}>—</b>
-      <em>TARGET {LUFS_TARGET.toFixed(1)}</em>
-    </div>
-  )
-}
-
 /** The master: isolator (with KILLs), the L / R meters, the master fader, loudness and AUTO LEVEL. */
 function MasterChannel() {
   const m = useStore(mixer)
@@ -217,7 +189,7 @@ function MasterChannel() {
       {dyn && (
         <EnginePanel anchor={gear.current} title="MASTER DYNAMICS" tag={<span className="engine-tag">AUTO COMP · AUTO LIMIT · loudness · isolator</span>} onClose={() => setDyn(false)} width={940} id="master_dynamics">
           <div className="md-dynpanel">
-            <MasterPanel />
+            <MasterPanel compact />
           </div>
         </EnginePanel>
       )}

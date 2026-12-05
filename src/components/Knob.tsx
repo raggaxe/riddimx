@@ -3,6 +3,8 @@ import { clamp } from '../store'
 
 interface Props {
   label: string
+  /** Shown in the label's place (the label still names the dial): a key under the knob. */
+  tag?: React.ReactNode
   value: number
   min?: number
   max?: number
@@ -43,7 +45,7 @@ function arc(from: number, to: number): string {
  * Rotary control: drag vertically, double-click to reset, arrow keys for fine steps.
  * A thin ring shows how far it is from its resting point; while turned, the label shows the value.
  */
-export function Knob({ label, value, min = -1, max = 1, reset = 0, origin = reset, format, onChange }: Props) {
+export function Knob({ label, tag, value, min = -1, max = 1, reset = 0, origin = reset, format, onChange }: Props) {
   const drag = useRef<{ y: number; value: number } | null>(null)
   const [active, setActive] = useState(false)
   const span = max - min
@@ -105,7 +107,7 @@ export function Knob({ label, value, min = -1, max = 1, reset = 0, origin = rese
       </div>
       {/* The label always keeps its place; the value shows over it while turning, so nothing around moves. */}
       <span className={active && format ? 'reading' : ''}>
-        {label}
+        {tag ?? label}
         {active && format && <b className="knob-readout">{format(value)}</b>}
       </span>
     </div>

@@ -1,4 +1,5 @@
 import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, dubSettings, type DubSettings } from '../engine/dub'
+import { DECAY_BARS, decayBars } from '../engine/echoloop'
 import { useStore } from '../store'
 
 type Numeric = keyof typeof DUB_LIMITS
@@ -30,7 +31,7 @@ const CHOICES: [Choice<'dry'>, Choice<'release'>, Choice<'mode'>] = [
     key: 'release',
     label: 'On release',
     options: [
-      { value: 'ring', label: 'Keeps going' },
+      { value: 'ring', label: 'Rings for the decay, then ends' },
       { value: 'fade', label: 'Dies fast' },
     ],
   },
@@ -103,6 +104,16 @@ export function DubPanel() {
             </select>
           </label>
         ))}
+        <label className="pick" title={d.release === 'fade' ? 'Used when the echo rings on after release' : 'How long the echo is still heard after the button is let go'}>
+          <span>Decay</span>
+          <select value={d.decay} disabled={d.release === 'fade'} onChange={(e) => dubSettings.update({ decay: decayBars(Number(e.target.value)) })}>
+            {DECAY_BARS.map((n) => (
+              <option key={n} value={n}>
+                {n} {n === 1 ? 'bar' : 'bars'}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <p className="hint">
         Applies to the DUB button of both decks and to the controller. Changes also reach an echo that is already ringing. With no BPM, the echo time counts as 120 BPM.

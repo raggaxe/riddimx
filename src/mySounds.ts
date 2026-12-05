@@ -20,6 +20,7 @@ interface MySoundsState {
   missing: string[] // folders that are not there now (an unplugged drive, a renamed folder)
   sounds: MySound[]
   scanning: boolean
+  durations: Record<string, number> // by path, known once a sound has been listened to or loaded
 }
 
 const LS = 'vx_my_sound_folders'
@@ -58,7 +59,7 @@ class MySounds extends Store<MySoundsState> {
   readonly available = !!desktop?.soundsScan
 
   constructor() {
-    super({ folders: saved(), missing: [], sounds: [], scanning: false })
+    super({ folders: saved(), missing: [], sounds: [], scanning: false, durations: {} })
     if (this.available && this.state.folders.length) queueMicrotask(() => void this.scan())
   }
 
@@ -122,6 +123,7 @@ class MySounds extends Store<MySoundsState> {
 
   /** Listen to it (in the headphones, like the app's effects). */
   async preview(sound: MySound): Promise<void> {
+    if (!sampler.mayBrowse()) return
     let buffer = this.previews.get(sound.path)
     if (!buffer) {
       const file = await this.file(sound)
@@ -134,6 +136,7 @@ class MySounds extends Store<MySoundsState> {
       }
       if (this.previews.size > 40) this.previews.delete(this.previews.keys().next().value!)
       this.previews.set(sound.path, buffer)
+      this.note(sound.path, buffer.duration)
     }
     sampler.stopPreview()
     sampler.previewBuffer(buffer)
@@ -144,9 +147,47 @@ class MySounds extends Store<MySoundsState> {
     const sound = this.state.sounds.find((s) => s.path === path)
     if (!sound) return
     const file = await this.file(sound)
-    if (file && !(await sampler.load(index, file))) {
-      toast.error("Couldn't load the sound", '"' + sound.name + '" is damaged or not an audio format the app reads.', { key: 'my-sound' })
+    if (!file) return
+    if (await sampler.load(index, file)) this.note(path, sampler.get().pads[index].duration)
+    else toast.error("Couldn't load the sound", '"' + sound.name + '" is damaged or not an audio format the app reads.', { key: 'my-sound' })
+  }
+
+  private note(path: string, seconds: number): void {
+    this.set({ durations: { ...this.state.durations, [path]: seconds } })
+  }
+
+  /** The file gets a new name in its own folder. Pads that already hold the sound keep their copy. */
+  async rename(sound: MySound, name: string): Promise<void> {
+    const answer = await desktop?.soundsRename?.(sound.path, name)
+    const path = answer?.path
+    if (!path) {
+      toast.error(
+        "Couldn't rename the sound",
+        answer?.error === 'exists' ? 'There is already a file with that name in the folder.' : '"' + sound.name + '" was left as it was.',
+        { key: 'my-sound' },
+      )
+      return
     }
+    this.previews.delete(sound.path)
+    const sounds = this.state.sounds.map((s) => (s.path === sound.path ? { ...s, path, name: tidyName(path) } : s))
+    sounds.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
+    const seconds = this.state.durations[sound.path]
+    this.set({ sounds, durations: seconds ? { ...this.state.durations, [path]: seconds } : this.state.durations })
+  }
+
+  /** Moves the file to the Trash. Pads that already hold the sound keep their copy. */
+  async trash(sound: MySound): Promise<void> {
+    if (!(await desktop?.soundsTrash?.(sound.path))) {
+      toast.error("Couldn't delete the file", '"' + sound.name + '" could not be moved to the Trash.', { key: 'my-sound' })
+      return
+    }
+    this.previews.delete(sound.path)
+    this.set({ sounds: this.state.sounds.filter((s) => s.path !== sound.path) })
+    toast.info('Moved to the Trash', '"' + sound.name + '" can be brought back from there.', { key: 'my-sound' })
+  }
+
+  reveal(sound: MySound): void {
+    void desktop?.soundsReveal?.(sound.path)
   }
 }
 
