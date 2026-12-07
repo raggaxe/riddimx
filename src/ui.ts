@@ -2,7 +2,7 @@ import { Store, clamp } from './store'
 import { settings } from './settings'
 import { desktop } from './engine/ytremote'
 
-export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download'
+export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download' | 'roll'
 
 /** Pages of the Ajustes window (a modal over the app). */
 export type SettingsPage = 'geral' | 'decks' | 'audio' | 'midi' | 'contas' | 'celular' | 'ia'
@@ -139,7 +139,7 @@ function savedMode(): UiMode {
 }
 
 /** The centre of the stage shows one page at a time: the mixer, the Dub Box, the effects, the deck DUB echo or the tape echo. */
-export type Centre = 'mixer' | 'dub' | 'fx' | 'echo' | 'tape' | 'mic'
+export type Centre = 'mixer' | 'dub' | 'jam' | 'fx' | 'echo' | 'tape' | 'mic'
 const LS_CENTRE = 'vx_centre'
 /** Centre pages shown in Simple mode: the mixer, the Dub Box (FIRE) and each deck's effect. */
 export const SIMPLE_CENTRES: Centre[] = ['mixer', 'dub', 'fx']
@@ -148,7 +148,7 @@ function savedCentre(): Centre {
     // ?centre=dub opens that page (handy for links and screenshots).
     const c = new URLSearchParams(location.search).get('centre') ?? localStorage.getItem(LS_CENTRE)
     // DECK DUB is now on the DUB page (SETTINGS › DUB) and TAPE opens from each deck's THROW gear.
-    return c === 'dub' || c === 'fx' || c === 'mic' ? c : c === 'echo' ? 'dub' : c === 'aux' ? 'fx' : 'mixer'
+    return c === 'dub' || c === 'jam' || c === 'fx' || c === 'mic' ? c : c === 'echo' ? 'dub' : c === 'aux' ? 'fx' : 'mixer'
   } catch {
     return 'mixer'
   }
@@ -158,7 +158,7 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
   constructor() {
     // ?tab=plugin opens that tab at start (handy for links and screenshots).
     const asked = new URLSearchParams(location.search).get('tab') as Tab | null
-    const TABS: Tab[] = ['library', 'sampler', 'dubbox', 'echo', 'voice', 'plugin', 'master', 'spotify', 'download']
+    const TABS: Tab[] = ['library', 'sampler', 'dubbox', 'echo', 'voice', 'plugin', 'master', 'spotify', 'download', 'roll']
     const mode = new URLSearchParams(location.search).get('mode') === 'pro' ? 'pro' : savedMode()
     const tab = asked && TABS.includes(asked) && shownTab(asked) && (mode === 'pro' || SIMPLE_TABS.includes(asked)) ? asked : 'library'
     applyScale()

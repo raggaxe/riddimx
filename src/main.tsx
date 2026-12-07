@@ -5,4 +5,6 @@ import './gamepad'
 import './styles.css'
 
 void spotify.handleRedirect()
+// JAM clock test hook (dev only): window.__jam = { clock, scheduler, metronome }.
+if (import.meta.env.DEV) void import('./engine/jamdev')
 createRoot(document.getElementById('root')!).render(<App />)

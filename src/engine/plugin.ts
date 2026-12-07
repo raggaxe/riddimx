@@ -461,6 +461,11 @@ function impulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
 class Plugin extends Store<PluginState> {
   private units: Aux[]
 
+  /** Where a send into AUX i goes in (JAM sources routed to the master send here). */
+  auxInput(i: number): AudioNode {
+    return this.units[i].input
+  }
+
   constructor() {
     const s = saved()
     // AUX 4 first came out empty: a desk saved then gets the Delay once (an empty slot picked later stays).
@@ -498,6 +503,7 @@ class Plugin extends Store<PluginState> {
     super({ aux, send, scene, sceneBase: fullBase, link: restoreLink(s.link) })
     this.units = aux.map(() => new Aux(mixer.ctx))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
+    decks.forEach((d) => d.liveAux.forEach((post, i) => post.connect(this.units[i].input)))
     this.units.forEach((u, i) => u.apply(aux[i]))
     this.pushSends()
     if (migrate) this.persist() // the Delay on AUX 4 is kept from now on

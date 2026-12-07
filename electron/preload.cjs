@@ -65,6 +65,7 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   liveInfo: () => ipcRenderer.invoke('vx:live-info'),
   liveSend: (id, text) => ipcRenderer.send('vx:live-send', id, text),
   liveKick: (id) => ipcRenderer.send('vx:live-kick', id),
+  liveChunk: (id, bytes) => ipcRenderer.send('vx:live-chunk', id, bytes),
   liveReset: () => ipcRenderer.invoke('vx:live-reset'),
   onLive: (callback) => {
     const listener = (_e, ev) => callback(ev)

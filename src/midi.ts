@@ -14,6 +14,7 @@ import { isolator } from './engine/isolator'
 import { mic, VOICE_PRESETS } from './engine/mic'
 import { ui } from './ui'
 import { panic } from './panic'
+import { instrument } from './engine/instrument'
 
 /**
  * button: fires on press · hold: 1 on press, 0 on release · fader: 0..1 ·
@@ -1008,6 +1009,8 @@ class Midi extends Store<MidiState> {
       input.onmidimessage = (e) => this.handle(e, input.name || '')
     })
     this.set({ inputs: names })
+    // The instrument keyboard unplugged with keys down: nothing keeps sounding.
+    if (instrument.sink.device && !names.includes(instrument.sink.device)) instrument.sink.allOff?.()
     const isKnown = (name: string | null) => presets.some((p) => !p.device && p.match?.test(name ?? '')) // lights only on the main controller
     this.outputs = []
     this.access.outputs.forEach((o) => {
@@ -1326,6 +1329,13 @@ class Midi extends Store<MidiState> {
 
     // Several controllers: a mapping can belong to one of them ("d:<name>|…"). Such a device can also be
     // kept to its own mappings only, so its channel 1 never collides with another controller's.
+    // The device picked on JAM · INSTRUMENT plays the instruments: its notes, sustain and wheels go there
+    // and trigger no mapped action (its program buttons still do).
+    const sink = instrument.sink
+    if (!this.state.learning && sink.device && sink.device === device && type !== 0xc0) {
+      sink.message?.(type, channel, d1, d2, e.timeStamp)
+      return
+    }
     const dev = 'd:' + device + '|'
     const own = (k: string) => this.state.mappings[dev + k]
     if (!this.state.learning) {

@@ -139,6 +139,13 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   readonly auxSend: Record<Stem, GainNode>[] = []
   /** What this deck sends into each AUX, after its channel fader and the crossfader. */
   readonly auxPost: GainNode[] = []
+  /**
+   * JAM sources routed to this deck come in here: after the stem split, so they go through the deck's
+   * EQ, filter, DUB/FX, THROW, fader, crossfader and headphone key, like the track (never through stems).
+   */
+  readonly liveIn: GainNode
+  /** JAM AUX sends routed to this deck: they follow its fader and the crossfader, like its own sends. */
+  readonly liveAux: GainNode[] = []
   private stemCueSend!: Record<Stem, GainNode>
   private stemMeter!: Record<Stem, AnalyserNode>
   private meterBuf = new Float32Array(1024)
@@ -245,6 +252,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.vol.gain.value = this.state.volume
     this.xfade = ctx.createGain()
     this.input.connect(this.eq.low)
+    this.liveIn = ctx.createGain()
+    this.liveIn.connect(this.eq.low)
+    for (let aux = 0; aux < AUX_COUNT; aux++) this.liveAux.push(ctx.createGain())
     this.eq.low.connect(this.eq.mid)
     this.eq.mid.connect(this.eq.high)
     this.eq.high.connect(this.filterNode)
@@ -2037,7 +2047,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     const side = mixer.sideGain(this.side)
     this.xfade.gain.setTargetAtTime(side, mixer.ctx.currentTime, 0.01)
     // AUX sends are post-fader: a deck pulled down sends nothing to the effects.
-    for (const post of this.auxPost) post.gain.setTargetAtTime(this.state.volume * side, mixer.ctx.currentTime, 0.01)
+    for (const post of [...this.auxPost, ...this.liveAux]) post.gain.setTargetAtTime(this.state.volume * side, mixer.ctx.currentTime, 0.01)
     const external = this.state.volume * side * mixer.get().master
     if (this.state.kind === 'youtube' && this.ytReady) {
       // Processed YouTube audio is mixed by the deck's own gains (and the master bus), like a file.

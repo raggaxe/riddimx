@@ -19,6 +19,7 @@ const http = require('node:http')
 const path = require('node:path')
 const { addresses, localName } = require('./remote.cjs')
 const { openPort } = require('./portmap.cjs')
+const { openTunnel } = require('./tunnel.cjs')
 
 const PORT = 7380
 const MAX_LISTENERS = 40 // hard ceiling; the app turns newcomers away sooner when the upload is full (live.ts)
@@ -66,6 +67,11 @@ function createLive({ onSignal }) {
   const clients = new Map() // id → { socket, role, alive }
   let nextId = 1
   let pinger = null
+  let tunnel = null // ngrok (tunnel.cjs openTunnel result): when it opens, the link goes through it
+  // Plan B for listeners whose network blocks the WebRTC call: the same master as a plain audio
+  // stream (WebM/Opus), served over http, so it passes any tunnel. The app records one file per
+  // listener from the moment it asks, so each starts with a clean header.
+  const streams = new Map() // id → response
 
   const count = (role) => [...clients.values()].filter((c) => c.role === role).length
 
@@ -78,19 +84,22 @@ function createLive({ onSignal }) {
     return {
       on: !!server,
       port,
-      public: q(mapping?.publicIp ? 'http://' + mapping.publicIp + ':' + (mapping.port || port) : ''),
+      public: q(tunnel?.url ? tunnel.url : mapping?.publicIp ? 'http://' + mapping.publicIp + ':' + (mapping.port || port) : ''),
       lan: q(server && lan ? 'http://' + (localName() || lan) + ':' + port : ''),
       lanIp: q(server && lan ? 'http://' + lan + ':' + port : ''),
       local: q(server ? 'http://127.0.0.1:' + port : ''),
       // How the internet reaches this server: 'open' (port opened, router holds the public address),
       // 'double' / 'cgnat' / 'unknown' (opened here, but something in front may block), 'closed' (router said no).
-      reach,
+      reach: tunnel?.url ? 'open' : reach,
+      tunnel: tunnel?.url ?? '',
+      tunnelError: tunnel?.error ?? '',
       nat: mapping?.nat ?? '',
-      method: mapping?.method ?? '',
+      method: tunnel?.url ? 'ngrok' : mapping?.method ?? '',
       router: mapping?.router ?? '',
       localIp: mapping?.local ?? addresses()[0] ?? '',
       reachError: mapping?.error ?? '',
       listeners: count('listen'),
+      streams: streams.size,
       guests: count('guest'),
     }
   }
@@ -160,6 +169,7 @@ function createLive({ onSignal }) {
   /** The listener page, for a link with the listen code; nothing else. */
   function serve(req, res) {
     const url = new URL(req.url || '/', 'http://x')
+    if (url.pathname === '/stream') return stream(url, res)
     const ok = url.pathname === '/' && (same(url.searchParams.get('k'), listenCode) || same(url.searchParams.get('g'), guestCode))
     if (!ok) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -179,6 +189,35 @@ function createLive({ onSignal }) {
       })
       res.end(html)
     })
+  }
+
+  /** Plan B: the master as one endless audio file, for a listener with the listen code. */
+  function stream(url, res) {
+    if (!same(url.searchParams.get('k'), listenCode) || streams.size >= MAX_LISTENERS) {
+      res.writeHead(403)
+      return res.end()
+    }
+    res.writeHead(200, {
+      'Content-Type': 'audio/webm',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.flushHeaders()
+    const id = nextId++
+    streams.set(id, res)
+    onSignal({ t: 'stream', id, open: true })
+    res.on('close', () => {
+      streams.delete(id)
+      onSignal({ t: 'stream', id, open: false })
+    })
+  }
+
+  /** A piece of one listener's recording. */
+  function push(id, chunk) {
+    const res = streams.get(id)
+    if (!res) return
+    if (res.writableLength > 1 << 20) res.destroy() // too far behind: its page opens the stream again
+    else res.write(chunk)
   }
 
   /** Ask the router to open the port; the link's public address comes with the answer. */
@@ -217,7 +256,14 @@ function createLive({ onSignal }) {
               }
             }
           }, 10000)
-          void openRouter().then(() => resolve(info()))
+          // The router and ngrok are asked together; whichever works makes the link.
+          void Promise.all([
+            openRouter(),
+            openTunnel(port).then((t) => {
+              if (server) tunnel = t
+              else t.stop()
+            }),
+          ]).then(() => resolve(info()))
         })
       }
       listen(PORT)
@@ -229,6 +275,10 @@ function createLive({ onSignal }) {
     for (const id of [...clients.keys()]) drop(id)
     const m = mapping
     mapping = null
+    tunnel?.stop()
+    tunnel = null
+    for (const res of streams.values()) res.end()
+    streams.clear()
     reach = 'off'
     void m?.stop() // close the router's port again
     server?.close()
@@ -249,6 +299,7 @@ function createLive({ onSignal }) {
       if (c && Buffer.byteLength(text) <= MAX_FRAME) c.socket.write(frame(text))
     },
     kick: drop,
+    push,
     /** The app's window started again (PANIC restart): every page reconnects and gets a new call. */
     dropAll() {
       for (const id of [...clients.keys()]) drop(id)

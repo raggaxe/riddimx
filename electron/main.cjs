@@ -414,6 +414,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('vx:live-info', (event) => (mine(event) ? live.info() : null))
   ipcMain.on('vx:live-send', (event, id, text) => mine(event) && typeof text === 'string' && live.send(id, text))
   ipcMain.on('vx:live-kick', (event, id) => mine(event) && live.kick(id))
+  ipcMain.on('vx:live-chunk', (event, id, bytes) => mine(event) && bytes instanceof Uint8Array && live.push(id, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)))
   ipcMain.handle('vx:live-reset', (event) => (mine(event) ? live.dropAll() : null))
   app.on('will-quit', () => live.stop())
 
