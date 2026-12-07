@@ -1,0 +1,161 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>JAM mockups</title>
+<style>
+:root{--bg:#0e0d0a;--panel:#161410;--panel2:#1e1b15;--line:#2c281f;--text:#ece6d8;--mute:#8d8574;--a:#e5484d;--b:#4aa8ff;--m:#e6e0d4;
+--selbg:color-mix(in srgb,#f2c230 16%,#1d1a15);--selring:inset 0 0 0 1px color-mix(in srgb,#f2c230 42%,transparent);--selink:#f7d35f;--yel:#f2c230}
+*{box-sizing:border-box;margin:0}
+body{background:#050504;color:var(--text);font:600 10px/1.2 -apple-system,system-ui,sans-serif;padding:24px}
+.grid{display:grid;grid-template-columns:repeat(2,max-content);gap:22px}
+.cap{font-size:9px;color:var(--mute);letter-spacing:.08em;margin-bottom:5px}
+.stage{display:flex;gap:6px;background:var(--bg);padding:6px;border:1px solid var(--line)}
+.page{width:483px;height:284px;display:flex;flex-direction:column;gap:5px}
+.master{width:80px;height:284px;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--mute);font-size:9px}
+.tabs{display:flex;gap:3px;height:22px}
+.tabs b{flex:1;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--panel2);font-size:9px;letter-spacing:.06em;color:var(--mute)}
+.tabs b.on{background:var(--selbg);box-shadow:var(--selring);color:var(--selink)}
+.tr{display:flex;gap:4px;height:24px;align-items:center}
+.k{height:22px;padding:0 7px;border-radius:6px;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;font-size:9px;letter-spacing:.04em;color:var(--text);white-space:nowrap}
+.k.sm{height:18px;padding:0 5px}
+.k.on{background:var(--selbg);box-shadow:var(--selring);color:var(--selink)}
+.k.rec{color:var(--a)}
+.seg{display:inline-flex}.seg .k{border-radius:0}.seg .k:first-child{border-radius:6px 0 0 6px}.seg .k:last-child{border-radius:0 6px 6px 0}
+.bpm{font:700 13px ui-monospace,Menlo,monospace;padding:0 6px;color:var(--text)}
+.dim{color:var(--mute)}
+.body{flex:1;border:1px solid var(--line);border-radius:6px;background:var(--panel);padding:6px;display:flex;flex-direction:column;gap:5px;min-height:0}
+/* MIX */
+.mod{flex:1;display:flex;align-items:center;gap:8px;padding:0 6px;border-radius:6px;background:var(--panel2)}
+.name{width:96px;height:30px;border-radius:6px;display:flex;align-items:center;padding-left:8px;font-size:10px;letter-spacing:.08em;background:#25211a}
+.name.on{box-shadow:var(--selring);color:var(--selink)}
+.lvl{flex:1;display:flex;flex-direction:column;gap:3px}
+.fad{height:6px;border-radius:3px;background:#0b0a08;position:relative}
+.fad i{position:absolute;top:-4px;width:6px;height:14px;border-radius:2px;background:var(--m)}
+.mtr{height:3px;border-radius:2px;background:linear-gradient(90deg,#6c9a54 0 55%,#2a2720 55%)}
+.abm .k.a.on{color:var(--a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 55%,transparent);background:color-mix(in srgb,var(--a) 14%,#1d1a15)}
+.abm .k.b.on{color:var(--b);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--b) 55%,transparent);background:color-mix(in srgb,var(--b) 14%,#1d1a15)}
+.abm .k.m.on{color:var(--m);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--m) 50%,transparent);background:#2a2620}
+.ico{width:22px;height:22px;border-radius:6px;background:var(--panel2);display:inline-flex;align-items:center;justify-content:center;color:var(--mute);font-size:11px}
+/* DRUMS */
+.dg{display:grid;grid-template-columns:52px repeat(4,1fr);gap:0 6px;flex:1}
+.lab{font-size:9px;color:var(--mute);display:flex;align-items:center;letter-spacing:.04em}
+.st4{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:1px 0}
+.st4 s{display:block;height:17px;border-radius:3px;background:#2a261e;text-decoration:none}
+.st4 s.x{background:var(--m)}
+.st4 s.x.acc{background:var(--yel)}
+.st4 s.p{box-shadow:inset 0 0 0 1px var(--selink)}
+.row{display:flex;gap:4px;align-items:center}
+/* INSTRUMENT */
+.ib{display:flex;gap:6px;flex:1;min-height:0}
+.ilist{width:84px;display:flex;flex-direction:column;gap:3px}
+.ilist .k{justify-content:flex-start;height:24px}
+.roll{flex:1;border-radius:4px;background:#0c0b09;position:relative;overflow:hidden;display:flex}
+.keys{width:16px;display:flex;flex-direction:column}
+.keys i{flex:1;border-bottom:1px solid #222}.keys i.w{background:#d9d3c5}.keys i.bk{background:#1a1813}
+.lanes{flex:1;position:relative;background:repeating-linear-gradient(90deg,transparent 0 21px,#1f1c16 21px 22px),repeating-linear-gradient(0deg,#121110 0 8px,#0e0d0b 8px 16px)}
+.lanes::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 87px,#3a3428 87px 88px)}
+.n{position:absolute;height:7px;border-radius:2px;background:var(--m)}
+.ph{position:absolute;top:0;bottom:0;width:1px;background:var(--selink)}
+/* AUDIO IN */
+.ab{display:flex;gap:6px;flex:1;min-height:0}
+.incol{width:120px;display:flex;flex-direction:column;gap:4px}
+.sel{height:22px;border-radius:6px;background:var(--panel2);display:flex;align-items:center;padding:0 6px;font-size:9px;justify-content:space-between}
+.vm{height:46px;display:flex;gap:3px;align-items:flex-end;padding:4px;background:#0c0b09;border-radius:4px}
+.vm i{flex:1;background:linear-gradient(0deg,#6c9a54 0 60%,#2a2720 60%);height:100%;border-radius:2px}
+.rgt{flex:1;display:flex;flex-direction:column;gap:5px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.slot{height:50px;border-radius:6px;background:var(--panel2);padding:5px;display:flex;flex-direction:column;justify-content:space-between;font-size:9px}
+.slot.empty{background:transparent;border:1px dashed var(--line);align-items:center;justify-content:center;color:var(--mute)}
+.loop{flex:1;border-radius:6px;background:var(--panel2);padding:5px;display:flex;flex-direction:column;gap:4px}
+.wave{flex:1;border-radius:4px;background:#0c0b09;position:relative;overflow:hidden}
+.wave svg{position:absolute;inset:0;width:100%;height:100%}
+.ttl{font-size:9px;color:var(--mute);letter-spacing:.08em}
+</style></head><body>
+<div class="grid">
+
+<!-- MIX -->
+<div><div class="cap">JAM / MIX — 483 × 284 (1440×900) · master 80 px à direita</div>
+<div class="stage"><div class="page">
+ <div class="tabs"><b class="on">MIX</b><b>DRUMS</b><b>INSTRUMENT</b><b>AUDIO IN</b></div>
+ <div class="tr"><span class="k on">▶ PLAY</span><span class="k">■</span><span class="k rec">● REC</span><span class="bpm">74.0</span><span class="dim">BPM</span>
+  <span class="seg" style="margin-left:4px"><span class="k sm on">A</span><span class="k sm">B</span><span class="k sm">INT</span></span><span class="dim" style="margin-left:auto;font:600 11px ui-monospace,Menlo">3.2.1</span></div>
+ <div class="body">
+  <div class="mod"><span class="name on">DRUMS</span><div class="lvl"><div class="fad"><i style="left:72%"></i></div><div class="mtr"></div></div><span class="ico">🎧</span><span class="seg abm"><span class="k sm a on">A</span><span class="k sm b">B</span><span class="k sm m">M</span></span><span class="ico">⚙</span></div>
+  <div class="mod"><span class="name on">INSTRUMENT</span><div class="lvl"><div class="fad"><i style="left:64%"></i></div><div class="mtr" style="background:linear-gradient(90deg,#6c9a54 0 40%,#2a2720 40%)"></div></div><span class="ico">🎧</span><span class="seg abm"><span class="k sm a on">A</span><span class="k sm b">B</span><span class="k sm m">M</span></span><span class="ico">⚙</span></div>
+  <div class="mod"><span class="name">AUDIO IN</span><div class="lvl"><div class="fad"><i style="left:50%"></i></div><div class="mtr" style="background:#2a2720"></div></div><span class="ico">🎧</span><span class="seg abm"><span class="k sm a">A</span><span class="k sm b">B</span><span class="k sm m on">M</span></span><span class="ico">⚙</span></div>
+  <div class="mod"><span class="name on">MIC</span><div class="lvl"><div class="fad"><i style="left:80%"></i></div><div class="mtr" style="background:linear-gradient(90deg,#6c9a54 0 25%,#2a2720 25%)"></div></div><span class="ico">🎧</span><span class="seg abm"><span class="k sm a">A</span><span class="k sm b">B</span><span class="k sm m on">M</span></span><span class="ico">⚙</span></div>
+ </div>
+</div><div class="master">MASTER</div></div></div>
+
+<!-- DRUMS -->
+<div><div class="cap">JAM / DRUMS — 8 × 16 steps, grupos de 4</div>
+<div class="stage"><div class="page">
+ <div class="tabs"><b>MIX</b><b class="on">DRUMS</b><b>INSTRUMENT</b><b>AUDIO IN</b></div>
+ <div class="tr"><span class="k on">▶ PLAY</span><span class="k">■</span><span class="k rec">● REC</span><span class="bpm">74.0</span><span class="dim">BPM</span>
+  <span class="seg" style="margin-left:4px"><span class="k sm on">A</span><span class="k sm">B</span><span class="k sm">INT</span></span><span class="dim" style="margin-left:auto;font:600 11px ui-monospace,Menlo">3.2.1</span></div>
+ <div class="body">
+  <div class="dg" id="dg"></div>
+  <div class="row"><span class="seg"><span class="k sm on">A</span><span class="k sm">B</span><span class="k sm">C</span><span class="k sm">D</span></span><span class="k sm">COPY</span><span class="seg"><span class="k sm on">16</span><span class="k sm">32</span><span class="k sm">64</span></span><span class="k sm">SWING 56%</span><span class="k sm" style="margin-left:auto">KIT: ROOTS 808</span><span class="ico">⚙</span></div>
+ </div>
+</div><div class="master">MASTER</div></div></div>
+
+<!-- INSTRUMENT -->
+<div><div class="cap">JAM / INSTRUMENT — piano roll ~75%, EXPAND abre no painel de baixo</div>
+<div class="stage"><div class="page">
+ <div class="tabs"><b>MIX</b><b>DRUMS</b><b class="on">INSTRUMENT</b><b>AUDIO IN</b></div>
+ <div class="tr"><span class="k on">▶ PLAY</span><span class="k">■</span><span class="k rec">● REC</span><span class="k">OVR</span><span class="bpm">74.0</span><span class="dim">BPM</span>
+  <span class="seg" style="margin-left:4px"><span class="k sm on">A</span><span class="k sm">B</span><span class="k sm">INT</span></span><span class="dim" style="margin-left:auto;font:600 11px ui-monospace,Menlo">3.2.1</span></div>
+ <div class="body">
+  <div class="ib">
+   <div class="ilist"><span class="k on">SUB BASS</span><span class="k">ORGAN</span><span class="k">E.PIANO</span><span class="k dim">+ ADD</span><span class="k sm dim" style="margin-top:auto">KeyLab · ch1</span></div>
+   <div class="roll"><div class="keys" id="keys"></div><div class="lanes" id="lanes"><div class="ph" style="left:58%"></div></div></div>
+  </div>
+  <div class="row"><span class="dim">LOOP</span><span class="seg"><span class="k sm">1</span><span class="k sm">2</span><span class="k sm on">4</span><span class="k sm">8</span><span class="k sm">16</span></span><span class="k sm">QUANT 1/16</span><span class="k sm">OCT −</span><span class="k sm">OCT +</span><span class="k sm">.MID</span><span class="k sm" style="margin-left:auto">EXPAND</span><span class="ico">⚙</span></div>
+ </div>
+</div><div class="master">MASTER</div></div></div>
+
+<!-- AUDIO IN -->
+<div><div class="cap">JAM / AUDIO IN — entrada · pedalboard · looper</div>
+<div class="stage"><div class="page">
+ <div class="tabs"><b>MIX</b><b>DRUMS</b><b>INSTRUMENT</b><b class="on">AUDIO IN</b></div>
+ <div class="tr"><span class="k on">▶ PLAY</span><span class="k">■</span><span class="k rec">● REC</span><span class="bpm">74.0</span><span class="dim">BPM</span>
+  <span class="seg" style="margin-left:4px"><span class="k sm on">A</span><span class="k sm">B</span><span class="k sm">INT</span></span><span class="dim" style="margin-left:auto;font:600 11px ui-monospace,Menlo">3.2.1</span></div>
+ <div class="body">
+  <div class="ab">
+   <div class="incol">
+    <div class="sel"><span>Scarlett 2i2</span><span class="dim">▾</span></div>
+    <div class="row"><span class="seg"><span class="k sm">1</span><span class="k sm on">2</span><span class="k sm">1+2</span></span><span class="k sm">Ø</span></div>
+    <div class="vm"><i></i><i style="background:linear-gradient(0deg,#6c9a54 0 45%,#2a2720 45%)"></i></div>
+    <div class="row"><span class="k sm">GAIN +6</span><span class="k sm on">MONITOR</span></div>
+    <div class="row"><span class="k sm">HPF 80</span><span class="k sm">LPF —</span><span class="ico" style="height:18px;width:18px">⚙</span></div>
+   </div>
+   <div class="rgt">
+    <div class="ttl">INSERTS</div>
+    <div class="slots">
+     <div class="slot"><span>COMP</span><span class="row"><span class="k sm on">ON</span><span class="dim">⚙</span></span></div>
+     <div class="slot"><span>SATURATE</span><span class="row"><span class="k sm">BYP</span><span class="dim">⚙</span></span></div>
+     <div class="slot"><span>FX ALL</span><span class="row"><span class="k sm on">ON</span><span class="dim">⚙</span></span></div>
+     <div class="slot empty">+ ADD</div>
+    </div>
+    <div class="loop">
+     <div class="row"><span class="ttl">LOOPER</span><span class="seg" style="margin-left:auto"><span class="k sm">1</span><span class="k sm">2</span><span class="k sm on">4</span><span class="k sm">8</span><span class="k sm">16</span></span></div>
+     <div class="wave"><svg viewBox="0 0 300 40" preserveAspectRatio="none" id="wv"></svg></div>
+     <div class="row"><span class="k sm rec">● REC</span><span class="k sm on">▶</span><span class="k sm">■</span><span class="k sm">OVR</span><span class="k sm">UNDO</span><span class="k sm">CLR</span><span class="k sm" style="margin-left:auto">→ SAMPLER</span></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</div><div class="master">MASTER</div></div></div>
+
+</div>
+<script>
+const names=['KICK','SNARE','RIM','CL HAT','OP HAT','CLAP','PERC','SHAKER'];
+const pat=['x...............','........x.......','....x.......x..x','x.x.x.x.x.x.x.x.','..x...x...x...x.','........x.......','.....x.....x....','.x.x.x.x.x.x.x.x'];
+const dg=document.getElementById('dg');
+names.forEach((n,r)=>{const l=document.createElement('div');l.className='lab';l.textContent=n;dg.appendChild(l);
+ for(let g=0;g<4;g++){const d=document.createElement('div');d.className='st4';for(let s=0;s<4;s++){const i=g*4+s;const e=document.createElement('s');if(pat[r][i]==='x')e.className='x'+(r===1&&i===8?' acc':'');if(i===9)e.classList.add('p');d.appendChild(e)}dg.appendChild(d)}});
+const keys=document.getElementById('keys');[1,0,1,0,1,1,0,1,0,1,0,1,1,0,1,0,1,1,0,1,0,1,0,1].forEach(w=>{const i=document.createElement('i');i.className=w?'w':'bk';keys.appendChild(i)});
+const lanes=document.getElementById('lanes');
+[[0,14,30],[22,14,10],[33,26,30],[66,10,40],[88,14,30],[110,14,40],[132,40,20],[176,14,30],[198,30,40],[242,20,52],[264,40,30]].forEach(([x,w,y])=>{const n=document.createElement('i');n.className='n';n.style.left=x+'px';n.style.width=w+'px';n.style.top=y+'%';lanes.appendChild(n)});
+let d='M0 20';for(let x=0;x<=300;x+=2){const a=Math.abs(Math.sin(x*.21)*Math.sin(x*.037))*16+(x%75<6?3:0);d+=` M${x} ${20-a} L${x} ${20+a}`}
+document.getElementById('wv').innerHTML=`<path d="${d}" stroke="#b8b0a0" stroke-width="1.2"/><line x1="75" y1="0" x2="75" y2="40" stroke="#3a3428"/><line x1="150" y1="0" x2="150" y2="40" stroke="#3a3428"/><line x1="225" y1="0" x2="225" y2="40" stroke="#3a3428"/><line x1="174" y1="0" x2="174" y2="40" stroke="#f7d35f"/>`;
+</script>
+</body></html>

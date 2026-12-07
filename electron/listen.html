@@ -7,49 +7,132 @@
 <meta name="referrer" content="no-referrer">
 <title>RiddimX LIVE</title>
 <style>
-  :root { --bg: #0e0d0a; --panel: #161410; --line: #2c281f; --text: #ece6d8; --dim: #958c7a; --on: #f2c230; --hot: #e5484d; }
+  :root {
+    --bg: #0b0a08; --text: #f3eee2; --dim: #a39a88; --faint: #6d6556; --on: #f2c230; --on-ink: #1a1608; --hot: #e5484d;
+    --hue: 42;
+  }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-  body { display: grid; place-items: center; padding: 16px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-  main { width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line); padding: 24px 20px; display: grid; gap: 18px; }
-  h1 { margin: 0; font-size: 22px; letter-spacing: 0.02em; display: flex; align-items: center; gap: 10px; }
-  h1 small { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--dim); border: 1px solid var(--line); padding: 2px 6px; }
-  h1 small.on { color: #1a1608; background: var(--on); border-color: var(--on); }
-  #now { min-height: 2.8em; color: var(--dim); font-size: 13px; }
-  #now b { display: block; color: var(--text); font-size: 15px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  button { font: inherit; font-weight: 800; letter-spacing: 0.1em; border-radius: 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-  #play { height: 64px; width: 100%; border: 1px solid var(--line); background: #1e1b15; color: var(--text); font-size: 16px; transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1); }
-  #play:active { transform: scale(0.97); }
-  #play.on { background: var(--on); border-color: var(--on); color: #1a1608; }
-  .row { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 12px; }
-  input[type=range] { flex: 1; accent-color: var(--on); }
-  #status { font-size: 12px; color: var(--dim); min-height: 1.4em; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100dvh; display: grid; place-items: center; padding: 20px; padding-bottom: max(20px, env(safe-area-inset-bottom)); overflow-x: hidden; }
+  /* The room's colour: a soft glow behind the player, tinted from the track on air. */
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; transition: background 900ms ease;
+    background: radial-gradient(120% 70% at 50% 0%, hsl(var(--hue) 55% 26% / 0.85), transparent 70%), linear-gradient(180deg, hsl(var(--hue) 35% 12%), var(--bg) 75%); }
+  main { width: 100%; max-width: 400px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+
+  header { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); }
+  .brand { font-weight: 800; letter-spacing: 0.02em; color: var(--text); font-size: 15px; }
+  .brand i { font-style: normal; color: var(--on); }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; padding: 4px 9px; border-radius: 999px; background: rgba(255,255,255,0.08); color: var(--dim); }
+  .pill.on { background: var(--hot); color: #fff; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.on .dot { animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+
+  /* Artwork: no cover travels with the stream, so the art is the sound itself. */
+  .art { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    background: radial-gradient(90% 90% at 30% 20%, hsl(var(--hue) 70% 45%), transparent 60%), radial-gradient(80% 80% at 85% 90%, hsl(calc(var(--hue) + 40) 65% 30%), transparent 65%), hsl(var(--hue) 40% 14%);
+    transition: background 900ms ease; }
+  .art canvas, .art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .art img { object-fit: cover; opacity: 0; transition: opacity 500ms ease; }
+  .art.has-cover img { opacity: 1; }
+  .art.has-cover .mark, .art.has-cover .big { opacity: 0; }
+  .art .mark, .art .big { transition: opacity 300ms ease; }
+  /* Over a cover the sound bars sit low, on a shade, so the picture stays the picture. */
+  .art.has-cover::after { content: ""; position: absolute; inset: auto 0 0 0; height: 35%; background: linear-gradient(transparent, rgba(0,0,0,0.45)); pointer-events: none; }
+  .art.has-cover canvas { z-index: 1; opacity: 0.5; }
+  .art .mark { position: absolute; left: 20px; top: 18px; font-weight: 900; font-size: 13px; letter-spacing: 0.18em; color: rgba(255,255,255,0.7); }
+  .art .mark i { font-style: normal; color: var(--on); }
+  .art .big { position: absolute; left: 20px; right: 20px; bottom: 18px; font-weight: 900; font-size: clamp(30px, 11vw, 44px); line-height: 0.95; letter-spacing: -0.02em; color: rgba(255,255,255,0.92); text-shadow: 0 2px 18px rgba(0,0,0,0.35); }
+
+  .meta { display: grid; gap: 4px; min-width: 0; }
+  #title { font-size: 22px; line-height: 1.2; font-weight: 750; letter-spacing: -0.01em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+  #artist { font-size: 15px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.4em; }
+
+  /* A live set has no end: the bar fills, then keeps sliding, and the clock counts time on air. */
+  .track { display: grid; gap: 6px; }
+  .bar { position: relative; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  .bar span { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--text); border-radius: 2px; transition: width 400ms ease; }
+  .bar.on span { width: 100%; background: linear-gradient(90deg, var(--text) 0 70%, var(--on)); }
+  .times { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .times b { color: var(--hot); font-weight: 800; letter-spacing: 0.1em; }
+
+  .controls { display: flex; justify-content: center; align-items: center; }
+  button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; border: 0; }
+  #play { width: 72px; height: 72px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background 200ms ease; }
+  #play:hover { transform: scale(1.04); }
+  #play:active { transform: scale(0.94); }
+  #play.on { background: var(--on); color: var(--on-ink); }
+  #play:disabled { opacity: 0.4; cursor: default; transform: none; }
+  #play svg { width: 30px; height: 30px; }
+  #play .i-stop { display: none; }
+  #play.on .i-play { display: none; }
+  #play.on .i-stop { display: block; }
+
+  .row { display: flex; align-items: center; gap: 12px; color: var(--dim); }
+  .row svg { width: 18px; height: 18px; flex: none; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; height: 18px; background: transparent; cursor: pointer; --v: 100%; }
+  input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--text) var(--v), rgba(255,255,255,0.18) var(--v)); }
+  input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.18); }
+  input[type=range]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--text); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+  input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--text); }
+  input[type=range]:hover::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--on) var(--v), rgba(255,255,255,0.18) var(--v)); }
+
+  #status { font-size: 13px; color: var(--dim); min-height: 1.4em; text-align: center; }
   #status.err { color: #ff8a7a; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); display: inline-block; }
-  .dot.on { background: var(--hot); animation: pulse 1.6s ease-in-out infinite; }
-  @keyframes pulse { 50% { opacity: 0.35; } }
-  @media (prefers-reduced-motion: reduce) { .dot.on { animation: none; } }
-  footer { font-size: 11px; color: var(--dim); }
+  footer { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+  @media (prefers-reduced-motion: reduce) { .pill.on .dot { animation: none; } body::before, .art { transition: none; } }
 </style>
 </head>
 <body>
 <main>
-  <h1><span class="dot" id="dot"></span>RiddimX <small id="badge">LIVE</small></h1>
-  <div id="now">Live mix, straight from the DJ's decks.</div>
-  <button id="play" type="button">LISTEN</button>
-  <div class="row"><span>VOL</span><input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div>
+  <header>
+    <span class="brand">Riddim<i>X</i></span>
+    <span id="badge" class="pill"><span class="dot"></span>LIVE</span>
+  </header>
+  <div class="art" id="art" aria-hidden="true">
+    <img id="cover" alt="">
+    <canvas id="viz"></canvas>
+    <div class="mark">RIDDIM<i>X</i> LIVE</div>
+    <div class="big">Sound<br>system<br>live.</div>
+  </div>
+  <div class="meta">
+    <div id="title">Live mix</div>
+    <div id="artist">Straight from the DJ's decks</div>
+  </div>
+  <div class="track">
+    <div class="bar" id="bar"><span></span></div>
+    <div class="times"><b id="livetag">LIVE</b><span id="clock">0:00</span></div>
+  </div>
+  <div class="controls">
+    <button id="play" type="button" aria-label="Listen" aria-pressed="false">
+      <svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      <svg class="i-stop" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>
+    </button>
+  </div>
+  <div class="row">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/></svg>
+    <input id="vol" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+  </div>
   <div id="status" role="status" aria-live="polite"></div>
-  <footer><span id="count"></span></footer>
+  <footer><span>Live mix, straight from the DJ's decks</span><span id="count"></span></footer>
 </main>
 <audio id="out" playsinline></audio>
+<audio id="out2" playsinline preload="none"></audio>
 <script>
 (() => {
   const q = new URLSearchParams(location.search)
   const code = q.get('k')
   const $ = (id) => document.getElementById(id)
-  const play = $('play'), status = $('status'), out = $('out'), dot = $('dot'), badge = $('badge')
+  const play = $('play'), status = $('status'), out = $('out'), badge = $('badge'), bar = $('bar'), clock = $('clock')
   const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]
   let want = false, ws = null, pc = null, retry = 0, retryTimer = 0
+  // 'call': WebRTC straight from the DJ's app (under a second of delay). 'stream': plan B when the
+  // listener's network blocks the call: the same mix as a plain audio stream through the link's
+  // own address (a few seconds of delay, but it passes anything that opens the page).
+  let mode = 'call', fallbackTimer = 0, elSrc = null
+  const out2 = $('out2')
 
   const say = (text, err) => { status.textContent = text; status.classList.toggle('err', !!err) }
   if (!code) {
@@ -58,7 +141,99 @@
     return
   }
 
-  $('vol').addEventListener('input', (e) => { out.volume = Number(e.target.value) })
+  const vol = $('vol')
+  const fill = () => vol.style.setProperty('--v', vol.value * 100 + '%')
+  vol.addEventListener('input', () => { out.volume = out2.volume = Number(vol.value); fill() })
+  fill()
+
+  // Time on air, counted from when this listener got the sound.
+  let since = 0, tick = 0
+  const fmt = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? h + ':' + String(m).padStart(2, '0') + ':' + x : m + ':' + x }
+  function onAir(on) {
+    badge.classList.toggle('on', on); bar.classList.toggle('on', on)
+    clearInterval(tick)
+    if (on) { since = Date.now(); tick = setInterval(() => { clock.textContent = fmt(Math.floor((Date.now() - since) / 1000)) }, 1000) }
+    else clock.textContent = '0:00'
+  }
+
+  // Each track tints the page: a hue taken from its title.
+  function tint(text, pic) {
+    let h = 42
+    if (text) { h = 0; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) % 360 }
+    if (pic) {
+      // The cover's most colourful hue (a picture from another site may refuse to be read: then the title's).
+      try {
+        const c = document.createElement('canvas'), x = c.getContext('2d')
+        c.width = c.height = 24
+        x.drawImage(pic, 0, 0, 24, 24)
+        const d = x.getImageData(0, 0, 24, 24).data
+        let best = -1
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b)
+          const sat = mx - mn, score = sat * (1 - Math.abs(mx - 0.6))
+          if (score <= best || sat < 0.08) continue
+          best = score
+          const hh = mx === r ? (g - b) / sat : mx === g ? 2 + (b - r) / sat : 4 + (r - g) / sat
+          h = Math.round((hh * 60 + 360) % 360)
+        }
+      } catch (err) {}
+    }
+    document.documentElement.style.setProperty('--hue', String(h))
+  }
+
+  // The album cover of the track on air, when the DJ's app has one; the page takes its colour from it.
+  const art = $('art'), img = $('cover')
+  let shown = null
+  function showCover(url, title) {
+    if (url === shown) return
+    shown = url
+    if (!url || !/^(https:|data:image\/)/.test(url)) { art.classList.remove('has-cover'); img.removeAttribute('src'); tint(title); return }
+    const next = new Image()
+    next.crossOrigin = 'anonymous'
+    next.onload = () => {
+      if (shown !== url) return
+      img.src = url
+      art.classList.add('has-cover')
+      tint(title, next)
+    }
+    next.onerror = () => { if (shown === url) { art.classList.remove('has-cover'); tint(title) } }
+    next.src = url
+  }
+
+  // The artwork is the sound: bars drawn from the stream (nothing is played twice, the analyser only listens).
+  const viz = $('viz'), g = viz.getContext('2d')
+  let ac = null, an = null, src = null, raf = 0
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  function listen(stream) {
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)()
+      ac.resume().catch(() => undefined)
+      src?.disconnect()
+      an = an || Object.assign(ac.createAnalyser(), { fftSize: 128, smoothingTimeConstant: 0.8 })
+      src = ac.createMediaStreamSource(stream)
+      src.connect(an)
+    } catch (err) { an = null }
+    if (!raf) raf = requestAnimationFrame(draw)
+  }
+  function draw() {
+    raf = 0
+    const r = viz.getBoundingClientRect(), d = devicePixelRatio || 1
+    if (viz.width !== Math.round(r.width * d)) { viz.width = Math.round(r.width * d); viz.height = Math.round(r.height * d) }
+    const W = viz.width, H = viz.height
+    g.clearRect(0, 0, W, H)
+    if (!an || !(pc || (mode === 'stream' && !out2.paused))) return
+    const bins = new Uint8Array(an.frequencyBinCount)
+    an.getByteFrequencyData(bins)
+    const n = 32, gap = W * 0.008, w = (W - gap * (n + 1)) / n
+    g.fillStyle = 'rgba(255,255,255,0.16)'
+    for (let i = 0; i < n; i++) {
+      const v = bins[Math.min(bins.length - 1, Math.floor(i * 1.6))] / 255
+      const h = Math.max(H * 0.01, v * v * H * 0.62)
+      const x = gap + i * (w + gap)
+      g.beginPath(); g.roundRect ? g.roundRect(x, H - h, w, h, w / 2) : g.rect(x, H - h, w, h); g.fill()
+    }
+    if (!still) raf = requestAnimationFrame(draw)
+  }
 
   function gathered(p) {
     if (p.iceGatheringState === 'complete') return Promise.resolve()
@@ -76,15 +251,19 @@
   }
 
   function hangUp() {
+    clearTimeout(fallbackTimer)
     if (pc) { pc.close(); pc = null }
     if (ws) { ws.onclose = null; ws.close(); ws = null }
     out.srcObject = null
-    dot.classList.remove('on'); badge.classList.remove('on')
+    stopStream()
+    onAir(false)
+    cancelAnimationFrame(raf); raf = 0; requestAnimationFrame(draw)
   }
 
   function again(why) {
     hangUp()
     if (!want) return
+    if (mode === 'stream') { clearTimeout(retryTimer); retryTimer = setTimeout(connect, 2000); return }
     if (retry >= 6) { want = false; setPlay(); say("Can't reach the DJ: the live set may be over.", true); return }
     say(why + ' Trying again…', true)
     clearTimeout(retryTimer)
@@ -95,24 +274,31 @@
     if (!want) return
     say('Connecting…')
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?k=' + encodeURIComponent(code))
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello' }))
+    // In stream mode the socket only brings what is playing; no call is asked for.
+    ws.onopen = () => {
+      if (mode === 'stream') return startStream()
+      ws.send(JSON.stringify({ t: 'hello' }))
+      clearTimeout(fallbackTimer)
+      fallbackTimer = setTimeout(() => { if (want && (!pc || pc.connectionState !== 'connected')) toStream() }, 7000)
+    }
     ws.onclose = () => again('Lost the connection.')
     ws.onmessage = async (e) => {
       let m
       try { m = JSON.parse(e.data) } catch { return }
-      if (m.t === 'offer' && typeof m.sdp === 'string') {
+      if (m.t === 'offer' && typeof m.sdp === 'string' && mode === 'call') {
         pc?.close()
         const p = pc = new RTCPeerConnection({ iceServers: ICE })
         p.ontrack = (ev) => {
           // As little buffering as the network allows: the receiver still grows it on loss, never below this.
           try { ev.receiver.jitterBufferTarget = 0; ev.receiver.playoutDelayHint = 0 } catch (err) {}
           out.srcObject = ev.streams[0] || new MediaStream([ev.track])
-          out.play().catch(() => say('Tap LISTEN again to start the sound.', true))
+          out.play().catch(() => say('Tap play again to start the sound.', true))
+          listen(out.srcObject)
         }
         p.onconnectionstatechange = () => {
           if (pc !== p) return
-          if (p.connectionState === 'connected') { retry = 0; say('On air.'); dot.classList.add('on'); badge.classList.add('on') }
-          if (p.connectionState === 'failed') again('Your network blocked the stream.')
+          if (p.connectionState === 'connected') { retry = 0; say(''); onAir(true) }
+          if (p.connectionState === 'failed') toStream()
         }
         try {
           await p.setRemoteDescription({ type: 'offer', sdp: m.sdp })
@@ -122,23 +308,130 @@
           ws?.send(JSON.stringify({ t: 'answer', sdp: p.localDescription.sdp }))
         } catch (err) { again('Could not start the stream.') }
       }
-      if (m.t === 'now') $('now').innerHTML = m.title ? '<b></b><span></span>' : "Live mix, straight from the DJ's decks."
-      if (m.t === 'now' && m.title) { $('now').querySelector('b').textContent = m.title; $('now').querySelector('span').textContent = m.artist || '' }
+      if (m.t === 'now') {
+        // Files named "Artist - Title (TAG)" carry no artist tag: split them the way a player would.
+        let title = (m.title || '').replace(/\s*[([][A-Z0-9 ._-]{3,}[)\]]\s*$/, ''), artist = m.artist || ''
+        const cut = title.indexOf(' - ')
+        if (!artist && cut > 0) { artist = title.slice(0, cut); title = title.slice(cut + 3) }
+        $('title').textContent = title || 'Live mix'
+        $('artist').textContent = m.title ? artist : "Straight from the DJ's decks"
+        document.title = m.title ? m.title + ' · RiddimX LIVE' : 'RiddimX LIVE'
+        showCover(m.cover || '', m.title)
+      }
       if (m.t === 'count') $('count').textContent = m.n === 1 ? '1 listening' : m.n + ' listening'
       if (m.t === 'full') { want = false; hangUp(); setPlay(); say('The room is full right now. Try again in a while.', true) }
       if (m.t === 'off') { want = false; hangUp(); setPlay(); say('The DJ ended the live set.') }
     }
   }
 
-  function setPlay() { play.textContent = want ? 'STOP' : 'LISTEN'; play.classList.toggle('on', want); play.setAttribute('aria-pressed', String(want)) }
+  // Plan B: drop the call, keep the socket (for what is playing), and play the plain stream.
+  function toStream() {
+    if (!want || mode === 'stream') return
+    mode = 'stream'
+    clearTimeout(fallbackTimer)
+    if (pc) { pc.close(); pc = null }
+    out.srcObject = null
+    startStream()
+  }
+
+  // The stream is fed to the player piece by piece (Media Source), the way radio and video sites
+  // do: a plain <audio src> on an endless WebM stalls in Chrome. Browsers without it get the plain src.
+  let feed = null // { ctl, ms, url }
+  const TYPE = 'audio/webm; codecs="opus"'
+  function startStream() {
+    if (!want) return
+    say('Connecting…')
+    stopStream()
+    const url = '/stream?k=' + encodeURIComponent(code) + '&r=' + Date.now()
+    const MS = window.ManagedMediaSource || window.MediaSource
+    if (MS && MS.isTypeSupported && MS.isTypeSupported(TYPE) && window.ReadableStream) {
+      const ms = new MS(), ctl = new AbortController()
+      feed = { ctl, ms, url: URL.createObjectURL(ms) }
+      out2.disableRemotePlayback = true // ManagedMediaSource (iPhone) asks for it
+      out2.src = feed.url
+      ms.addEventListener('sourceopen', async () => {
+        const mine = feed
+        let sb
+        try { sb = ms.addSourceBuffer(TYPE); sb.mode = 'sequence' } catch (err) { return reopen() }
+        const queue = []
+        const pump = () => {
+          if (feed !== mine || sb.updating || !queue.length || ms.readyState !== 'open') return
+          // Keep the delay low and the memory small: jump ahead when far behind, drop what was heard.
+          const b = out2.buffered
+          if (b.length) {
+            const end = b.end(b.length - 1)
+            if (end - out2.currentTime > 4) out2.currentTime = end - 1
+            if (out2.currentTime - b.start(0) > 30) { try { sb.remove(b.start(0), out2.currentTime - 10); return } catch (err) {} }
+          }
+          try { sb.appendBuffer(queue.shift()) } catch (err) { queue.length = 0 }
+        }
+        sb.addEventListener('updateend', pump)
+        try {
+          const res = await fetch(url, { signal: ctl.signal, cache: 'no-store' })
+          if (!res.ok || !res.body) throw new Error('no stream')
+          const rd = res.body.getReader()
+          for (;;) {
+            const { value, done } = await rd.read()
+            if (done) break
+            queue.push(value)
+            pump()
+          }
+          if (feed === mine) reopen()
+        } catch (err) { if (feed === mine && !ctl.signal.aborted) reopen() }
+      }, { once: true })
+    } else {
+      out2.src = url
+    }
+    out2.volume = Number(vol.value)
+    out2.play().catch(() => say('Tap play to start the sound.', true))
+    // The bars need the sound routed through the page's audio graph, which then plays it. Only when
+    // that graph is running (unlocked by the tap): a stalled graph would stall the stream with it.
+    try {
+      if (!elSrc && ac && ac.state === 'running') {
+        an = an || Object.assign(ac.createAnalyser(), { fftSize: 128, smoothingTimeConstant: 0.8 })
+        elSrc = ac.createMediaElementSource(out2)
+        elSrc.connect(an)
+        elSrc.connect(ac.destination)
+      }
+    } catch (err) {}
+  }
+
+  function stopStream() {
+    if (feed) { feed.ctl.abort(); URL.revokeObjectURL(feed.url); feed = null }
+    if (!out2.getAttribute('src')) return
+    out2.pause()
+    out2.removeAttribute('src')
+    out2.load()
+  }
+
+  out2.addEventListener('playing', () => {
+    if (mode !== 'stream') return
+    retry = 0; say(''); onAir(true)
+    if (!raf) raf = requestAnimationFrame(draw)
+  })
+  // The stream broke (the DJ's app restarted it, or the network hiccuped): open it again.
+  const reopen = () => {
+    if (!want || mode !== 'stream' || !out2.getAttribute('src')) return
+    onAir(false)
+    clearTimeout(retryTimer)
+    retryTimer = setTimeout(startStream, 1500)
+  }
+  out2.addEventListener('error', reopen)
+  out2.addEventListener('ended', reopen)
+
+  function setPlay() { play.classList.toggle('on', want); play.setAttribute('aria-pressed', String(want)); play.setAttribute('aria-label', want ? 'Stop' : 'Listen') }
 
   play.addEventListener('click', () => {
+    // A phone that refused to start the stream on its own: this tap starts it.
+    if (want && mode === 'stream' && out2.getAttribute('src') && out2.paused) { out2.play().catch(() => undefined); return }
     want = !want
     setPlay()
     clearTimeout(retryTimer)
     if (want) {
+      mode = 'call'
       out.muted = false
       out.play().catch(() => undefined) // unlocks playback inside the tap (iPhone)
+      try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume().catch(() => undefined) } catch (err) {}
       retry = 0
       connect()
     } else { hangUp(); say('') }

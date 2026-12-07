@@ -44,7 +44,10 @@ export interface LiveInfo {
   local: LiveLinks
   reach: 'off' | 'checking' | 'open' | 'double' | 'cgnat' | 'unknown' | 'closed'
   nat: string
-  method: string // 'UPnP' | 'NAT-PMP' | ''
+  method: string // 'UPnP' | 'NAT-PMP' | 'ngrok' | ''
+  tunnel?: string // the ngrok address, when GO LIVE opened one
+  tunnelError?: string
+  streams?: number // listeners on plan B (the plain audio stream)
   router: string
   localIp: string
   reachError: string
@@ -53,10 +56,11 @@ export interface LiveInfo {
   error?: string
 }
 export interface LiveSignal {
-  t: 'join' | 'leave' | 'msg'
+  t: 'join' | 'leave' | 'msg' | 'stream'
   id: number
-  role: 'listen' | 'guest'
+  role?: 'listen' | 'guest'
   msg?: Record<string, unknown>
+  open?: boolean // 'stream': a plan B listener asked for the stream (true) or left it (false)
 }
 
 type Snap = ReturnType<typeof snapshot>
@@ -136,6 +140,10 @@ class Live extends Store<LiveState> {
   private timer = 0
   private lastNow = ''
   private lastSnap = ''
+  /** Deck cover → picture small enough to send to listeners (blob: pictures are shrunk once). */
+  private sendable = new Map<string, string | null>()
+  /** Plan B: the master recorded as WebM/Opus, one recording per listener whose network blocks the call. */
+  private recorders = new Map<number, MediaRecorder>()
   // guest side
   private ws: WebSocket | null = null
   private pc: RTCPeerConnection | null = null
@@ -234,7 +242,7 @@ class Live extends Store<LiveState> {
           this.lastSnap = ''
           this.relaySend({ t: 'role', deck: this.state.guestDeck }, ['guest'])
           midi.say('Guest joined · deck ' + this.state.guestDeck)
-        } else this.relaySend(JSON.parse(this.lastNow || '{"t":"now"}'), [p.identity])
+        } else this.relaySendText(this.forRelay(this.lastNow || '{"t":"now"}'), [p.identity])
       })
       room.on(LK.RoomEvent.ParticipantDisconnected, (p) => {
         recount()
@@ -288,6 +296,42 @@ class Live extends Store<LiveState> {
     }
   }
 
+  /**
+   * The on-air track's cover for the listen page. Online covers go as their address; a picture taken
+   * from the file lives only in this app (blob:), so it is shrunk to a small JPEG and sent inline.
+   * The first ticks send no cover while it is being shrunk; the next one carries it.
+   */
+  private coverToSend(cover: string | null): string {
+    if (!cover) return ''
+    if (/^https?:/.test(cover)) return cover
+    if (this.sendable.has(cover)) return this.sendable.get(cover) ?? ''
+    if (this.sendable.size > 40) this.sendable.clear()
+    this.sendable.set(cover, null)
+    void (async () => {
+      try {
+        const img = await createImageBitmap(await (await fetch(cover)).blob())
+        const scale = Math.min(1, 360 / Math.max(img.width, img.height))
+        const canvas = document.createElement('canvas')
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+        img.close()
+        // The live server drops messages over 64 KB: a picture that still doesn't fit goes smaller.
+        let url = canvas.toDataURL('image/jpeg', 0.78)
+        if (url.length > 50000) url = canvas.toDataURL('image/jpeg', 0.5)
+        this.sendable.set(cover, url.length > 50000 ? null : url)
+      } catch {
+        /* an odd picture: no cover */
+      }
+    })()
+    return ''
+  }
+
+  /** The relay's data messages are kept small: a picture from the file goes only on the direct link. */
+  private forRelay(text: string): string {
+    return text.length > 14000 ? text.replace(/"cover":"data:[^"]*"/, '"cover":""') : text
+  }
+
   private relaySendText(text: string, to?: string[]): void {
     const room = this.room
     if (!room || room.state !== 'connected') return
@@ -324,8 +368,41 @@ class Live extends Store<LiveState> {
     this.tick()
   }
 
+  /**
+   * Plan B: a listener whose network blocked the call opened the plain stream. It gets its own
+   * recording of the master from now on (a clean file from the first byte), in quarter-second pieces.
+   */
+  private streamTo(id: number, open: boolean): void {
+    const old = this.recorders.get(id)
+    if (old) {
+      this.recorders.delete(id)
+      if (old.state !== 'inactive') old.stop()
+    }
+    if (!open || !this.tap || !desktop?.liveChunk || typeof MediaRecorder === 'undefined') return
+    const type = 'audio/webm;codecs=opus'
+    if (!MediaRecorder.isTypeSupported(type)) return
+    try {
+      const rec = new MediaRecorder(this.tap.stream, { mimeType: type, audioBitsPerSecond: 128000 })
+      // In order: reading a piece is asynchronous, and the header (first piece) must go out first.
+      let queue = Promise.resolve()
+      rec.ondataavailable = (e) => {
+        if (this.recorders.get(id) !== rec || !e.data.size) return
+        const piece = e.data.arrayBuffer()
+        queue = queue.then(async () => {
+          const bytes = await piece
+          if (this.recorders.get(id) === rec) desktop?.liveChunk?.(id, new Uint8Array(bytes))
+        })
+      }
+      rec.start(250)
+      this.recorders.set(id, rec)
+    } catch {
+      /* this one stays silent; its page keeps trying */
+    }
+  }
+
   stop(): void {
     if (!this.state.on) return
+    for (const id of [...this.recorders.keys()]) this.streamTo(id, false)
     for (const [id, c] of this.calls) {
       if (c.role === 'listen') reply(id, { t: 'off' })
       c.pc.close()
@@ -376,6 +453,7 @@ class Live extends Store<LiveState> {
 
   private async signal(ev: LiveSignal): Promise<void> {
     if (!this.state.on) return
+    if (ev.t === 'stream') return this.streamTo(ev.id, !!ev.open)
     if (ev.t === 'join') {
       if (ev.role === 'guest' && this.state.guest?.id === -1) {
         desktop?.liveKick?.(ev.id) // one guest: the one on the relay is already in
@@ -404,7 +482,7 @@ class Live extends Store<LiveState> {
         this.set({ turnedAway: this.state.turnedAway + 1 })
         return
       }
-      return this.call(ev.id, ev.role)
+      return this.call(ev.id, ev.role ?? 'listen')
     }
     if (msg.t === 'answer' && typeof msg.sdp === 'string' && msg.sdp.length < 60000) {
       const c = this.calls.get(ev.id)
@@ -543,11 +621,12 @@ class Live extends Store<LiveState> {
       .map((d, i) => ({ s: d.get(), g: mixer.sideGain(i as 0 | 1) }))
       .filter((x) => x.s.playing && x.s.kind === 'local')
       .sort((a, b) => b.s.volume * b.g - a.s.volume * a.g)[0]
-    const now = JSON.stringify(held ? { t: 'now', title: 'Back in a moment', artist: '' } : { t: 'now', title: onAir?.s.title ?? '', artist: onAir?.s.artist ?? '' })
+    const cover = held ? '' : this.coverToSend(onAir?.s.cover ?? null)
+    const now = JSON.stringify(held ? { t: 'now', title: 'Back in a moment', artist: '' } : { t: 'now', title: onAir?.s.title ?? '', artist: onAir?.s.artist ?? '', cover })
     if (now !== this.lastNow) {
       this.lastNow = now
       for (const [id, c] of this.calls) if (c.role === 'listen') desktop?.liveSend?.(id, now)
-      this.relaySendText(now)
+      this.relaySendText(this.forRelay(now))
     }
     if (this.state.guest?.id === -1) {
       const text = JSON.stringify(snapshot())

@@ -86,6 +86,7 @@ interface DesktopBridge {
   liveStop?(): Promise<import('../live').LiveInfo>
   liveInfo?(): Promise<import('../live').LiveInfo | null>
   liveSend?(id: number, text: string): void
+  liveChunk?(id: number, bytes: Uint8Array): void
   liveKick?(id: number): void
   liveReset?(): Promise<import('../live').LiveInfo | null>
   onLive?(callback: (ev: import('../live').LiveSignal) => void): () => void
