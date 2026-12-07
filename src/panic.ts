@@ -9,6 +9,13 @@ import { plugin } from './engine/plugin'
 import { dubAi } from './engine/dubai'
 import { aiFire } from './engine/aifire'
 import { moves } from './engine/moves'
+import { metronome } from './engine/metronome'
+import { jam } from './engine/jam'
+import { drums } from './engine/drums'
+import { instrument } from './engine/instrument'
+import { audioIn } from './engine/audioin'
+import { looper } from './engine/looper'
+import { clock } from './engine/clock'
 import { library } from './library'
 import { Store } from './store'
 
@@ -46,6 +53,13 @@ class Panic extends Store<PanicState> {
     dubBox.panic()
     sampler.stopAll()
     mic.panic()
+    metronome.panic()
+    jam.panic()
+    clock.stop()
+    drums.panic()
+    instrument.panic()
+    audioIn.panic()
+    looper.panic()
   }
 
   async run(): Promise<void> {

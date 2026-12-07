@@ -23618,6 +23618,9 @@ body {
    colour, KILL pulses red, and kind colours (hot cues, deck letters) are not touched.
    :not(#x) only lifts these over the page rules above, whatever their length. */
 .app .ru-springon.on:not(#x),
+.jam .jam-key.on:not(#x),
+.roll-tools .jam-key.on:not(#x),
+.roll-import .jam-key.on:not(#x),
 .app .cp-seg button.on:not(#x),
 .app .seg button.on:not(#x),
 .app .tb-mode button.on:not(#x),
@@ -29585,4 +29588,861 @@ body {
   .app .bottom .dubfx .dfx-behave header .dx-key {
     height: 16px;
   }
+}
+
+/* ═════════ JAM page (live sources next to the decks, 2026-12-07) ═════════
+   Same stage as DUB / MIC: the page runs up to the slim master. Subpages MIX · DRUMS · INSTRUMENT ·
+   AUDIO IN, then one transport row, then the page body. MIX is four quiet module rows: name (on),
+   level with its meter, CUE, A B M, edit. Destinations keep the deck colours: A red, B blue, M warm white. */
+.app .mixer.centre-jam {
+  grid-template-columns: minmax(0, 1fr) 80px;
+}
+.app .mixer.centre-jam .ctr-page {
+  padding-right: 0;
+  overflow: hidden;
+}
+.app .mixer.centre-jam .mx-master > .mx-out {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+}
+.jam {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.app .jam .jam-tabs {
+  display: flex;
+  width: 100%;
+  gap: 3px;
+}
+.app .jam .jam-tabs button {
+  flex: 1 1 0;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.jam .jam-key {
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.jam .jam-transport {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 2px;
+}
+.jam .jam-play {
+  min-width: 64px;
+}
+.jam .jam-bpm {
+  width: 50px;
+  height: 22px;
+  font: 700 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+.jam .jam-cap,
+.jam .jam-free {
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--muted, #8d8574);
+}
+.jam .jam-free {
+  color: var(--sel-ink);
+}
+.jam .jam-sync button {
+  height: 22px;
+  min-width: 26px;
+  padding: 0 6px;
+  font-size: 9px;
+}
+.jam .jam-pos {
+  margin-left: auto;
+  min-width: 36px;
+  text-align: right;
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted, #8d8574);
+  font-variant-numeric: tabular-nums;
+}
+.jam .jam-pos.on {
+  color: var(--text);
+}
+.jam .jam-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+}
+.jam .jam-mix {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.jam .jam-mod {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.jam .jam-name {
+  width: 92px;
+  height: 28px;
+  flex: none;
+  text-align: left;
+  padding: 0 10px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.jam .jam-level {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+.jam .jam-fader {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+.jam .jam-fader::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #0b0a08;
+}
+.jam .jam-fader::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 8px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 2px;
+  background: #e6e0d4;
+}
+.app .jam .jam-level .meter {
+  width: 100%;
+  height: 4px;
+  min-height: 0;
+}
+.jam .jam-cue {
+  width: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.jam .jam-cue svg {
+  width: 13px;
+  height: 13px;
+}
+.jam .jam-dest button {
+  height: 22px;
+  min-width: 22px;
+  padding: 0 5px;
+  font-size: 9px;
+}
+/* The picked destination keeps its colour: A red, B blue, M warm white. */
+.jam .jam-dest button.jam-d-a.on:not(#y) {
+  color: var(--a, #e5484d);
+  background: color-mix(in srgb, var(--a, #e5484d) 14%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a, #e5484d) 55%, transparent);
+}
+.jam .jam-dest button.jam-d-b.on:not(#y) {
+  color: var(--b, #4aa8ff);
+  background: color-mix(in srgb, var(--b, #4aa8ff) 14%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b, #4aa8ff) 55%, transparent);
+}
+.jam .jam-dest button.jam-d-m.on:not(#y) {
+  color: #e6e0d4;
+  background: #2a2620;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #e6e0d4 45%, transparent);
+}
+.jam .jam-edit {
+  width: 24px;
+  padding: 0;
+  font-size: 11px;
+}
+.jam .jam-soon {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.jam .jam-soon-sub {
+  font-size: 9px;
+  letter-spacing: 0.02em;
+  color: var(--muted, #8d8574);
+}
+/* JAM · DRUMS: tools row, 8 voice rows (pad · mute · 16 steps), tools row. Steps are neutral: on = grey,
+   accent = warm white, every other group of four a shade lighter; the playhead is a thin gold edge. */
+.jam .jam-drums {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jam .jam-dr-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  flex: none;
+}
+.jam .jam-dr-tools .jam-key,
+.jam .jam-dr-tools .cp-seg button {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 9px;
+}
+.jam .jam-dr-tools .cp-seg button {
+  min-width: 22px;
+}
+.jam .jam-dr-tools .jam-key:disabled {
+  opacity: 0.4;
+}
+.jam .jam-kit {
+  margin-left: auto;
+  min-width: 72px;
+}
+.jam .jam-dr-pat button.queued:not(.on) {
+  box-shadow: inset 0 0 0 1px var(--sel-ink);
+  color: var(--sel-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jam .jam-dr-pat button.queued:not(.on) {
+    animation: jam-queued 0.5s steps(2, jump-none) infinite alternate;
+  }
+}
+@keyframes jam-queued {
+  to {
+    opacity: 0.45;
+  }
+}
+.jam .jam-dr-swing {
+  margin-left: auto;
+}
+.jam .jam-dr-swingv {
+  width: 40px;
+  height: 20px;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+.jam .jam-dr-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jam .jam-dr-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.app .jam .jam-dr-pad {
+  width: 54px;
+  height: auto;
+  flex: none;
+  padding: 0 6px;
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+}
+.app .jam .jam-dr-pad:active {
+  background: #3a352d;
+}
+.app .jam .jam-dr-mute {
+  width: 18px;
+  height: auto;
+  flex: none;
+  padding: 0;
+  font-size: 9px;
+}
+.jam .jam-dr-row.muted .jam-dr-pad,
+.jam .jam-dr-row.muted .jam-dr-steps {
+  opacity: 0.4;
+}
+.jam .jam-dr-steps {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) 4px repeat(4, 1fr) 4px repeat(4, 1fr) 4px repeat(4, 1fr);
+  gap: 2px;
+}
+/* The 4px spacers between groups of four: steps 5, 9 and 13 start after one. */
+.jam .jam-dr-step:nth-child(5) {
+  grid-column: 6;
+}
+.jam .jam-dr-step:nth-child(9) {
+  grid-column: 11;
+}
+.jam .jam-dr-step:nth-child(13) {
+  grid-column: 16;
+}
+.app .jam .jam-dr-step {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: #1a1814;
+  box-shadow: none;
+  cursor: pointer;
+}
+.app .jam .jam-dr-step.odd {
+  background: #221f1a;
+}
+.app .jam .jam-dr-step.hit {
+  background: #8d8574;
+}
+.app .jam .jam-dr-step.acc {
+  background: #e6e0d4;
+}
+.app .jam .jam-dr-step.ph {
+  box-shadow: inset 0 -2px 0 var(--sel-ink);
+}
+.app .jam .jam-dr-step.hit.ph,
+.app .jam .jam-dr-step.acc.ph {
+  filter: brightness(1.2);
+}
+/* JAM · INSTRUMENT: tracks and MIDI IN on the left (90px), the piano roll beside, loop tools below. */
+.jam .jam-inst {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jam .jam-inst-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 6px;
+}
+.jam .jam-inst-side {
+  width: 90px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.jam .jam-inst-track {
+  display: flex;
+  gap: 3px;
+  height: 26px;
+}
+.app .jam .jam-inst-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  padding: 0 7px;
+  text-align: left;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.jam .jam-inst-track .jam-dr-mute {
+  height: 26px;
+}
+.jam .jam-inst-track.muted .jam-inst-name {
+  opacity: 0.45;
+}
+.jam .jam-inst-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.7;
+}
+.jam .jam-inst-cap {
+  margin-top: auto;
+}
+.jam .jam-inst-dev {
+  width: 100%;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 9px;
+  padding: 0 4px;
+  background: #1a1814;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.jam .jam-roll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.jam .jam-roll canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+.app .jam .jam-inst-oct {
+  width: 20px;
+  padding: 0;
+}
+.jam .jam-inst-octv {
+  min-width: 16px;
+  text-align: center;
+  font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.jam .jam-inst-clear {
+  margin-left: auto;
+}
+.jam .jam-inst .jam-dr-tools .cp-seg button {
+  min-width: 20px;
+  padding: 0 5px;
+}
+/* JAM · EXPAND button, and the PIANO ROLL tab of the bottom panel: the same roll, 48 rows, with the
+   loop tools under it; instrument picker and .mid import / export on the tab row. */
+.app .jam .jam-inst-expand {
+  width: 100%;
+  height: 22px;
+}
+.app .bottom .panel > .roll-panel {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+}
+.roll-panel .roll-big {
+  height: 100%;
+}
+.roll-panel .jam-roll.big {
+  flex: 1 1 auto;
+}
+.roll-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.roll-tools .jam-key,
+.roll-import .jam-key,
+.roll-error .jam-key {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.roll-tools .jam-key:disabled,
+.roll-import .jam-key:disabled {
+  opacity: 0.4;
+}
+.roll-tools .cp-seg button,
+.roll-import .cp-seg button {
+  height: 22px;
+  min-width: 26px;
+  padding: 0 8px;
+  font-size: 9px;
+}
+.roll-import {
+  position: absolute;
+  inset: 8px 10px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.roll-import-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.roll-import-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.roll-import-sub {
+  font-size: 10px;
+  color: var(--muted, #8d8574);
+}
+.roll-import-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.roll-import-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 210px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.roll-import-name {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roll-import-meta {
+  font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted, #8d8574);
+}
+.roll-import-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.roll-import-foot .roll-import-sub {
+  margin-left: auto;
+}
+.roll-error {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 40px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+/* JAM · AUDIO IN: input column (150px) and a 2 × 2 pedalboard. A pedal that is working shows a gold edge. */
+.jam .jam-ai {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.jam .jam-ai-top {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 6px;
+}
+.jam .jam-ai-col {
+  width: 150px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 0;
+}
+.jam .jam-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+}
+.jam .jam-ai .jam-key {
+  height: 22px;
+  padding: 0 7px;
+}
+.jam .jam-ai-dev,
+.jam .jam-ai-kind {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 9px;
+  padding: 0 4px;
+  background: #1a1814;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+.jam .jam-ai-pick {
+  flex: 1 1 auto;
+}
+.jam .jam-ai-pick button {
+  flex: 1 1 0;
+  height: 22px;
+  font-size: 9px;
+  padding: 0 4px;
+}
+.app .jam .jam-ai-inv {
+  width: 24px;
+  padding: 0;
+}
+.jam .jam-ai-field {
+  width: 44px;
+  height: 22px;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+}
+.app .jam .jam-ai-col .meter {
+  width: 100%;
+  height: 4px;
+  min-height: 0;
+}
+.jam .jam-ai-note {
+  margin-top: auto;
+  font-size: 9px;
+  color: var(--muted, #8d8574);
+  line-height: 1.25;
+}
+.jam .jam-ai-note.err {
+  color: var(--text);
+}
+.jam .jam-ai-board {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 5px;
+}
+.jam .jam-ai-slot {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+.jam .jam-ai-slot.live {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-ink) 45%, transparent);
+}
+.jam .jam-ai-slot-head {
+  display: flex;
+  gap: 4px;
+}
+.app .jam .jam-ai-byp {
+  padding: 0 6px;
+}
+.jam .jam-ai-byp:disabled {
+  opacity: 0.35;
+}
+.jam .jam-ai-params {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.jam .jam-ai-param {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.jam .jam-ai-param .jam-ai-field {
+  width: 100%;
+}
+.jam .jam-ai-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  color: var(--muted, #8d8574);
+}
+/* JAM · AUDIO IN · LOOPER: one row of keys and the loop's shape under it. Armed (waiting for the bar):
+   the key blinks gold. */
+.jam .jam-looper {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.jam .jam-loop-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+}
+.app .jam .jam-loop-row .jam-key,
+.app .jam .jam-loop-row .cp-seg button {
+  height: 20px;
+  padding: 0 5px;
+  font-size: 9px;
+}
+.app .jam .jam-loop-row .cp-seg button {
+  min-width: 18px;
+  padding: 0 4px;
+}
+.jam .jam-loop-row .jam-key:disabled {
+  opacity: 0.4;
+}
+.jam .jam-loop-save {
+  margin-left: auto;
+}
+.jam .jam-loop-row .jam-key.armed {
+  color: var(--sel-ink);
+  box-shadow: inset 0 0 0 1px var(--sel-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .jam .jam-loop-row .jam-key.armed {
+    animation: jam-queued 0.5s steps(2, jump-none) infinite alternate;
+  }
+}
+.jam .jam-loop-view {
+  position: relative;
+  height: 22px;
+}
+.jam .jam-loop-wave {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+}
+.jam .jam-loop-err {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: rgba(21, 19, 15, 0.92);
+  font-size: 9px;
+  cursor: pointer;
+}
+/* JAM · SESSION: name + SAVE / EXPORT / IMPORT on top, the sessions (yours first, then templates), autosave below. */
+.jam .jam-ses {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.jam .jam-ses-row,
+.jam .jam-ses-foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  flex: none;
+}
+.jam .jam-ses .jam-key {
+  height: 22px;
+  padding: 0 7px;
+}
+.jam .jam-ses .jam-key:disabled {
+  opacity: 0.35;
+}
+.jam .jam-ses-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #1a1814;
+  color: var(--text);
+  font-size: 10px;
+}
+.jam .jam-ses-recover {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 8px;
+  border-radius: 6px;
+  background: #2a2620;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-ink) 45%, transparent);
+  font-size: 9px;
+  line-height: 1.3;
+}
+.jam .jam-ses-recover span {
+  flex: 1;
+}
+.jam .jam-ses-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3a352c transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.jam .jam-ses-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 4px 0 8px;
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.jam .jam-ses-item.current {
+  box-shadow: inset 2px 0 0 var(--sel-ink);
+}
+.jam .jam-ses-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.jam .jam-ses-tag {
+  flex: none;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  color: var(--muted, #8d8574);
+}
+.jam .jam-ses-date {
+  flex: none;
+  font: 500 9px ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--muted, #8d8574);
+}
+.app .jam .jam-ses .jam-ses-icon {
+  width: 22px;
+  padding: 0;
+}
+.jam .jam-ses-foot {
+  justify-content: space-between;
 }

@@ -78,6 +78,13 @@ class Mic extends Store<MicState> {
   readonly duck: GainNode
   /** Music after the duck plus the voice: what the compressor and limiter get. */
   readonly join: GainNode
+  /**
+   * The voice with its own echo and spring, ready to go out. On its own it goes to `join` (M); the JAM
+   * page can send it to deck A or B instead (see setRoute).
+   */
+  readonly voiceOut: GainNode
+  /** The voice goes to a deck (JAM A/B): no ducking (it would dip itself) and no master fader twice. */
+  private toDeck = false
   private echoSend: GainNode
   private springSend: GainNode
   private gate: GainNode
@@ -139,6 +146,8 @@ class Mic extends Store<MicState> {
     this.duck = ctx.createGain()
     this.join = ctx.createGain()
     this.duck.connect(this.join)
+    this.voiceOut = ctx.createGain()
+    this.voiceOut.connect(this.join)
     const lowCut = ctx.createBiquadFilter()
     lowCut.type = 'highpass'
     lowCut.frequency.value = 100
@@ -164,7 +173,7 @@ class Mic extends Store<MicState> {
     this.analyser.fftSize = 1024
     lowCut.connect(presence).connect(comp).connect(this.colour).connect(this.shaper).connect(this.makeup)
     this.makeup.connect(this.levelNode).connect(this.gate)
-    this.gate.connect(this.join)
+    this.gate.connect(this.voiceOut)
     comp.connect(this.analyser)
     this.chain = lowCut
 
@@ -174,7 +183,7 @@ class Mic extends Store<MicState> {
     this.fxOut = ctx.createGain()
     this.fxColour = ctx.createBiquadFilter()
     this.fxColour.Q.value = 0.9
-    this.fxColour.connect(this.fxOut).connect(this.join)
+    this.fxColour.connect(this.fxOut).connect(this.voiceOut)
     this.echoSend = ctx.createGain()
     this.gate.connect(this.echoSend)
     // A little tape wobble on the repeats.
@@ -268,7 +277,8 @@ class Mic extends Store<MicState> {
     const s = this.state
     const now = mixer.ctx.currentTime
     const to = (p: AudioParam, v: number, tc = 0.02) => p.setTargetAtTime(v, now, tc)
-    to(this.levelNode.gain, s.level * mixer.get().master * 1.25)
+    // Joined after the master fader it follows it here; sent to a deck, the master fader comes later anyway.
+    to(this.levelNode.gain, s.level * (this.toDeck ? 1 : mixer.get().master) * 1.25)
     to(this.gate.gain, s.on && s.talk ? 1 : 0, 0.012)
     to(this.echoSend.gain, s.throwing ? 1 : s.echo * 0.9, s.throwing ? 0.005 : 0.03)
     to(this.springSend.gain, s.spring * 1.6)
@@ -435,6 +445,18 @@ class Mic extends Store<MicState> {
     this.duck.gain.setTargetAtTime(1, mixer.ctx.currentTime, 0.1)
   }
 
+  /** JAM routing: the voice goes to deck A or B (true) or to the master (false). On a deck it never ducks. */
+  setToDeck(toDeck: boolean): void {
+    if (toDeck === this.toDeck) return
+    this.toDeck = toDeck
+    this.apply()
+    if (toDeck) this.duck.gain.setTargetAtTime(1, mixer.ctx.currentTime, 0.1)
+  }
+
+  get routedToDeck(): boolean {
+    return this.toDeck
+  }
+
   setTalk(talk: boolean): void {
     if (talk && !this.state.on) {
       // Only on air once the microphone really opened.
@@ -458,7 +480,7 @@ class Mic extends Store<MicState> {
     const speaking = this.state.talk && db > -42
     if (speaking !== this.state.speaking) this.set({ speaking })
     const now = mixer.ctx.currentTime
-    const target = speaking ? 1 - this.state.duck * 0.75 : 1 // up to -12 dB
+    const target = speaking && !this.toDeck ? 1 - this.state.duck * 0.75 : 1 // up to -12 dB
     this.duck.gain.setTargetAtTime(target, now, speaking ? 0.04 : 0.45)
   }
 }

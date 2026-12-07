@@ -2,6 +2,7 @@ import { mixer } from '../engine/mixer'
 import { AutoSection, MasterIsoColumn, MasterReadout, VuPair } from './MasterStrip'
 import { deckA, deckB, type Deck } from '../engine/deck'
 import { useStore } from '../store'
+import { JamPage } from './JamPage'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, QUICK_PADS } from '../engine/dubbox'
@@ -470,6 +471,7 @@ export function DubBoxStrip() {
 const PAGES: { id: Centre; label: string; hint: string }[] = [
   { id: 'mixer', label: 'MIXER', hint: 'Channels, EQ and filters; the master with its isolator and the AUTO switches (in Pro also transitions)' },
   { id: 'dub', label: 'DUB', hint: "Dub Box: FIRE, its sounds, DROP, the pads; ENGINE (gear) sets the decks' DUB echo" },
+  { id: 'jam', label: 'JAM', hint: 'Play live next to the decks: drums, instruments, an instrument input and the mic, each to deck A, B or the master' },
   { id: 'fx', label: 'FX', hint: "Each deck's effect and THROW; in Pro the two AUX effects fed by the stems" },
   { id: 'mic', label: 'MIC', hint: 'The microphone: TALK, level, duck, presets, colour, echo and spring' },
 ]
@@ -484,7 +486,8 @@ export function MixerView() {
   const pages = mode === 'pro' ? PAGES : PAGES.filter((p) => SIMPLE_CENTRES.includes(p.id))
   const onMixer = centre === 'mixer'
   return (
-    <section className={'mixer centre-' + centre} aria-label="Centre">
+    // JAM takes the MIC page's frame (slim master on the right, same grid) plus its own rules.
+    <section className={'mixer centre-' + centre + (centre === 'jam' ? ' centre-mic' : '')} aria-label="Centre">
       <nav className="ctr-tabs" role="tablist" aria-label="Centre pages">
         {pages.map((p) => (
           <button
@@ -507,7 +510,7 @@ export function MixerView() {
       )}
 
       {!onMixer && centre !== 'fx' && (
-        <div className="ctr-page">{centre === 'mic' ? <MicPage /> : <DubPage />}</div>
+        <div className="ctr-page">{centre === 'mic' ? <MicPage /> : centre === 'jam' ? <JamPage /> : <DubPage />}</div>
       )}
       {!onMixer && (
         <div className="mx-master">
