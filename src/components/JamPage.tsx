@@ -6,12 +6,19 @@ import { metronome } from '../engine/metronome'
 import { mic } from '../engine/mic'
 import { jam, JAM_MODULES, type JamModule, type JamPageId } from '../engine/jam'
 import { DESTS } from '../engine/livestrip'
-import { drums, LENGTHS, PATTERNS } from '../engine/drums'
+import { drums, LENGTHS, PATTERNS, VOICE_MAX_S } from '../engine/drums'
 import { KITS, VOICES } from '../engine/drumkit'
 import { TRACKS, instrument } from '../engine/instrument'
 import { midi } from '../midi'
 import { DragField } from './DragField'
 import { Meter } from './Meter'
+import { Knob } from './Knob'
+import { RowMenu, type RowMenuItem } from './RowMenu'
+import { GroovesPanel } from './GroovesPanel'
+import { FromDeckPanel } from './FromDeckPanel'
+import { VoiceSoundPanel } from './VoiceSoundPanel'
+import { padName, sampler } from '../engine/sampler'
+import { toast } from '../toasts'
 import { phonesIcon } from './MixerDesk'
 import { LoopTools, PianoRoll } from './PianoRoll'
 import { audioIn, SLOT_COUNT, type InputPick } from '../engine/audioin'
@@ -29,9 +36,9 @@ const SUBPAGES: { id: JamPageId; label: string; hint: string }[] = [
 ]
 
 const SOURCES: { id: ClockSource; hint: string }[] = [
-  { id: 'A', hint: 'Follow the beat grid of deck A' },
-  { id: 'B', hint: 'Follow the beat grid of deck B' },
-  { id: 'INT', hint: 'Own tempo: set the BPM here' },
+  { id: 'A', hint: 'SYNC to deck A: its tempo, and bar 1 of the JAM on the one of its bars' },
+  { id: 'B', hint: 'SYNC to deck B: its tempo, and bar 1 of the JAM on the one of its bars' },
+  { id: 'INT', hint: 'No SYNC: own tempo, set the BPM here' },
 ]
 
 const DEST_HINT = {
@@ -75,50 +82,70 @@ function Transport() {
         onClick={() => (c.playing ? clock.stop() : clock.play())}
         title={c.playing ? 'Stop the JAM clock' : 'Start the JAM clock'}
       >
-        {c.playing ? '■ STOP' : '▶ PLAY'}
+        <span className="jam-ico" aria-hidden="true">{c.playing ? '■' : '▶'}</span>
+        {c.playing ? 'STOP' : 'PLAY'}
       </button>
-      <DragField
-        className="jam-bpm"
-        value={c.bpm}
-        min={40}
-        max={220}
-        step={0.1}
-        format={(v) => v.toFixed(1)}
-        parse={(t) => (Number.isFinite(Number(t)) ? Number(t) : null)}
-        onChange={(v) => clock.setBpm(v)}
-        label="JAM BPM"
-        title={following ? 'Tempo of the deck it follows (switch SYNC to INT to set your own)' : 'Drag up or down, or click and type'}
-      />
-      <span className="jam-cap">BPM</span>
-      <div className="cp-seg jam-sync" role="radiogroup" aria-label="JAM clock source">
-        {SOURCES.map((s) => (
-          <button key={s.id} role="radio" aria-checked={c.source === s.id} className={c.source === s.id ? 'on' : ''} onClick={() => clock.setSource(s.id)} title={s.hint}>
-            {s.id}
-          </button>
-        ))}
+      <div className="jam-tcell jam-tbpm">
+        <DragField
+          className="jam-bpm"
+          value={c.bpm}
+          min={40}
+          max={220}
+          step={0.1}
+          format={(v) => v.toFixed(1)}
+          parse={(t) => (Number.isFinite(Number(t)) ? Number(t) : null)}
+          onChange={(v) => clock.setBpm(v)}
+          label="JAM BPM"
+          title={following ? 'Tempo of the deck it follows (switch SYNC to INT to set your own)' : 'Drag up or down, or click and type'}
+        />
+        <span className="jam-cap">BPM</span>
       </div>
-      {c.playing && c.freewheel && (
-        <span className="jam-free" title="The deck gives no beat now (stopped or no grid): running on at the last tempo">
-          FREE
+      <div className="jam-tcell jam-tsync">
+        <span className="jam-cap" id="jam-sync-cap">
+          SYNC
         </span>
-      )}
-      <button
-        className={'jam-key jam-rec' + (j.rec ? ' on' : '')}
-        onClick={() => jam.setRec(!j.rec)}
-        title="REC: pads hit by hand while the clock runs are written into the pattern (on the nearest sixteenth)"
-      >
-        ● REC
-      </button>
-      <button className={'jam-key' + (met.on ? ' on' : '')} onClick={() => metronome.toggle()} title="Click on every beat, in the headphones only">
-        CLICK
-      </button>
-      <Position />
+        <div className="cp-seg jam-sync" role="radiogroup" aria-labelledby="jam-sync-cap">
+          {SOURCES.map((s) => (
+            <button key={s.id} role="radio" aria-checked={c.source === s.id} className={'jam-s-' + s.id.toLowerCase() + (c.source === s.id ? ' on' : '')} onClick={() => clock.setSource(s.id)} title={s.hint}>
+              {s.id}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="jam-tcell jam-tkeys">
+        <button
+          className={'jam-key jam-rec' + (j.rec ? ' on' : '')}
+          onClick={() => jam.setRec(!j.rec)}
+          title="REC: pads hit by hand while the clock runs are written into the pattern (on the nearest sixteenth)"
+        >
+          <span className="jam-ico" aria-hidden="true">●</span>
+          REC
+        </button>
+        <button className={'jam-key jam-click' + (met.on ? ' on' : '')} onClick={() => metronome.toggle()} title="Click on every beat, in the headphones only">
+          CLICK
+        </button>
+      </div>
+      <div className="jam-tcell jam-tpos">
+        {c.playing && c.freewheel && (
+          <span className="jam-free" title="The deck gives no beat now (stopped or no grid): running on at the last tempo">
+            FREE
+          </span>
+        )}
+        <Position />
+      </div>
     </div>
   )
 }
 
-/** One module: name (on/off) · level with its meter · CUE · A B M · edit. */
-function ModuleRow({ id, label }: { id: JamModule; label: string }) {
+const DEST_COLOUR = { A: 'var(--a)', B: 'var(--b)', M: '#e6e0d4' } as const
+const pct = (v: number) => Math.round(v * 100) + '%'
+
+/**
+ * One module as a MIXER channel: name (on/off) and CUE on top; the four AUX sends as knobs beside the
+ * LED meter and the fader; where it goes (A B M) and edit below. The header takes the colour of the
+ * destination, like the decks on the MIXER page.
+ */
+function ModuleChannel({ id, label }: { id: JamModule; label: string }) {
   const j = useStore(jam)
   const m = useStore(mic)
   const s = j.strips[id]
@@ -126,63 +153,84 @@ function ModuleRow({ id, label }: { id: JamModule; label: string }) {
   const on = isMic ? m.talk : s.on
   const level = isMic ? m.level : s.level
   const edit = () => (isMic ? ui.setCentre('mic') : jam.setPage(id as JamPageId))
+  const setAux = (i: number, v: number) => jam.update(id, { aux: s.aux.map((a, k) => (k === i ? v : a)) })
   return (
-    <div className={'jam-mod' + (on ? ' live' : '')}>
-      <button
-        className={'jam-key jam-name' + (on ? ' on' : '')}
-        onClick={() => (isMic ? mic.setTalk(!m.talk) : jam.update(id, { on: !s.on }))}
-        title={isMic ? 'TALK: the voice goes out (same as TALK on the MIC page)' : `${label} on or off`}
-      >
-        {label}
-      </button>
-      <div className="jam-level">
-        <input
-          className="jam-fader"
-          type="range"
-          min={0}
-          max={isMic ? 1.5 : 1.25}
-          step={0.005}
-          value={level}
-          aria-label={label + ' level'}
-          onChange={(e) => (isMic ? mic.update({ level: Number(e.target.value) }) : jam.update(id, { level: Number(e.target.value) }))}
-          onDoubleClick={() => (isMic ? mic.update({ level: 1 }) : jam.update(id, { level: 0.8 }))}
-        />
-        <Meter node={jam.strip[id].post} label={label + ' level'} across />
+    <section
+      className={'md-panel md-deck jm-ch' + (on ? ' live' : '')}
+      style={{ '--dc': DEST_COLOUR[s.dest] } as React.CSSProperties}
+      aria-label={'Channel ' + label}
+    >
+      <header className="md-head">
+        <button
+          className={'jam-key jm-name' + (on ? ' on' : '')}
+          aria-pressed={on}
+          onClick={() => (isMic ? mic.setTalk(!m.talk) : jam.update(id, { on: !s.on }))}
+          title={isMic ? 'TALK: the voice goes out (same as TALK on the MIC page)' : `${label} on or off`}
+        >
+          {label}
+        </button>
+        <button
+          className={'md-pfl' + (s.cue ? ' on' : '')}
+          aria-pressed={s.cue}
+          onClick={() => jam.update(id, { cue: !s.cue })}
+          title={`Pre-listen ${label} in the headphones`}
+          aria-label={`CUE ${label}`}
+        >
+          {phonesIcon}
+        </button>
+      </header>
+      <div className="md-chbody">
+        <div className="md-knobs">
+          {s.aux.map((a, i) => (
+            <div key={i} className="md-krow">
+              <Knob label={'AUX ' + (i + 1)} value={a} min={0} max={1} reset={0} format={pct} onChange={(v) => setAux(i, v)} />
+              <span className="md-klabel">AUX{i + 1}</span>
+            </div>
+          ))}
+        </div>
+        <div className="md-fader">
+          <Meter node={jam.strip[id].post} label={label + ' level'} />
+          <input
+            className="vfader"
+            type="range"
+            min={0}
+            max={isMic ? 1.5 : 1.25}
+            step={0.005}
+            value={level}
+            aria-label={label + ' level'}
+            onChange={(e) => (isMic ? mic.update({ level: Number(e.target.value) }) : jam.update(id, { level: Number(e.target.value) }))}
+            onDoubleClick={() => (isMic ? mic.update({ level: 1 }) : jam.update(id, { level: 0.8 }))}
+          />
+        </div>
       </div>
-      <button
-        className={'jam-key jam-cue' + (s.cue ? ' on' : '')}
-        onClick={() => jam.update(id, { cue: !s.cue })}
-        title={`Pre-listen ${label} in the headphones`}
-        aria-label={`CUE ${label}`}
-      >
-        {phonesIcon}
-      </button>
-      <div className="cp-seg jam-dest" role="radiogroup" aria-label={label + ' goes to'}>
-        {DESTS.map((d) => (
-          <button
-            key={d}
-            role="radio"
-            aria-checked={s.dest === d}
-            className={'jam-d-' + d.toLowerCase() + (s.dest === d ? ' on' : '')}
-            onClick={() => jam.update(id, { dest: d })}
-            title={DEST_HINT[d] + (isMic && d !== 'M' ? ' (the voice does not duck the music there)' : '')}
-          >
-            {d}
-          </button>
-        ))}
-      </div>
-      <button className="jam-key jam-edit" onClick={edit} title={isMic ? 'Open the MIC page' : `Open ${label}`} aria-label={`Edit ${label}`}>
-        ⚙
-      </button>
-    </div>
+      <footer className="jm-foot">
+        <div className="cp-seg jam-dest" role="radiogroup" aria-label={label + ' goes to'}>
+          {DESTS.map((d) => (
+            <button
+              key={d}
+              role="radio"
+              aria-checked={s.dest === d}
+              className={'jam-d-' + d.toLowerCase() + (s.dest === d ? ' on' : '')}
+              onClick={() => jam.update(id, { dest: d })}
+              title={DEST_HINT[d] + (isMic && d !== 'M' ? ' (the voice does not duck the music there)' : '')}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+        <button className="jam-key jam-edit" onClick={edit} title={isMic ? 'Open the MIC page' : `Open ${label}`} aria-label={`Edit ${label}`}>
+          ⚙
+        </button>
+      </footer>
+    </section>
   )
 }
 
 function MixPage() {
   return (
-    <div className="jam-mix">
+    <div className="md jm-desk">
       {JAM_MODULES.map((m) => (
-        <ModuleRow key={m.id} id={m.id} label={m.label} />
+        <ModuleChannel key={m.id} id={m.id} label={m.label} />
       ))}
     </div>
   )
@@ -217,6 +265,74 @@ function DrumsPage() {
   const rec = useStore(jam).rec
   const playing = useStore(clock).playing
   const [hasCopy, setHasCopy] = useState(drums.hasCopy)
+  const filled = (id: (typeof PATTERNS)[number]) => d.patterns[id].steps.some((row) => row.some((x) => x))
+  const [patMenu, setPatMenu] = useState<{ anchor: DOMRect; items: RowMenuItem[] } | null>(null)
+  const [grooves, setGrooves] = useState<{ anchor: HTMLElement; target: (typeof PATTERNS)[number] | 'all' } | null>(null)
+  const groovesKey = useRef<HTMLButtonElement>(null)
+  const [editVoice, setEditVoice] = useState<{ anchor: HTMLElement; voice: number } | null>(null)
+  const [fromDeck, setFromDeck] = useState<{ anchor: HTMLElement; target: (typeof PATTERNS)[number] } | null>(null)
+  const pads = useStore(sampler).pads
+  const voiceFile = useRef<HTMLInputElement>(null)
+  const voiceFor = useRef(0)
+  useEffect(() => {
+    if (!d.soundError) return
+    toast.warn('DRUMS', d.soundError)
+    drums.dismissSoundError()
+  }, [d.soundError])
+  const openVoiceMenu = (e: React.MouseEvent<HTMLButtonElement>, v: number) => {
+    e.preventDefault()
+    const name = VOICES[v]
+    const loaded = pads.map((p, i) => ({ p, i })).filter(({ p }) => p.name !== null)
+    const el = e.currentTarget
+    setPatMenu({
+      anchor: el.getBoundingClientRect(),
+      items: [
+        { label: 'EDIT SOUND…', run: () => setEditVoice({ anchor: el, voice: v }), hint: `Level, tune, decay, EQ, filter, drive, pan and reverse of ${name}` },
+        {
+          label: 'LOAD FILE…',
+          run: () => {
+            voiceFor.current = v
+            voiceFile.current?.click()
+          },
+          hint: `A WAV, MP3 or AIFF from the computer on ${name} (at most ${VOICE_MAX_S} s)`,
+        },
+        ...loaded.map(({ p, i }) => ({
+          label: `FROM PAD ${i + 1} · ${padName(p)}`,
+          run: () => void drums.voiceFromPad(v, i),
+          hint: `The sound of Sampler pad ${i + 1} on ${name}`,
+        })),
+        { label: 'FACTORY SOUND', run: () => drums.resetVoice(v), disabled: !d.custom[v], hint: `Back to the kit's ${name}` },
+      ],
+    })
+  }
+  const openPatMenu = (e: React.MouseEvent<HTMLButtonElement>, id: (typeof PATTERNS)[number]) => {
+    e.preventDefault()
+    const el = e.currentTarget
+    setPatMenu({
+      anchor: el.getBoundingClientRect(),
+      items: [
+        { label: 'GROOVE…', run: () => setGrooves({ anchor: el, target: id }), hint: `Fill pattern ${id} with a style from the GROOVES menu` },
+        { label: 'FROM DECK…', run: () => setFromDeck({ anchor: el, target: id }), hint: `Read the drums of the track on deck A or B into pattern ${id}` },
+        { label: `VARY ${id}`, run: () => drums.tool(id, 'vary'), disabled: !filled(id), hint: 'Another take of the same groove: kick and snare on the beats stay. Again: another take' },
+        { label: `FILL ${id} · 1 BEAT`, run: () => drums.tool(id, 'fill4'), disabled: !filled(id), hint: 'A fill on the last beat of the pattern. Again: another fill' },
+        { label: `FILL ${id} · 2 BEATS`, run: () => drums.tool(id, 'fill8'), disabled: !filled(id), hint: 'A longer fill on the last two beats. Again: another fill' },
+        { label: `MORE ${id}`, run: () => void (drums.tool(id, 'more') || toast.info('MORE', `Pattern ${id} has no room left`)), disabled: !filled(id), hint: 'Two more notes a bar: hats, shaker, perc, ghost notes' },
+        { label: `LESS ${id}`, run: () => void (drums.tool(id, 'less') || toast.info('LESS', `Only kick and snare on the beats are left in ${id}`)), disabled: !filled(id), hint: 'Two fewer notes a bar, the light ones first. Kick and snare on the beats stay' },
+        { label: drums.undoWhat ? `UNDO ${drums.undoWhat}` : 'UNDO', run: () => drums.undoGroove(), disabled: !drums.canUndoGroove, hint: 'Back to the patterns before the last GROOVE, VARY, FILL, MORE or LESS' },
+        {
+          label: `COPY ${id}`,
+          run: () => {
+            drums.copy(id)
+            setHasCopy(true)
+          },
+          disabled: !filled(id),
+          hint: `Copy pattern ${id}`,
+        },
+        { label: `PASTE INTO ${id}`, run: () => drums.paste(id), disabled: !hasCopy, hint: `Paste the copied pattern over ${id}` },
+        { label: `CLEAR ${id}`, run: () => drums.clear(id), disabled: !filled(id), danger: true, confirm: `CLEAR ${id}? PRESS AGAIN`, hint: `Clear every step of pattern ${id}` },
+      ],
+    })
+  }
   const grid = useRef<HTMLDivElement>(null)
   usePlayhead(grid, d.page)
   const p = d.patterns[d.current]
@@ -224,53 +340,61 @@ function DrumsPage() {
   const kit = KITS.find((k) => k.id === d.kit)
   const from = d.page * 16
   return (
-    <div className="jam-drums">
-      <div className="jam-dr-tools">
-        <div className="cp-seg jam-dr-pat" role="radiogroup" aria-label="Pattern">
+    <div className={'jam-drums jam-pat-' + d.current.toLowerCase()}>
+      <div className="jam-dr-row jam-dr-patrow" role="radiogroup" aria-label="Pattern">
+        <button
+          ref={groovesKey}
+          className={'jam-key jam-dr-grooves' + (grooves?.target === 'all' ? ' on' : '')}
+          aria-pressed={grooves?.target === 'all'}
+          onClick={() => setGrooves(grooves?.target === 'all' ? null : { anchor: groovesKey.current!, target: 'all' })}
+          title="GROOVES: fill A–D with a style by genre (A base, B variation, C fuller, D fill)"
+        >
+          GROOVES
+        </button>
+        <div className="jam-dr-steps jam-dr-pats">
           {PATTERNS.map((id) => (
             <button
               key={id}
               role="radio"
               aria-checked={d.current === id}
-              className={(d.current === id ? 'on' : '') + (d.queued === id ? ' queued' : '')}
+              className={'jam-key jam-dr-pat jam-p-' + id.toLowerCase() + (d.current === id ? ' on' : '') + (d.queued === id ? ' queued' : '') + (filled(id) ? ' filled' : '')}
               onClick={() => drums.pick(id)}
-              title={playing ? `Pattern ${id}: starts when the one playing ends (press again to cancel)` : `Pattern ${id}`}
+              onContextMenu={(e) => openPatMenu(e, id)}
+              title={(playing ? `Pattern ${id}: starts when the one playing ends (press again to cancel)` : `Pattern ${id}`) + (filled(id) ? '' : ' (empty)') + '. Right-click: groove, from deck, vary, fill, more, less, copy, paste, clear'}
             >
-              {id}
+              <b>{id}</b>
+              <span className="jam-dr-patdot" aria-hidden="true" />
             </button>
           ))}
         </div>
-        <button
-          className="jam-key"
-          onClick={() => {
-            drums.copy()
-            setHasCopy(true)
+        <input
+          ref={voiceFile}
+          type="file"
+          accept="audio/*,.wav,.mp3,.aif,.aiff,.flac,.m4a,.ogg"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            if (f) void drums.voiceFromFile(voiceFor.current, f)
+            e.target.value = ''
           }}
-          title="Copy this pattern"
-        >
-          COPY
-        </button>
-        <button className="jam-key" disabled={!hasCopy} onClick={() => drums.paste()} title="Paste the copied pattern over this one">
-          PASTE
-        </button>
-        <button className="jam-key" onClick={() => drums.clear()} title="Clear every step of this pattern">
-          CLEAR
-        </button>
-        <button className="jam-key jam-kit" onClick={() => drums.nextKit()} title="Next drum kit">
-          {d.ready ? kit?.label : '…'}
-        </button>
+        />
+        {patMenu && <RowMenu anchor={patMenu.anchor} items={patMenu.items} onClose={() => setPatMenu(null)} />}
+        {editVoice && <VoiceSoundPanel key={editVoice.voice} anchor={editVoice.anchor} voice={editVoice.voice} onClose={() => setEditVoice(null)} />}
+        {fromDeck && <FromDeckPanel key={fromDeck.target} anchor={fromDeck.anchor} target={fromDeck.target} onClose={() => setFromDeck(null)} />}
+        {grooves && <GroovesPanel key={grooves.target} anchor={grooves.anchor} target={grooves.target} onClose={() => setGrooves(null)} />}
       </div>
       <div className="jam-dr-grid" ref={grid}>
         {VOICES.map((name, v) => (
           <div key={name} className={'jam-dr-row' + (d.mute[v] ? ' muted' : '')}>
             <button
-              className="jam-key jam-dr-pad"
+              className={'jam-key jam-dr-pad' + (d.custom[v] ? ' own' : '')}
               onPointerDown={(e) => {
                 if (e.button === 0) drums.pad(v, rec)
               }}
-              title={rec && playing ? `Hit ${name} (REC: written into the pattern)` : `Hit ${name}`}
+              onContextMenu={(e) => openVoiceMenu(e, v)}
+              title={(d.custom[v] ? `${name}: ${d.custom[v]!.name} (your sound)` : name) + (rec && playing ? '. Hit: written into the pattern (REC)' : '. Hit to hear it') + '. Right-click: edit or change the sound'}
             >
-              {name}
+              <span>{d.custom[v] ? d.custom[v]!.name : name}</span>
             </button>
             <button
               className={'jam-key jam-dr-mute' + (d.mute[v] ? ' on' : '')}
@@ -320,6 +444,25 @@ function DrumsPage() {
             ))}
           </div>
         )}
+        <button
+          className="jam-key"
+          onClick={() => {
+            drums.copy()
+            setHasCopy(true)
+          }}
+          title="Copy this pattern"
+        >
+          COPY
+        </button>
+        <button className="jam-key" disabled={!hasCopy} onClick={() => drums.paste()} title="Paste the copied pattern over this one">
+          PASTE
+        </button>
+        <button className="jam-key" onClick={() => drums.clear()} title="Clear every step of this pattern">
+          CLEAR
+        </button>
+        <button className="jam-key jam-kit" onClick={() => drums.nextKit()} title="Next drum kit">
+          {d.ready ? kit?.label : '…'}
+        </button>
         <span className="jam-cap jam-dr-swing">SWING</span>
         <DragField
           className="jam-dr-swingv"

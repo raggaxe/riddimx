@@ -4,6 +4,12 @@ import { clock } from './clock'
 import { eachStep, scheduler } from './scheduler'
 import { jam } from './jam'
 import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, renderKit } from './drumkit'
+import { toWav } from './drops'
+import { padName, sampler } from './sampler'
+import { loadSound, storeSound } from './audiostore'
+import { findStyle, styleBars } from './grooves'
+import { FILL_COUNT, fill, less, more, vary } from './groovetools'
+import { complement, type DrumRead } from './drumread'
 
 /**
  * JAM drum machine: 8 voices × 16, 32 or 64 sixteenth-note steps, four patterns (A–D).
@@ -14,6 +20,9 @@ import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, renderKit } from './drumkit'
  * Steps are counted on the JAM clock from its beat 0, so bar 1 of a pattern falls on a bar of the clock
  * (and, with SYNC A/B, on a bar of the deck). A pattern picked while playing waits for the end of the
  * one playing. Swing delays every second sixteenth. The open hat is cut by the closed hat.
+ *
+ * Any voice can take a sound of your own (a file, or a Sampler pad) in place of the kit's: kept as WAV in
+ * the JAM's IndexedDB under its hash, named in the state, and carried by sessions and `.riddimx` files.
  */
 export const PATTERNS = ['A', 'B', 'C', 'D'] as const
 export type PatternId = (typeof PATTERNS)[number]
@@ -23,6 +32,70 @@ const STEP_BEATS = 0.25 // a sixteenth
 const ACCENT = 1
 const NORMAL = 0.72
 const LS = 'vx_jam_drums'
+/** A voice of your own longer than this is cut (drum hits, not songs). */
+export const VOICE_MAX_S = 10
+const NAME_MAX = 24
+const UNDO_MAX = 20
+
+/**
+ * EDIT SOUND: how one voice is shaped as it plays (on the kit's sound or one of your own).
+ *   tune   semitones, -12…+12 (the sound gets shorter going up)
+ *   decay  how much of the sound rings, 0.1…1 (1 = all of it)
+ *   tone   the FILTER: -1 low-pass … 0 off … 1 high-pass (as the deck's)
+ *   drive  0…1 saturation
+ *   punch  0…1 the pitch starts higher and drops into the note (the click of a kick)
+ *   low, mid, high  EQ as the deck's (250 Hz shelf, 1 kHz bell, 4 kHz shelf): -1 cut … 0 … 1 boost
+ *   pan    -1 left … 1 right
+ *   reverse  the sound played backwards
+ */
+export interface VoiceShape {
+  tune: number
+  decay: number
+  tone: number
+  drive: number
+  punch: number
+  low: number
+  mid: number
+  high: number
+  pan: number
+  reverse: boolean
+}
+export const FLAT_SHAPE: VoiceShape = { tune: 0, decay: 1, tone: 0, drive: 0, punch: 0, low: 0, mid: 0, high: 0, pan: 0, reverse: false }
+const cleanShape = (x: unknown): VoiceShape => {
+  const v = (x ?? {}) as Partial<VoiceShape>
+  const n = (k: Exclude<keyof VoiceShape, 'reverse'>, lo: number, hi: number) => clamp(Number.isFinite(Number(v[k])) ? Number(v[k]) : FLAT_SHAPE[k], lo, hi)
+  return {
+    tune: n('tune', -12, 12),
+    decay: n('decay', 0.1, 1),
+    tone: n('tone', -1, 1),
+    drive: n('drive', 0, 1),
+    punch: n('punch', 0, 1),
+    low: n('low', -1, 1),
+    mid: n('mid', -1, 1),
+    high: n('high', -1, 1),
+    pan: n('pan', -1, 1),
+    reverse: v.reverse === true,
+  }
+}
+
+/** A sound backwards (kept, so each hit does not reverse it again). */
+const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
+function backwards(b: AudioBuffer): AudioBuffer {
+  let r = reversed.get(b)
+  if (!r) {
+    r = new AudioBuffer({ length: b.length, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate })
+    for (let c = 0; c < b.numberOfChannels; c++) r.copyToChannel(b.getChannelData(c).slice().reverse(), c)
+    reversed.set(b, r)
+  }
+  return r
+}
+const cleanShapes = (x: unknown): VoiceShape[] => Array.from({ length: VOICE_COUNT }, (_, i) => cleanShape(Array.isArray(x) ? x[i] : null))
+
+/** A sound of your own on one voice. */
+export interface VoiceSound {
+  name: string
+  hash: string
+}
 
 export interface Pattern {
   length: (typeof LENGTHS)[number]
@@ -41,6 +114,41 @@ export interface DrumsState {
   /** Which 16 steps the grid shows (32 and 64 step patterns). */
   page: number
   ready: boolean // kit rendered
+  /** Per voice: a sound of your own, or null for the kit's. */
+  custom: (VoiceSound | null)[]
+  /** A sound that could not be loaded (bad file, or missing on this computer). */
+  soundError: string | null
+  /** Per voice: EDIT SOUND. */
+  shape: VoiceShape[]
+}
+
+/** Soft saturation, level kept about the same: tanh(k·x) / tanh(k). */
+const curves = new Map<number, Float32Array<ArrayBuffer>>()
+function driveCurve(drive: number): Float32Array<ArrayBuffer> {
+  const key = Math.round(drive * 50)
+  let c = curves.get(key)
+  if (!c) {
+    const k = 1 + key * 0.2
+    c = new Float32Array(1025)
+    for (let i = 0; i < c.length; i++) c[i] = Math.tanh(k * ((i / 512) - 1)) / Math.tanh(k)
+    curves.set(key, c)
+  }
+  return c
+}
+
+const cleanCustom = (c: unknown): (VoiceSound | null)[] =>
+  Array.from({ length: VOICE_COUNT }, (_, i) => {
+    const v = Array.isArray(c) ? (c[i] as Partial<VoiceSound> | null) : null
+    return v && typeof v.hash === 'string' && v.hash ? { hash: v.hash, name: String(v.name ?? 'Sound').slice(0, NAME_MAX) } : null
+  })
+
+/** A piece of a buffer, as its own buffer. */
+function cut(b: AudioBuffer, from: number, to: number): AudioBuffer {
+  const a = Math.max(0, Math.floor(from * b.sampleRate))
+  const z = Math.min(b.length, Math.ceil(to * b.sampleRate), a + Math.ceil(VOICE_MAX_S * b.sampleRate))
+  const out = new AudioBuffer({ length: Math.max(1, z - a), numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate })
+  for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(a, z), c)
+  return out
 }
 
 const emptySteps = (): number[][] => Array.from({ length: VOICE_COUNT }, () => Array(MAX_STEPS).fill(0))
@@ -75,10 +183,27 @@ function saved(): Partial<DrumsState> {
 class Drums extends Store<DrumsState> {
   private out: GainNode
   private rows: GainNode[]
+  private shapers: { eq: BiquadFilterNode[]; tone: BiquadFilterNode; drive: WaveShaperNode; pan: StereoPannerNode }[]
   private buffers = new Map<string, AudioBuffer[]>()
   private openHat: { src: AudioBufferSourceNode; gain: GainNode } | null = null
   private voices = new Set<AudioBufferSourceNode>()
   private clip: { copy: Pattern | null } = { copy: null }
+  /** What a GROOVE replaced, for its UNDO (one step). */
+  /**
+   * What each GROOVE, VARY, FILL, MORE or LESS replaced, the last on top (UNDO goes back one at a time,
+   * up to UNDO_MAX). A GROOVE that took the style's tempo also keeps the kit, swing and BPM it replaced.
+   */
+  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string }[] = []
+  /**
+   * Per pattern, the take VARY / FILL started from and what it last produced: pressing again while the
+   * pattern is still that result makes another take from the same start (no drift), not a take of a take.
+   */
+  private takes: Partial<Record<PatternId, { from: number[][]; made: number[][]; tool: 'vary' | 'fill4' | 'fill8'; n: number }>> = {}
+  private seed = Math.floor(Math.random() * 1e6)
+  /** The sounds of a GROOVE preview playing in the headphones. */
+  private previewing = new Set<AudioBufferSourceNode>()
+  /** The decoded sounds of your own, per voice (null: the kit's, or still loading). */
+  private own: (AudioBuffer | null)[] = Array(VOICE_COUNT).fill(null)
 
   constructor() {
     const s = saved()
@@ -93,6 +218,9 @@ class Drums extends Store<DrumsState> {
       level: Array.from({ length: VOICE_COUNT }, (_, i) => clamp(s.level?.[i] ?? 1, 0, 1.25)),
       page: 0,
       ready: false,
+      custom: cleanCustom(s.custom),
+      soundError: null,
+      shape: cleanShapes(s.shape),
     })
     const ctx = mixer.ctx
     this.out = ctx.createGain()
@@ -102,8 +230,26 @@ class Drums extends Store<DrumsState> {
       g.connect(this.out)
       return g
     })
+    // per voice: its hits ─► EQ low / mid / high ─► filter ─► drive ─► pan ─► row (level, mute)
+    this.shapers = this.rows.map((row) => {
+      const eq = (
+        [
+          ['lowshelf', 250],
+          ['peaking', 1000],
+          ['highshelf', 4000],
+        ] as const
+      ).map(([type, frequency]) => new BiquadFilterNode(ctx, { type, frequency, Q: type === 'peaking' ? 0.7 : 1 }))
+      const tone = ctx.createBiquadFilter()
+      const drive = ctx.createWaveShaper()
+      drive.oversample = '2x'
+      const pan = ctx.createStereoPanner()
+      eq[0].connect(eq[1]).connect(eq[2]).connect(tone).connect(drive).connect(pan).connect(row)
+      return { eq, tone, drive, pan }
+    })
     this.applyRows()
+    this.applyShapes()
     void this.loadKit(this.state.kit)
+    void this.loadOwn()
     scheduler.add((from, to, timeOf) => this.schedule(from, to, timeOf))
   }
 
@@ -114,7 +260,222 @@ class Drums extends Store<DrumsState> {
       const def = KITS.find((k) => k.id === id) ?? KITS[0]
       this.buffers.set(id, await renderKit(def, mixer.ctx.sampleRate))
     }
-    this.set({ ready: true })
+    // A preview may render another kit: ready tells about the kit in use.
+    this.set({ ready: this.buffers.has(this.state.kit) })
+  }
+
+  /** Decodes the sounds of your own named in the state; one missing goes back to the kit's. */
+  private async loadOwn(): Promise<void> {
+    const custom = this.state.custom
+    const missing: string[] = []
+    await Promise.all(
+      custom.map(async (c, v) => {
+        this.own[v] = null
+        if (!c) return
+        try {
+          const wav = await loadSound(c.hash)
+          if (!wav) throw new Error('missing')
+          if (this.state.custom[v]?.hash === c.hash) this.own[v] = await mixer.ctx.decodeAudioData(wav)
+        } catch {
+          missing.push(c.name)
+        }
+      }),
+    )
+    if (missing.length) {
+      this.set({
+        custom: this.state.custom.map((c) => (c && missing.includes(c.name) ? null : c)),
+        soundError: `Not found on this computer, back to the kit sound: ${missing.join(', ')}`,
+      })
+      this.persist()
+    }
+  }
+
+  /** Puts a sound on one voice: stored (as WAV, at most VOICE_MAX_S), then played in place of the kit's. */
+  private async setOwn(voice: number, buffer: AudioBuffer, name: string): Promise<void> {
+    const b = cut(buffer, 0, buffer.duration)
+    const hash = await storeSound(toWav(b))
+    this.own[voice] = b
+    const custom = this.state.custom.slice()
+    custom[voice] = { hash, name: name.slice(0, NAME_MAX) || 'Sound' }
+    this.set({ custom, soundError: null })
+    this.persist()
+  }
+
+  /** A file from the computer on one voice (WAV, MP3, AIFF…). */
+  async voiceFromFile(voice: number, file: File): Promise<void> {
+    try {
+      const b = await mixer.ctx.decodeAudioData(await file.arrayBuffer())
+      await this.setOwn(voice, b, file.name.replace(/\.[^.]+$/, ''))
+    } catch {
+      this.set({ soundError: `${file.name}: not a sound file this app can read` })
+    }
+  }
+
+  /** The sound of a Sampler pad (its trimmed part) on one voice. */
+  async voiceFromPad(voice: number, pad: number): Promise<void> {
+    const b = sampler.buffer(pad)
+    const slot = sampler.slot(pad)
+    if (!b) return
+    await this.setOwn(voice, cut(b, slot.start, slot.end), padName(slot) ?? `PAD ${pad + 1}`)
+  }
+
+  /** Back to the kit's sound on one voice. */
+  resetVoice(voice: number): void {
+    this.own[voice] = null
+    const custom = this.state.custom.slice()
+    custom[voice] = null
+    this.set({ custom })
+    this.persist()
+  }
+
+  // ───────────────────────── GROOVES ─────────────────────────
+
+  /**
+   * A style from the GROOVES menu into one pattern (its base bar), or into all four (A base, B variation,
+   * C fuller, D fill). `tempo` also takes the style's swing and kit, and its BPM when the clock runs on
+   * its own (INT; with SYNC the deck keeps the tempo). UNDO puts back what was there.
+   */
+  applyGroove(styleId: string, target: PatternId | 'all', tempo: boolean): boolean {
+    const style = findStyle(styleId)
+    if (!style) return false
+    const s = this.state
+    this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { kit: s.kit, swing: s.swing, bpm: clock.get().bpm } : undefined, what: 'GROOVE' })
+    const bars = styleBars(style)
+    const toPattern = (bar: number[][]): Pattern => ({ length: 16, steps: bar.map((row) => [...row, ...Array(MAX_STEPS - 16).fill(0)]) })
+    const patterns = { ...s.patterns }
+    if (target === 'all') PATTERNS.forEach((id, i) => (patterns[id] = toPattern(bars[i])))
+    else patterns[target] = toPattern(bars[0])
+    const change: Partial<DrumsState> = { patterns, queued: null, page: 0 }
+    if (target === 'all') change.current = 'A'
+    if (tempo) {
+      change.swing = style.swing
+      if (style.kit !== s.kit) {
+        change.kit = style.kit
+        change.ready = this.buffers.has(style.kit)
+        void this.loadKit(style.kit)
+      }
+      if (clock.get().source === 'INT') clock.setBpm(style.bpm)
+    }
+    this.set(change)
+    this.persist()
+    return true
+  }
+
+  get canUndoGroove(): boolean {
+    return this.undos.length > 0
+  }
+
+  /** What UNDO would take back ('GROOVE', 'VARY A', …), or null. */
+  get undoWhat(): string | null {
+    return this.undos[this.undos.length - 1]?.what ?? null
+  }
+
+  /**
+   * VARY, FILL (last beat, or last two), MORE or LESS on one pattern. VARY and FILL pressed again on their
+   * own result give another take of where they started. False when there is nothing to do (MORE on a full
+   * pattern, LESS with only the anchors left).
+   */
+  tool(id: PatternId, kind: 'vary' | 'fill4' | 'fill8' | 'more' | 'less'): boolean {
+    const p = this.state.patterns[id]
+    const same = (a: number[][], b: number[][]) => a.every((row, v) => row.every((x, i) => x === b[v][i]))
+    let steps: number[][] | null
+    if (kind === 'vary' || kind === 'fill4' || kind === 'fill8') {
+      const t = this.takes[id]
+      const again = t && t.tool === kind && same(t.made, p.steps)
+      const from = again ? t.from : p.steps
+      const n = again ? t.n + 1 : 0
+      steps =
+        kind === 'vary'
+          ? vary(from, p.length, this.seed + n * 7919)
+          : fill(from, p.length, kind === 'fill8' ? 8 : 4, (this.seed + n) % (kind === 'fill8' ? 3 : FILL_COUNT))
+      // a take that came out the same as the one on screen: try the next seed
+      if (kind === 'vary' && same(steps, p.steps)) steps = vary(from, p.length, this.seed + (n + 1) * 7919)
+      this.takes[id] = { from, made: steps, tool: kind, n }
+    } else {
+      steps = kind === 'more' ? more(p.steps, p.length, this.seed++) : less(p.steps, p.length)
+      if (!steps) return false
+    }
+    const s = this.state
+    const label = { vary: 'VARY', fill4: 'FILL', fill8: 'FILL', more: 'MORE', less: 'LESS' }[kind]
+    this.pushUndo({ patterns: s.patterns, current: s.current, what: `${label} ${id}` })
+    this.setPattern(id, { length: p.length, steps })
+    return true
+  }
+
+  /**
+   * FROM DECK into one pattern: the drums read from a deck as they are (COPY), or only what the track
+   * leaves room for (COMPLEMENT). The pattern takes the read's length (1, 2 or 4 bars). UNDO puts it back.
+   */
+  applyRead(id: PatternId, read: DrumRead, mode: 'copy' | 'complement', deck: 'A' | 'B'): void {
+    const s = this.state
+    this.pushUndo({ patterns: s.patterns, current: s.current, what: `FROM DECK ${deck}` })
+    const steps = mode === 'copy' ? read.steps.map((r) => r.slice()) : complement(read)
+    this.setPattern(id, { length: read.length, steps })
+  }
+
+  private pushUndo(u: (typeof this.undos)[number]): void {
+    this.undos.push(u)
+    if (this.undos.length > UNDO_MAX) this.undos.shift()
+  }
+
+  undoGroove(): void {
+    const b = this.undos.pop()
+    if (!b) return
+    this.set({ patterns: b.patterns, current: b.current, queued: null, page: 0 })
+    if (b.tempo) {
+      this.set({ swing: b.tempo.swing, kit: b.tempo.kit, ready: this.buffers.has(b.tempo.kit) })
+      void this.loadKit(b.tempo.kit)
+      if (clock.get().source === 'INT') clock.setBpm(b.tempo.bpm)
+    }
+    this.persist()
+  }
+
+  /** Two bars of a style's base in the headphones only (CUE), at its own tempo; the JAM is not touched. */
+  async previewGroove(styleId: string): Promise<void> {
+    this.stopPreview()
+    const style = findStyle(styleId)
+    if (!style) return
+    await this.loadKit(style.kit)
+    const kit = this.buffers.get(style.kit)
+    if (!kit) return
+    const ctx = mixer.ctx
+    const step = 60 / style.bpm / 4
+    const t0 = ctx.currentTime + 0.08
+    const bar = styleBars(style)[0]
+    for (let n = 0; n < 32; n++) {
+      const i = n % 16
+      const when = t0 + n * step + (i % 2 ? (style.swing - 0.5) * 2 * step : 0)
+      bar.forEach((row, v) => {
+        if (!row[i]) return
+        const src = ctx.createBufferSource()
+        src.buffer = this.own[v] ?? kit[v]
+        const g = ctx.createGain()
+        g.gain.value = row[i] === 2 ? ACCENT : NORMAL
+        src.connect(g).connect(mixer.cueBus)
+        src.start(when)
+        this.previewing.add(src)
+        src.onended = () => {
+          g.disconnect()
+          this.previewing.delete(src)
+        }
+      })
+    }
+  }
+
+  stopPreview(): void {
+    const now = mixer.ctx.currentTime
+    for (const src of this.previewing) {
+      try {
+        src.stop(now)
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.previewing.clear()
+  }
+
+  dismissSoundError(): void {
+    this.set({ soundError: null })
   }
 
   /** Plays one voice at an AudioContext time. */
@@ -134,11 +495,26 @@ class Drums extends Store<DrumsState> {
       this.openHat = null
     }
     const src = ctx.createBufferSource()
-    src.buffer = kit[voice]
+    const sh = this.state.shape[voice]
+    const sound = this.own[voice] ?? kit[voice]
+    src.buffer = sh.reverse ? backwards(sound) : sound
+    const rate = Math.pow(2, sh.tune / 12)
+    if (sh.punch > 0) {
+      src.playbackRate.setValueAtTime(rate * (1 + sh.punch * 1.5), when)
+      src.playbackRate.exponentialRampToValueAtTime(rate, when + 0.012 + sh.punch * 0.03)
+    } else src.playbackRate.value = rate
     const gain = ctx.createGain()
     gain.gain.value = velocity
-    src.connect(gain).connect(this.rows[voice])
+    src.connect(gain).connect(this.shapers[voice].eq[0])
     src.start(when)
+    if (sh.decay < 1) {
+      // shorter: the sound fades out after part of its length
+      const length = src.buffer.duration / rate
+      const hold = when + length * sh.decay * 0.25
+      gain.gain.setValueAtTime(velocity, hold)
+      gain.gain.setTargetAtTime(0, hold, Math.max(0.004, length * sh.decay * 0.18))
+      src.stop(hold + length * sh.decay)
+    }
     this.voices.add(src)
     src.onended = () => {
       gain.disconnect()
@@ -166,6 +542,51 @@ class Drums extends Store<DrumsState> {
         const x = p.steps[v][pos]
         if (x && !s.mute[v]) this.hit(v, swung, x === 2 ? ACCENT : NORMAL)
       }
+    })
+  }
+
+  /** EDIT SOUND of one voice: the change is heard on the next hit (tone and drive at once). */
+  setShape(voice: number, patch: Partial<VoiceShape>): void {
+    const shape = this.state.shape.slice()
+    shape[voice] = cleanShape({ ...shape[voice], ...patch })
+    this.set({ shape })
+    this.applyShapes()
+    this.persist()
+  }
+
+  /** EDIT SOUND · RESET: the voice as the kit (or your sound) is, at full level. */
+  resetShape(voice: number): void {
+    const level = this.state.level.slice()
+    level[voice] = 1
+    this.set({ level })
+    this.applyRows()
+    this.setShape(voice, FLAT_SHAPE)
+  }
+
+  /** A voice's level, 0…1.25. */
+  setLevel(voice: number, v: number): void {
+    const level = this.state.level.slice()
+    level[voice] = clamp(v, 0, 1.25)
+    this.set({ level })
+    this.applyRows()
+    this.persist()
+  }
+
+  private applyShapes(): void {
+    const now = mixer.ctx.currentTime
+    this.state.shape.forEach((sh, v) => {
+      const { eq, tone, drive, pan } = this.shapers[v]
+      ;[sh.low, sh.mid, sh.high].forEach((x, b) => eq[b].gain.setTargetAtTime(x < 0 ? x * 30 : x * 8, now, 0.01))
+      pan.pan.setTargetAtTime(sh.pan, now, 0.01)
+      if (sh.tone < 0) {
+        tone.type = 'lowpass'
+        tone.frequency.setTargetAtTime(20000 * Math.pow(0.03, -sh.tone), now, 0.01)
+      } else {
+        tone.type = 'highpass'
+        tone.frequency.setTargetAtTime(sh.tone > 0 ? 20 * Math.pow(100, sh.tone) : 10, now, 0.01)
+      }
+      tone.Q.value = 0.7
+      drive.curve = sh.drive > 0 ? driveCurve(sh.drive) : null
     })
   }
 
@@ -215,8 +636,9 @@ class Drums extends Store<DrumsState> {
     this.persist()
   }
 
-  copy(): void {
-    const p = this.state.patterns[this.state.current]
+  /** COPY / PASTE / CLEAR act on the pattern on screen, or on the one named (right-click menu on A B C D). */
+  copy(id: PatternId = this.state.current): void {
+    const p = this.state.patterns[id]
     this.clip.copy = { length: p.length, steps: p.steps.map((r) => r.slice()) }
   }
 
@@ -224,12 +646,12 @@ class Drums extends Store<DrumsState> {
     return this.clip.copy !== null
   }
 
-  paste(): void {
-    if (this.clip.copy) this.setPattern(this.state.current, { length: this.clip.copy.length, steps: this.clip.copy.steps.map((r) => r.slice()) })
+  paste(id: PatternId = this.state.current): void {
+    if (this.clip.copy) this.setPattern(id, { length: this.clip.copy.length, steps: this.clip.copy.steps.map((r) => r.slice()) })
   }
 
-  clear(): void {
-    this.setPattern(this.state.current, { length: this.state.patterns[this.state.current].length, steps: emptySteps() })
+  clear(id: PatternId = this.state.current): void {
+    this.setPattern(id, { length: this.state.patterns[id].length, steps: emptySteps() })
   }
 
   toggleMute(voice: number): void {
@@ -280,8 +702,8 @@ class Drums extends Store<DrumsState> {
 
   /** What a LIVE SESSION keeps of the drums. */
   snapshot() {
-    const { patterns, current, kit, swing, mute, level } = this.state
-    return { patterns, current, kit, swing, mute, level }
+    const { patterns, current, kit, swing, mute, level, custom, shape } = this.state
+    return { patterns, current, kit, swing, mute, level, custom, shape }
   }
 
   /** A LIVE SESSION opened: everything replaced, cleaned like a saved state. */
@@ -298,9 +720,14 @@ class Drums extends Store<DrumsState> {
       level: Array.from({ length: VOICE_COUNT }, (_, i) => clamp(s.level?.[i] ?? 1, 0, 1.25)),
       page: 0,
       ready: this.buffers.has(kit),
+      custom: cleanCustom(s.custom),
+      soundError: null,
+      shape: cleanShapes(s.shape),
     })
     this.applyRows()
+    this.applyShapes()
     void this.loadKit(kit)
+    void this.loadOwn()
     this.persist()
   }
 
@@ -316,6 +743,7 @@ class Drums extends Store<DrumsState> {
     }
     this.voices.clear()
     this.openHat = null
+    this.stopPreview()
   }
 
   private setPattern(id: PatternId, p: Pattern): void {
@@ -324,9 +752,9 @@ class Drums extends Store<DrumsState> {
   }
 
   private persist(): void {
-    const { patterns, current, kit, swing, mute, level } = this.state
+    const { patterns, current, kit, swing, mute, level, custom, shape } = this.state
     try {
-      localStorage.setItem(LS, JSON.stringify({ patterns, current, kit, swing, mute, level }))
+      localStorage.setItem(LS, JSON.stringify({ patterns, current, kit, swing, mute, level, custom, shape }))
     } catch {
       /* not remembered */
     }

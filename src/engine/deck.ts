@@ -71,6 +71,8 @@ export interface DeckState {
   fxAmount: number // 0..1
   key: string | null // musical key, e.g. "A#m"
   keyLock: boolean // files: tempo changes keep the original pitch (YouTube always does)
+  transpose: number // files: KEY SHIFT, semitones up or down without changing the tempo (-6..6)
+  voxShift: number // files with AI stems: semitones of the vocal stem against the rest of the track (-6..6)
   loopIn: number | null // manual loop: start marked, waiting for the end
   cover: string | null // picture embedded in the file
   dubbing: boolean
@@ -98,6 +100,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private throwCut!: GainNode
   private srcBus: GainNode // file playback enters here; routed straight on, or through the pitch shifter
   private pitchNode: AudioWorkletNode | null = null
+  private voxNode: AudioWorkletNode | null = null // VOX: the vocal stem's own pitch shifter
+  private voxLag: DelayNode[] = [] // the other AI stems wait as long as the vocal shifter delays the voice
   private liveKey: LiveChroma | null = null // notes of the YouTube clip as it plays
   private keyKnown = false // key came from memory: do not re-guess it
   private rewinding = false
@@ -229,6 +233,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       fxAmount: 0.5,
       key: null,
       keyLock: false,
+      transpose: 0,
+      voxShift: 0,
       loopIn: null,
       cover: null,
       dubbing: false,
@@ -266,6 +272,13 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         this.pitchNode = node
         node.connect(this.input)
         this.routeSource()
+      })
+      .catch(() => undefined)
+    void createPitchShifter(ctx)
+      .then((node) => {
+        this.voxNode = node
+        node.connect(this.aiOut.vocal)
+        this.routeVox()
       })
       .catch(() => undefined)
     this.fxUnit = new FxUnit(ctx)
@@ -349,6 +362,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       rate: 1,
       bpm: null,
       key: null,
+      transpose: 0,
+      voxShift: 0,
       loopIn: null,
       cover: null,
       ref: null,
@@ -367,6 +382,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       lufs: null,
     })
     this.pushStems()
+    this.routeSource()
+    this.routeVox()
     this.applyTrim()
   }
 
@@ -1210,8 +1227,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private pushRate(): void {
     const rate = this.state.rate * this.bend
     for (const n of this.sources) n.playbackRate.value = rate
-    // Key lock: the file plays faster/slower, the shifter brings the pitch back.
-    if (this.pitchNode) setPitch(this.pitchNode, this.state.keyLock ? 1 / rate : 1)
+    // Key lock: the file plays faster/slower, the shifter brings the pitch back. KEY SHIFT moves it on top.
+    if (this.pitchNode) setPitch(this.pitchNode, (this.state.keyLock ? 1 / rate : 1) * 2 ** (this.state.transpose / 12))
     // While sync is on, syncStep() drives the YouTube rate itself (it alternates between 5% steps).
     if (this.state.kind === 'youtube' && this.ytReady && !this.state.syncOn) this.yt.setPlaybackRate(rate)
   }
@@ -1719,6 +1736,22 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (this.state.bpm) this.commitBpm(Math.round(this.state.bpm * factor * 10) / 10)
   }
 
+  /** A whole beat grid the user vouches for (JAM · FROM DECK's tempo check): BPM, a beat, the one of a bar. */
+  setGrid(bpm: number, anchor: number, barAt: number): void {
+    this.commitBpm(Math.round(bpm * 10) / 10)
+    this.setAnchor(anchor)
+    this.set({ barAt })
+  }
+
+  /** Moves the beat grid by `sec` seconds, bar heads too, keeping the tempo (JAM · FROM DECK: the grid onto the beat here). */
+  shiftGrid(sec: number): void {
+    const s = this.state
+    if (s.anchor === null || !s.bpm) return
+    const bar = (4 * 60) / s.bpm
+    this.setAnchor(s.anchor + sec)
+    if (s.barAt !== null) this.set({ barAt: (((s.barAt + sec) % bar) + bar) % bar })
+  }
+
   // ───────────────────────── mixer channel ─────────────────────────
 
   setVolume(v: number): void {
@@ -1759,11 +1792,40 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     return this.state.kind === 'local'
   }
 
-  /** How far the pitch fader moves the key, in whole semitones (0 while key lock holds it, or on streams). */
+  /** How far the key heard is from the track's, in whole semitones: the pitch fader (unless key lock holds it) plus KEY SHIFT. 0 on streams. */
   get keyShift(): number {
     const s = this.state
-    if (s.kind !== 'local' || s.keyLock) return 0
-    return Math.round(12 * Math.log2(s.rate))
+    if (s.kind !== 'local') return 0
+    return (s.keyLock ? 0 : Math.round(12 * Math.log2(s.rate))) + s.transpose
+  }
+
+  /** KEY SHIFT on a file: the key moves `semis` semitones (-6..6), the tempo stays. */
+  setTranspose(semis: number): void {
+    if (this.state.kind !== 'local') return
+    this.set({ transpose: Math.max(-6, Math.min(6, Math.round(semis))) })
+    this.routeSource()
+    this.pushRate()
+  }
+
+  /** VOX: the vocal stem alone moves `semis` semitones (-6..6) against the rest; needs the AI stems. */
+  setVoxShift(semis: number): void {
+    this.set({ voxShift: Math.max(-6, Math.min(6, Math.round(semis))) })
+    this.routeVox()
+  }
+
+  private routeVox(): void {
+    if (!this.voxNode) return
+    const on = this.state.voxShift !== 0
+    this.aiIn.vocals.disconnect()
+    this.aiIn.vocals.connect(on ? this.voxNode : this.aiOut.vocal)
+    setPitch(this.voxNode, 2 ** (this.state.voxShift / 12))
+    const now = mixer.ctx.currentTime
+    for (const lag of this.voxLag) lag.delayTime.setTargetAtTime(on ? KEYLOCK_LATENCY : 0, now, 0.02)
+  }
+
+  /** The pitch shifter is in the way of the file's sound (key lock or KEY SHIFT). */
+  private get shifting(): boolean {
+    return this.state.keyLock || this.state.transpose !== 0
   }
 
   /** The key the crowd hears right now. */
@@ -1780,13 +1842,14 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
 
   private routeSource(): void {
     this.srcBus.disconnect()
-    this.srcBus.connect(this.state.keyLock && this.pitchNode ? this.pitchNode : this.input)
+    this.srcBus.connect(this.shifting && this.pitchNode ? this.pitchNode : this.input)
   }
 
   /** Position of what is being heard right now (the key lock delays the sound slightly). */
   heardPosition(): number {
     const s = this.state
-    const late = s.kind === 'local' && s.keyLock && s.playing && this.pitchNode ? KEYLOCK_LATENCY * s.rate : 0
+    const shifters = (this.shifting && this.pitchNode ? 1 : 0) + (s.voxShift && this.voxNode && this.stemBuffers ? 1 : 0)
+    const late = s.kind === 'local' && s.playing ? shifters * KEYLOCK_LATENCY * s.rate : 0
     return this.getPosition() - late
   }
 
@@ -1928,11 +1991,16 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.aiIn = { vocals: gain(), drums: gain(), bass: gain(), other: gain() }
     this.aiOut = { vocal: gain(), instr: gain(), bass: gain(), kick: gain(), hat: gain() }
     this.aiIn.vocals.connect(this.aiOut.vocal)
-    this.aiIn.other.connect(this.aiOut.instr)
-    this.aiIn.bass.connect(this.aiOut.bass)
+    // The rest waits as long as the VOX shifter delays the voice, so they stay together (0 while VOX is off).
+    const lag = (): DelayNode => new DelayNode(ctx, { maxDelayTime: 0.1, delayTime: 0 })
+    const [lagO, lagB, lagD] = [lag(), lag(), lag()]
+    this.voxLag = [lagO, lagB, lagD]
+    this.aiIn.other.connect(lagO).connect(this.aiOut.instr)
+    this.aiIn.bass.connect(lagB).connect(this.aiOut.bass)
     const [lo1, lo2, hi1, hi2] = [filter('lowpass'), filter('lowpass'), filter('highpass'), filter('highpass')]
-    this.aiIn.drums.connect(lo1).connect(lo2).connect(this.aiOut.kick)
-    this.aiIn.drums.connect(hi1).connect(hi2).connect(this.aiOut.hat)
+    this.aiIn.drums.connect(lagD)
+    lagD.connect(lo1).connect(lo2).connect(this.aiOut.kick)
+    lagD.connect(hi1).connect(hi2).connect(this.aiOut.hat)
     for (const out of Object.values(this.aiOut)) out.connect(this.srcBus)
     // AUX taps and sends (two AUX buses).
     const tap = {} as Record<Stem, GainNode>
