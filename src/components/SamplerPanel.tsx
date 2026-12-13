@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { PAD_COLORS, PAD_PAGE, PLAY_MODES, anyPlaying, padLength, padName, sampler } from '../engine/sampler'
 import { useStore } from '../store'
 import { ui } from '../ui'
-import { CuePlus } from './CueKeys'
+import { CuePair } from './CueKeys'
 import { Fader } from './StemDesk'
 import { SoundLibrary, putOnPad, secs } from './SoundLibrary'
 import { padHold } from './padHold'
@@ -231,20 +231,13 @@ export function SamplerPanel() {
               <Meter node={sampler.output} label="Sampler level (left and right)" stereo />
             </div>
             <output>{volumeDb(s.volume)}</output>
-            <span className="cue-pair">
-            <button
-              className={'btn small sp-cue cue-key' + (s.cueMode === 'main' ? ' plus' : '') + (s.cue ? ' on' : '')}
-              aria-pressed={s.cue}
-              onClick={() => sampler.toggleCue()}
+            <CuePair
+              on={s.cue}
+              mode={s.cueMode}
+              onToggle={() => sampler.toggleCue()}
+              onMode={(m) => sampler.setCueMode(m)}
               title={'CUE: hear the Sampler in the headphones' + (s.cueMode === 'only' ? ', off the floor' : ', and on the floor') + '. Needed to listen while browsing'}
-            >
-              <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
-                <path d="M3 12V8a5 5 0 0110 0v4M3 10h2v4H3zM11 10h2v4h-2z" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-              CUE
-            </button>
-            <CuePlus cue={s.cue} mode={s.cueMode} onMode={(m) => sampler.setCueMode(m)} />
-            </span>
+            />
             <button className="btn small sp-stop" disabled={!anyPlaying(s)} onClick={() => sampler.stopAll()} title="Stop all pads (Esc)">
               Stop
             </button>

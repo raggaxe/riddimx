@@ -20,4 +20,4 @@ Switch: `FEATURES.dubFx` in `src/ui.ts`. Hidden everywhere in December 2026 (DUB
 
 ## Third-party VST3 plugins
 
-The Plugin tab has two built-in AUX effects. VST3 would need a native audio host (JUCE or similar) inside the Electron app, with its own code signing and crash isolation.
+The Plugin tab has two built-in AUX effects. VST3 would need a native audio host (JUCE or similar) inside the Electron app, with its own code signing and crash isolation. Study with options, phases and cost: [PLUGINS-TERCEIROS.md](PLUGINS-TERCEIROS.md).

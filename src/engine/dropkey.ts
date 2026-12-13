@@ -1,11 +1,13 @@
 import { Store } from '../store'
+import { dubBox } from './dubbox'
 import { myDrops, type SavedDrop } from './mydrops'
 import { liveDeck, outboard } from './outboard'
 import { DROP_PAD, padName, sampler, type Pad } from './sampler'
 
 /**
- * The DROP key of the DUB page: the drop on it, when it starts (on the next bar of the deck on air, or
- * at once) and whether the bass goes out with it. With no drop on it, DROP is the bass cut on its own.
+ * The DROP key of the DUB page: the drop on it (it sounds through the Dub Box, with the controls of FIRE),
+ * when it starts (on the next bar of the deck on air, or at once) and whether the bass goes out with it.
+ * With no drop on it, DROP is the bass cut on its own.
  */
 export interface DropKeyState {
   onBar: boolean
@@ -36,7 +38,10 @@ class DropKey extends Store<DropKeyState> {
 
   constructor() {
     super({ ...saved(), waiting: false })
-    sampler.onStopAll.add(() => this.cancel())
+    sampler.onStopAll.add(() => {
+      this.cancel()
+      dubBox.stopDrop()
+    })
   }
 
   /** DROP pressed. Playing, or waiting for the bar: a second press stops it. */
@@ -44,10 +49,10 @@ class DropKey extends Store<DropKeyState> {
     const key = sampler.get().drop
     if (!padName(key)) return outboard.drop()
     if (this.state.waiting) return this.cancel()
-    if (key.playing) return sampler.press(DROP_PAD)
+    if (dubBox.get().dropPlaying) return dubBox.stopDrop()
     const bar = this.state.onBar ? (liveDeck()?.nextBar() ?? null) : null
     if (!bar) {
-      sampler.press(DROP_PAD)
+      this.play()
       if (this.state.bassCut) outboard.drop()
       return
     }
@@ -57,9 +62,16 @@ class DropKey extends Store<DropKeyState> {
       window.setTimeout(() => {
         this.timers = []
         this.set({ waiting: false })
-        sampler.press(DROP_PAD)
+        this.play()
       }, bar.wait * 1000),
     )
+  }
+
+  /** The drop sounds through the Dub Box (the echo, spring and pitch of FIRE); with no audio of it, through the Sampler. */
+  private play(): void {
+    const buffer = sampler.buffer(DROP_PAD)
+    if (buffer) dubBox.playDrop(buffer, sampler.get().drop.gain)
+    else sampler.press(DROP_PAD)
   }
 
   cancel(): void {

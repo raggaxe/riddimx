@@ -153,6 +153,7 @@ export function SoundEditor({
   normalize,
   onNormalize,
   waiting,
+  extra,
   children,
 }: {
   buffer: AudioBuffer | null
@@ -167,6 +168,7 @@ export function SoundEditor({
   normalize: boolean
   onNormalize: (on: boolean) => void
   waiting: ReactNode // said where the waveform goes, while there is no sound
+  extra?: ReactNode // a row between START … GAIN and the keys
   children?: ReactNode // keys at the end of the row
 }) {
   const length = buffer?.duration ?? 0
@@ -207,6 +209,7 @@ export function SoundEditor({
           {buffer ? gain : <output>—</output>}
         </label>
       </div>
+      {extra}
       <div className="sed-acts">
         <button className="sed-key sed-play" disabled={!buffer} onClick={onPlay} title={playTitle}>
           {playing ? '■ STOP' : '▶ PLAY'}

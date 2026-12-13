@@ -7,7 +7,7 @@ import { DROP_PAD, PAD_GAIN, PAD_PAGE, padLength, padName, sampler } from '../en
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { AiFireKey, AiFireSay, FireButton } from './CentrePages'
-import { CuePlus } from './CueKeys'
+import { CuePair } from './CueKeys'
 import { DecayKeys } from './DecayKeys'
 import { DubChoice, DubDecay, DubKnobs, DubPresets, DubReset } from './DubControls'
 import { DubSoundMenu } from './DubSoundMenu'
@@ -151,6 +151,7 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
   const slot = useStore(sampler).drop
   const { waiting } = useStore(dropKey)
   const { dropping } = useStore(outboard)
+  const playing = useStore(dubBox).dropPlaying
   const { list } = useStore(myDrops)
   const [at, setAt] = useState<At | null>(null)
   const [over, setOver] = useState(false)
@@ -177,7 +178,7 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
       }}
     >
       <button
-        className={'dx-key dx-big dx-drop' + (slot.playing || (!name && dropping) ? ' on' : '') + (waiting ? ' waiting' : '') + (editing ? ' editing' : '') + (over ? ' over' : '')}
+        className={'dx-key dx-big dx-drop' + (playing || (!name && dropping) ? ' on' : '') + (waiting ? ' waiting' : '') + (editing ? ' editing' : '') + (over ? ' over' : '')}
         onClick={() => dropKey.press()}
         onContextMenu={open}
         title={
@@ -355,7 +356,22 @@ function SamplerPad({ index }: { index: number }) {
 }
 
 /** Eight pads on screen out of sixteen, Dub Box sounds or sampler, with the CUE of the Dub Box under them. */
-function Pads({ bank, page, show }: { bank: Bank; page: number; show(next: Partial<View>): void }) {
+/** CUE | +M of the Dub Box (FIRE and its pads): the same pair as on the Dub Box and Sampler tabs. */
+function CueOfBox({ className }: { className?: string }) {
+  const d = useStore(dubBox)
+  return (
+    <CuePair
+      className={className}
+      on={d.pfl}
+      mode={d.cueMode}
+      onToggle={() => dubBox.togglePfl()}
+      onMode={(m) => dubBox.setCueMode(m)}
+      title={'CUE: hear the Dub Box (FIRE and pads) in the headphones' + (d.cueMode === 'only' ? ', off the floor' : ', and on the floor')}
+    />
+  )
+}
+
+function Pads({ bank, page, show, cue }: { bank: Bank; page: number; show(next: Partial<View>): void; cue: boolean }) {
   const d = useStore(dubBox)
   const s = useStore(sampler)
   const sounding = (p: number) => {
@@ -393,17 +409,7 @@ function Pads({ bank, page, show }: { bank: Bank; page: number; show(next: Parti
       <div className="dx-grid">
         {Array.from({ length: PAD_PAGE }, (_, k) => (bank === 'sounds' ? <SoundPad key={'d' + (first + k)} index={first + k} /> : <SamplerPad key={'s' + (first + k)} index={first + k} />))}
       </div>
-      <div className="cue-pair dx-cuerow">
-        <button
-          className={'dx-cue cue-key' + (d.cueMode === 'main' ? ' plus' : '') + (d.pfl ? ' on' : '')}
-          aria-pressed={d.pfl}
-          onClick={() => dubBox.togglePfl()}
-          title={'CUE: hear the Dub Box (FIRE and pads) in the headphones' + (d.cueMode === 'only' ? ', off the floor' : ', and on the floor')}
-        >
-          CUE
-        </button>
-        <CuePlus cue={d.pfl} mode={d.cueMode} onMode={(m) => dubBox.setCueMode(m)} />
-      </div>
+      {cue && <CueOfBox className="dx-cuerow" />}
     </section>
   )
 }
@@ -432,6 +438,13 @@ function FireSettings() {
           title={d.basePreset ? 'Back to ' + d.basePreset + ' as it was, filter off' : 'No sound to go back to'}
         >
           RESET
+        </button>
+        <button className="dx-key dx-more" onClick={() => {
+            dubBox.editFire()
+            ui.open('dubbox')
+          }}
+          title="Open this sound in the Dub Box tab, below: every setting of it" aria-label="Open in Dub Box">
+          ⋯
         </button>
       </div>
       <div className="dx-knobs">
@@ -468,10 +481,6 @@ function FireSettings() {
           onChange={(decay) => dubBox.setDecay(decay)}
           title="DECAY: after FIRE or a pad is let go, the echo ends within these bars (2× doubles them)"
         />
-        <span className="dx-fill" />
-        <button className="dx-key" onClick={() => ui.open('dubbox')} title="Every setting of the sound (Dub Box tab, below)">
-          OPEN IN DUB BOX
-        </button>
       </div>
     </>
   )
@@ -480,10 +489,13 @@ function FireSettings() {
 function DropSettings() {
   const slot = useStore(sampler).drop
   const { onBar, bassCut } = useStore(dropKey)
+  const d = useStore(dubBox)
   const { list } = useStore(myDrops)
+  const fx = d.dropFx
   const name = padName(slot)
+  const [pLo, pHi] = PATCH_LIMITS.pitch
   const edit = () => {
-    const kept = list.find((d) => holds(slot, d))
+    const kept = list.find((x) => holds(slot, x))
     if (kept) dropToEdit.ask(kept.id)
     ui.open('voice')
   }
@@ -493,29 +505,54 @@ function DropSettings() {
       <div className="dx-line">
         <span className="dx-lab">DROP · {name ?? 'no drop'}</span>
         <span className="dx-fill" />
-        <button className="dx-key" disabled={off} onClick={() => dropKey.reset()} title="On the bar, no bass cut, the drop at the level it was made">
-          RESET
-        </button>
-      </div>
-      <div className="dx-knobs dx-dropknobs">
-        {name && <Knob label="LEVEL" value={slot.gain} min={-PAD_GAIN} max={PAD_GAIN} reset={0} format={dbText} onChange={(v) => sampler.setGain(DROP_PAD, v)} />}
-        <p>{name ? 'The voice and effects of a drop are set in the Drops tab.' : 'With no drop, DROP takes the bass out for one bar. Pick one above, or send it from the Drops tab.'}</p>
-      </div>
-      <div className="dx-line">
         <div className="dx-seg" role="radiogroup" aria-label="The drop starts">
-          <button role="radio" aria-checked={onBar} disabled={off} className={'dx-key' + (onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(true)} title="The drop starts on the next bar of the deck playing (at once when none is)">
+          <button role="radio" aria-checked={onBar} className={'dx-key' + (onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(true)} title="The drop starts on the next bar of the deck playing (at once when none is)">
             ON THE BAR
           </button>
-          <button role="radio" aria-checked={!onBar} disabled={off} className={'dx-key' + (!onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(false)} title="The drop starts as DROP is pressed">
+          <button role="radio" aria-checked={!onBar} className={'dx-key' + (!onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(false)} title="The drop starts as DROP is pressed">
             NOW
           </button>
         </div>
+        <button
+          className="dx-key"
+          onClick={() => {
+            dropKey.reset()
+            dubBox.resetDropFx()
+            dubBox.setFilter(0)
+          }}
+          title="Back to how the drop was made: on the bar, no bass cut, no effects, filter off"
+        >
+          RESET
+        </button>
+      </div>
+      <div className="dx-knobs">
+        <Knob
+          label="PITCH"
+          value={toLog(fx.pitch, pLo, pHi)}
+          min={0}
+          max={1}
+          reset={toLog(440, pLo, pHi)}
+          format={(v) => {
+            const st = Math.round(12 * Math.log2(fromLog(v, pLo, pHi) / 440))
+            return (st > 0 ? '+' : '') + st + ' st'
+          }}
+          onChange={(v) => dubBox.updateDropFx({ pitch: fromLog(v, pLo, pHi) })}
+        />
+        <Knob label="LFO" value={fx.lfoDepth} min={0} max={24} reset={0} format={(v) => v.toFixed(1) + ' st'} onChange={(v) => dubBox.updateDropFx({ lfoDepth: v })} />
+        <Knob label="ECHO" value={fx.echo} min={0} max={1} reset={0} format={pct} onChange={(v) => dubBox.updateDropFx({ echo: v })} />
+        <Knob label="SPRING" value={fx.spring} min={0} max={1} reset={0} format={pct} onChange={(v) => dubBox.updateDropFx({ spring: v })} />
+        <Knob label="FILTER" value={d.filter} format={filterText} onChange={(v) => dubBox.setFilter(v)} />
+        <Knob label="LEVEL" value={slot.gain} min={-PAD_GAIN} max={PAD_GAIN} reset={0} format={dbText} onChange={(v) => sampler.setGain(DROP_PAD, v)} />
+      </div>
+      <div className="dx-line">
+        <span className="dx-lab">DECAY</span>
+        <DecayKeys of="box" className="dx-seg" keyClass="dx-key" value={d.decay} onChange={(decay) => dubBox.setDecay(decay)} title="DECAY: after the drop, FIRE or a pad is let go, the echo ends within these bars (2× doubles them)" />
+        <span className="dx-fill" />
         <button className={'dx-key' + (bassCut ? ' on' : '')} aria-pressed={bassCut} disabled={off} onClick={() => dropKey.setBassCut(!bassCut)} title="As the drop plays, the bass also goes out for one bar">
           BASS CUT 1 BAR
         </button>
-        <span className="dx-fill" />
-        <button className="dx-key" onClick={edit} title={name ? 'This drop in the editor of the Drops tab' : 'Make a drop in the Drops tab'}>
-          EDIT IN DROPS
+        <button className="dx-key dx-more" onClick={edit} title={name ? 'Open this drop in the Drops tab' : 'Make a drop in the Drops tab'} aria-label="Edit in Drops">
+          ⋯
         </button>
       </div>
     </>
@@ -574,17 +611,20 @@ export function DubPage() {
           <FireKeyBlock editing={pro && tab === 'fire'} edit={edit('fire')} />
           <DropKeyBlock editing={pro && tab === 'drop'} edit={edit('drop')} />
         </section>
-        <Pads bank={view.bank} page={view.page} show={show} />
+        <Pads bank={view.bank} page={view.page} show={show} cue={!pro} />
       </div>
       {pro && (
         <section className={'dx-box dx-set ' + tab} aria-label="Settings">
-          <nav className="dx-tabs" role="tablist" aria-label="Settings of">
-            {TABS.map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'current' : ''} onClick={() => show({ tab: t.id })} title={t.hint}>
-                {t.label}
-              </button>
-            ))}
-          </nav>
+          <div className="dx-tabcol">
+            <nav className="dx-tabs" role="tablist" aria-label="Settings of">
+              {TABS.map((t) => (
+                <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'current' : ''} onClick={() => show({ tab: t.id })} title={t.hint}>
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+            <CueOfBox />
+          </div>
           <div className="dx-content" role="tabpanel">
             {tab === 'fire' ? <FireSettings /> : tab === 'drop' ? <DropSettings /> : <DubSettingsPane />}
           </div>
