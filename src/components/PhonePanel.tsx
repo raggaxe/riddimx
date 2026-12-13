@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { remote } from '../remote'
 import { qrPath } from '../qr'
 import { phoneRelay } from '../phoneRelay'
-import { liveFeatures, relayEditable } from '../relay'
+import { anywhereFeatures, relayEditable } from '../relay'
 
 /** Ajustes › Celular: the phone as a wireless controller (same Wi-Fi), paired by scanning a QR code. */
 export function PhonePanel() {
@@ -59,7 +59,7 @@ export function PhonePanel() {
           <header className="ap2-head">
             <b>Connect</b>
             <span>{anywhere ? '4G or any network, through the RiddimX server' : 'phone and Mac on the same Wi-Fi'}</span>
-            {liveFeatures && (
+            {anywhereFeatures && (
             <span className="ph-where" role="radiogroup" aria-label="Where the phone is">
               <button role="radio" aria-checked={!anywhere} className={!anywhere ? 'on' : ''} onClick={() => setAnywhere(false)}>
                 WI-FI
@@ -70,7 +70,7 @@ export function PhonePanel() {
             </span>
             )}
           </header>
-          {anywhere && liveFeatures ? (
+          {anywhere && anywhereFeatures ? (
             <AnywhereBody />
           ) : url ? (
             <div className="ph-pair">

@@ -102,6 +102,12 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private pitchNode: AudioWorkletNode | null = null
   private voxNode: AudioWorkletNode | null = null // VOX: the vocal stem's own pitch shifter
   private voxLag: DelayNode[] = [] // the other AI stems wait as long as the vocal shifter delays the voice
+  // The stem taps (AUX sends, stem headphones, meters, DUB AI) leave before the deck's pitch shifter, so
+  // they get one of their own: all stems side by side in one node, shifted like the deck's sound.
+  private tapShifter: AudioWorkletNode | null = null
+  private tapShiftIn: ChannelMergerNode | null = null
+  private tapDirect = {} as Record<Stem, GainNode>
+  private tapShifted = {} as Record<Stem, GainNode>
   private liveKey: LiveChroma | null = null // notes of the YouTube clip as it plays
   private keyKnown = false // key came from memory: do not re-guess it
   private rewinding = false
@@ -1228,7 +1234,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     const rate = this.state.rate * this.bend
     for (const n of this.sources) n.playbackRate.value = rate
     // Key lock: the file plays faster/slower, the shifter brings the pitch back. KEY SHIFT moves it on top.
-    if (this.pitchNode) setPitch(this.pitchNode, (this.state.keyLock ? 1 / rate : 1) * 2 ** (this.state.transpose / 12))
+    const ratio = (this.state.keyLock ? 1 / rate : 1) * 2 ** (this.state.transpose / 12)
+    if (this.pitchNode) setPitch(this.pitchNode, ratio)
+    if (this.tapShifter) setPitch(this.tapShifter, ratio)
     // While sync is on, syncStep() drives the YouTube rate itself (it alternates between 5% steps).
     if (this.state.kind === 'youtube' && this.ytReady && !this.state.syncOn) this.yt.setPlaybackRate(rate)
   }
@@ -1842,7 +1850,15 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
 
   private routeSource(): void {
     this.srcBus.disconnect()
-    this.srcBus.connect(this.shifting && this.pitchNode ? this.pitchNode : this.input)
+    const shifted = this.shifting && !!this.pitchNode
+    this.srcBus.connect(shifted ? this.pitchNode! : this.input)
+    // the stem taps follow: same pitch and same delay as what the deck plays
+    const viaShifter = shifted && !!this.tapShifter
+    const now = mixer.ctx.currentTime
+    for (const stem of STEMS) {
+      this.tapDirect[stem]?.gain.setTargetAtTime(viaShifter ? 0 : 1, now, 0.01)
+      this.tapShifted[stem]?.gain.setTargetAtTime(viaShifter ? 1 : 0, now, 0.01)
+    }
   }
 
   /** Position of what is being heard right now (the key lock delays the sound slightly). */
@@ -2006,11 +2022,37 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     const tap = {} as Record<Stem, GainNode>
     this.tapAi = {} as Record<Stem, GainNode>
     this.tapDsp = {} as Record<Stem, GainNode>
+    // Each AI stem reaches its tap straight, or through the tap shifter when the deck's sound is shifted.
+    const merge = new ChannelMergerNode(ctx, { numberOfInputs: STEMS.length * 2 })
+    this.tapShiftIn = merge
+    const back = new ChannelSplitterNode(ctx, { numberOfOutputs: STEMS.length * 2 })
+    STEMS.forEach((stem, k) => {
+      this.tapDirect[stem] = gain()
+      this.tapShifted[stem] = gain()
+      this.tapShifted[stem].gain.value = 0
+      const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
+      this.aiOut[stem].connect(split)
+      split.connect(merge, 0, 2 * k)
+      split.connect(merge, 1, 2 * k + 1)
+      const join = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
+      back.connect(join, 2 * k, 0)
+      back.connect(join, 2 * k + 1, 1)
+      join.connect(this.tapShifted[stem])
+    })
+    void createPitchShifter(ctx, STEMS.length * 2)
+      .then((node) => {
+        this.tapShifter = node
+        merge.connect(node).connect(back)
+        this.routeSource()
+        this.pushRate()
+      })
+      .catch(() => undefined)
     for (const stem of STEMS) {
       tap[stem] = gain()
       this.tapAi[stem] = gain()
       this.tapDsp[stem] = gain()
-      this.aiOut[stem].connect(this.tapAi[stem])
+      this.aiOut[stem].connect(this.tapDirect[stem]).connect(this.tapAi[stem])
+      this.tapShifted[stem].connect(this.tapAi[stem])
       this.tapAi[stem].connect(tap[stem])
       this.tapDsp[stem].connect(tap[stem])
       this.tapAi[stem].gain.value = 0

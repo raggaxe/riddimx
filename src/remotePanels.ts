@@ -477,6 +477,9 @@ export function panelValues(): { v: Record<string, number | string | boolean>; r
   v['echo.throwA'] = ob().throwing.A
   v['echo.throwB'] = ob().throwing.B
   v['ss.dropping'] = ob().dropping
+  // The phone's THROW page shows the echo time it hears: the division at the live tempo, or the tapped time.
+  v['echo.manual'] = ob().timeMode === 'manual'
+  r['echo.time'] = ms(outboard.echoTime)
   v['ss.autodub'] = autoDub.get().on
   v['mic.on'] = mc().on
   v['mic.throwing'] = mc().throwing
