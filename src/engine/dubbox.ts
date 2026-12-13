@@ -277,6 +277,26 @@ export interface DubBoxState {
   sampler: boolean // the sampler pads play through this channel (its filter, echo and spring)
   playing: boolean
   throwing: boolean
+  /**
+   * The sound being edited in the Dub Box tab. It is a copy of its own: tweaking it, or playing it with
+   * PLAY, never changes what FIRE plays. SEND puts it on FIRE or a pad.
+   */
+  edit: EditSound
+  /** How the drop of the DROP key sounds: the same controls as FIRE (pitch, wobble, echo, spring). */
+  dropFx: Patch
+  dropPlaying: boolean
+}
+
+/** The sound of the DROP key goes through the Dub Box as a sample with this key. */
+const DROP_SAMPLE = 'drop:key'
+
+/** A drop plays as it was made: no echo, no spring, no wobble, until the DJ asks for them. */
+export const DROP_FX: Patch = { ...base, voice: 'sample', pitch: 440, lfoDepth: 0, lfoRate: 4, echo: 0, spring: 0, tone: 12000, sweep: 0, attack: 0.002, release: 0.3, loop: false, reverse: false, start: 0 }
+
+export interface EditSound {
+  patch: Patch
+  preset: string | null // the bank sound it is (null once tweaked)
+  basePreset: string | null // the bank sound it started from, for RESET
 }
 
 /** Sounds on the SOUNDS pads of the DUB page. */
@@ -319,6 +339,9 @@ function restore(): DubBoxState {
     surprise: null,
     playing: false,
     throwing: false,
+    edit: { patch: base, preset: FACTORY[0].name, basePreset: FACTORY[0].name },
+    dropFx: DROP_FX,
+    dropPlaying: false,
   }
   try {
     const saved = JSON.parse(localStorage.getItem(LS) || '{}')
@@ -332,6 +355,7 @@ function restore(): DubBoxState {
       : fresh.slots
     if (typeof saved.preset === 'string') saved.preset = renamed(saved.preset)
     if (typeof saved.basePreset === 'string') saved.basePreset = renamed(saved.basePreset)
+    const patch = { ...base, ...saved.patch }
     return {
       ...fresh,
       ...saved,
@@ -340,7 +364,9 @@ function restore(): DubBoxState {
       fire2: saved.fire2?.patch ? { name: renamed(String(saved.fire2.name)), patch: { ...base, ...saved.fire2.patch } } : fresh.fire2,
       // Before the pads had their own HOLD / LATCH they followed FIRE's.
       padMode: saved.padMode === 'latch' || saved.padMode === 'hold' ? saved.padMode : saved.mode === 'latch' ? 'latch' : 'hold',
-      patch: { ...base, ...saved.patch },
+      patch,
+      // The Builder starts on the sound FIRE has; from then on it is a copy of its own.
+      edit: { patch, preset: 'preset' in saved ? saved.preset : fresh.preset, basePreset: 'basePreset' in saved ? saved.basePreset : fresh.basePreset },
       surprise: saved.surprise ? { ...base, ...saved.surprise } : null,
       playing: false,
       throwing: false,
@@ -349,6 +375,8 @@ function restore(): DubBoxState {
       cueMode: saved.cueMode === 'main' ? 'main' : 'only',
       slotPlaying: null,
       fire2Playing: false,
+      dropFx: { ...DROP_FX, ...saved.dropFx, voice: 'sample', loop: false, reverse: false, start: 0 },
+      dropPlaying: false,
     }
   } catch {
     return fresh
@@ -492,6 +520,7 @@ interface Sounding {
   kind: Voice
   patch: Patch
   stop(at: number): void
+  kill?(at: number): void // a one-shot that can be cut short (the drop of the DROP key)
   target: AudioParam // what pitch / sweep / wobble move (oscillator or filter detune)
   frequency: AudioParam // base pitch of that target
   osc?: OscillatorNode
@@ -1069,6 +1098,11 @@ class DubBox extends Store<DubBoxState> {
         fade(at)
         src.stop(at + p.release + 0.1)
       },
+      kill: (at) => {
+        env.gain.cancelScheduledValues(at)
+        env.gain.setTargetAtTime(0, at, 0.02)
+        src.stop(at + 0.15)
+      },
     }
   }
 
@@ -1164,21 +1198,206 @@ class DubBox extends Store<DubBoxState> {
     }
   }
 
+  // ───────────────────────── the DROP key ─────────────────────────
+
+  private dropTimer = 0
+
+  /**
+   * DROP pressed with a drop on it: it plays through the Dub Box with its own settings (`dropFx`), so it has
+   * the echo, spring, pitch and wobble of FIRE. It sounds over FIRE and the pads and never cuts them.
+   * `gainDb` is the level the drop was given on its key.
+   */
+  playDrop(source: AudioBuffer, gainDb: number): void {
+    mixer.resume()
+    this.stopDrop()
+    const amount = Math.pow(10, gainDb / 20)
+    const copy = this.ctx.createBuffer(source.numberOfChannels, source.length, source.sampleRate)
+    for (let c = 0; c < source.numberOfChannels; c++) {
+      const from = source.getChannelData(c)
+      const to = copy.getChannelData(c)
+      for (let i = 0; i < from.length; i++) to[i] = from[i] * amount
+    }
+    this.samples.set(DROP_SAMPLE, copy)
+    this.reversedCache.delete(DROP_SAMPLE)
+    const p = this.state.dropFx
+    this.stopSecond()
+    this.lead = p
+    this.holdEcho()
+    this.applyEcho(p)
+    const sound = this.sampleVoice({ ...p, sample: DROP_SAMPLE })
+    if (!sound) return
+    this.second = sound
+    this.oneShotEnd = Math.max(this.oneShotEnd, sound.end)
+    this.set({ dropPlaying: true })
+    const wait = Math.max(0, sound.end - this.ctx.currentTime)
+    this.dropTimer = window.setTimeout(() => {
+      if (this.second === sound) this.second = null
+      this.set({ dropPlaying: false })
+      this.lead = null
+      this.letEchoEnd()
+    }, wait * 1000)
+  }
+
+  /** DROP pressed again while it plays, or Stop: the drop is cut short (a short fade), its echo rings out. */
+  stopDrop(): void {
+    window.clearTimeout(this.dropTimer)
+    if (!this.state.dropPlaying) return
+    this.second?.kill?.(this.ctx.currentTime)
+    this.second = null
+    this.lead = null
+    this.set({ dropPlaying: false })
+    this.letEchoEnd()
+  }
+
+  /** Changes to how the drop sounds (pitch, echo, spring…). */
+  updateDropFx(change: Partial<Patch>): void {
+    const dropFx = { ...DubBox.changed(this.state.dropFx, change), voice: 'sample' as const, loop: false, reverse: false, start: 0 }
+    this.set({ dropFx })
+    if (this.state.dropPlaying) this.applyEcho(dropFx)
+    this.save()
+  }
+
+  resetDropFx(): void {
+    this.updateDropFx({ ...DROP_FX })
+  }
+
   // ───────────────────────── settings ─────────────────────────
 
   /** Changes to the sound itself; also heard on a voice that is sounding now. */
   updatePatch(change: Partial<Patch>): void {
-    const patch = { ...this.state.patch, ...change }
-    for (const key of Object.keys(PATCH_LIMITS) as (keyof typeof PATCH_LIMITS)[]) {
-      patch[key] = clamp(patch[key], PATCH_LIMITS[key][0], PATCH_LIMITS[key][1])
-    }
-    if (!ECHO_BEATS.includes(patch.echoBeats)) patch.echoBeats = base.echoBeats
-    if ('echoBeats' in change) delete patch.echoTime // the DJ picked a length in beats again
+    const patch = DubBox.changed(this.state.patch, change)
     const voiceChanged = patch.voice !== this.state.patch.voice
     this.set({ patch, preset: null })
     if (voiceChanged) this.release()
     this.applyPatch()
     this.save()
+  }
+
+  /** A patch with a change made to it, every number kept inside its limits. */
+  private static changed(from: Patch, change: Partial<Patch>): Patch {
+    const patch = { ...from, ...change }
+    for (const key of Object.keys(PATCH_LIMITS) as (keyof typeof PATCH_LIMITS)[]) {
+      patch[key] = clamp(patch[key], PATCH_LIMITS[key][0], PATCH_LIMITS[key][1])
+    }
+    if (!ECHO_BEATS.includes(patch.echoBeats)) patch.echoBeats = base.echoBeats
+    if ('echoBeats' in change) delete patch.echoTime // the DJ picked a length in beats again
+    return patch
+  }
+
+  // ───────────────────────── the sound being edited (Dub Box tab) ─────────────────────────
+  // It is not FIRE's sound: a click in the bank, a knob or a sound type changes only this copy.
+
+  /** The slot PLAY of the Builder sounds on: no pad, so FIRE and the pads leave it alone. */
+  static readonly EDIT_SLOT = -1
+
+  /** A bank sound into the Builder. FIRE keeps what it has. */
+  editPreset(name: string): void {
+    const found = name === SURPRISE_PRESET ? (this.state.surprise ? { name, patch: this.state.surprise } : undefined) : [...FACTORY, ...this.state.user].find((p) => p.name === name)
+    if (!found) return
+    this.stopEdit()
+    this.set({ edit: { patch: { ...base, ...found.patch }, preset: found.name, basePreset: name === SURPRISE_PRESET ? this.state.edit.basePreset : found.name } })
+    if (found.patch.sample) void this.ensureSample(found.patch.sample)
+  }
+
+  /** FIRE's sound into the Builder, to be shaped. */
+  editFire(): void {
+    const { patch, preset, basePreset } = this.state
+    this.stopEdit()
+    this.set({ edit: { patch: { ...patch }, preset, basePreset } })
+  }
+
+  /** A new sound of a type, from the plain siren (or nothing yet, for a sample), in the Builder. */
+  editNew(voice: Voice): void {
+    this.stopEdit()
+    this.set({ edit: { patch: { ...FACTORY[0].patch, voice, seed: undefined, echoTime: undefined }, preset: null, basePreset: null } })
+  }
+
+  /** Changes to the sound in the Builder; heard at once if PLAY is held. */
+  updateEdit(change: Partial<Patch>): void {
+    const edit = this.state.edit
+    const patch = DubBox.changed(edit.patch, change)
+    if (patch.voice !== edit.patch.voice) this.stopEdit()
+    this.set({ edit: { ...edit, patch, preset: null } })
+    if (this.state.slotPlaying === DubBox.EDIT_SLOT) {
+      this.applyEcho(patch)
+      this.liveVoice(patch)
+    }
+  }
+
+  /** PLAY of the Builder: the edited sound, with FIRE's hold / latch. FIRE and the pads are not touched. */
+  playEdit(down: boolean): void {
+    const playing = this.state.slotPlaying === DubBox.EDIT_SLOT
+    if (this.state.mode === 'latch') {
+      if (down) playing ? this.release() : this.trigger(this.state.edit.patch, DubBox.EDIT_SLOT)
+    } else if (down) this.trigger(this.state.edit.patch, DubBox.EDIT_SLOT)
+    else if (playing) this.release()
+  }
+
+  private stopEdit(): void {
+    if (this.state.slotPlaying === DubBox.EDIT_SLOT) this.release()
+  }
+
+  /** The Builder's sound onto FIRE, tweaks and all. */
+  sendToFire(): void {
+    const { patch, preset, basePreset } = this.state.edit
+    this.release()
+    this.set({ patch: { ...patch }, preset, basePreset })
+    if (patch.sample) void this.ensureSample(patch.sample)
+    this.applyPatch()
+    this.save()
+  }
+
+  /** The name the Builder's sound gets on a pad. */
+  editName(): string {
+    const { patch, preset, basePreset } = this.state.edit
+    return preset ?? (patch.voice === 'sample' && patch.sampleName ? patch.sampleName : (basePreset ?? 'My sound'))
+  }
+
+  /** The Builder's sound onto a pad (0..15). */
+  sendToPad(index: number): void {
+    this.assignSlot(index, { name: this.editName(), patch: this.state.edit.patch })
+  }
+
+  /** RESET of the Builder: back to the bank sound it started from. */
+  resetEdit(): void {
+    const { basePreset } = this.state.edit
+    if (basePreset) this.editPreset(basePreset)
+  }
+
+  /** MAKE: the Builder's sound as a new sound of the DJ's (FIRE untouched); returns the name it got. */
+  saveEditCopy(base: string): string {
+    const name = this.freeName(base)
+    this.saveEdit(name)
+    return name
+  }
+
+  /** The Builder's sound saved under a name (over a sound of the DJ's of that name: it keeps its place). */
+  saveEdit(name: string): void {
+    const clean = name.trim().slice(0, 30)
+    if (!clean || clean === SURPRISE_PRESET || FACTORY.some((p) => p.name === clean)) return
+    const entry = { name: clean, patch: this.state.edit.patch }
+    const had = this.state.user.some((p) => p.name === clean)
+    const user = had ? this.state.user.map((p) => (p.name === clean ? entry : p)) : [...this.state.user, entry]
+    this.set({ user, edit: { ...this.state.edit, preset: clean, basePreset: clean } })
+    this.save()
+  }
+
+  /** An audio file of the DJ's as the Builder's sound. */
+  async loadEditFile(file: File): Promise<boolean> {
+    const kept = await this.keepFile(file)
+    if (kept) this.editSample(kept.key, kept.name)
+    return !!kept
+  }
+
+  /** One of the app's effects as the Builder's sound. */
+  async useEditSfx(id: string): Promise<void> {
+    const key = 'sfx:' + id
+    if (await this.ensureSample(key)) this.editSample(key, sfxLabel(id))
+  }
+
+  private editSample(key: string, name: string): void {
+    this.stopEdit()
+    this.updateEdit(DubBox.withSample(this.state.edit.patch, key, name))
   }
 
   usePreset(name: string): void {
@@ -1247,19 +1466,25 @@ class DubBox extends Store<DubBoxState> {
     if (!to.trim() || to.trim() === from || !this.state.user.some((p) => p.name === from)) return
     const name = this.freeName(to, from)
     const swap = <T extends { name: string }>(x: T): T => (x.name === from ? { ...x, name } : x)
-    const { user, slots, fire2, preset, basePreset } = this.state
+    const { user, slots, fire2, preset, basePreset, edit } = this.state
     this.set({
       user: user.map(swap),
       slots: slots.map((x) => x && swap(x)),
       fire2: swap(fire2),
       preset: preset === from ? name : preset,
       basePreset: basePreset === from ? name : basePreset,
+      edit: { ...edit, preset: edit.preset === from ? name : edit.preset, basePreset: edit.basePreset === from ? name : edit.basePreset },
     })
     this.save()
   }
 
   deletePreset(name: string): void {
-    this.set({ user: this.state.user.filter((p) => p.name !== name), preset: this.state.preset === name ? null : this.state.preset })
+    const { edit } = this.state
+    this.set({
+      user: this.state.user.filter((p) => p.name !== name),
+      preset: this.state.preset === name ? null : this.state.preset,
+      edit: edit.preset === name ? { ...edit, preset: null } : edit,
+    })
     this.save()
   }
 
@@ -1478,11 +1703,17 @@ class DubBox extends Store<DubBoxState> {
   private applyPatch(): void {
     this.lead = null // editing FIRE 1's sound: the echo follows it
     const p = this.state.patch
-    const now = this.ctx.currentTime
     this.applyEcho(p)
+    // Live changes reach the sound that is playing only when it is FIRE's (not a quick button or the Builder's PLAY).
+    if (this.state.slotPlaying !== null) return
+    this.liveVoice(p)
+  }
+
+  /** A sound that is sounding follows the changes made to its patch. */
+  private liveVoice(p: Patch): void {
+    const now = this.ctx.currentTime
     const v = this.voice
-    // Live changes reach the sound that is playing only when it is the sound being edited (not a quick button).
-    if (!v || this.state.slotPlaying !== null || v.kind !== p.voice) return
+    if (!v || v.kind !== p.voice) return
     v.tone.frequency.setTargetAtTime(p.tone, now, 0.02)
     v.lfoGain.gain.setTargetAtTime(p.lfoDepth * 100, now, 0.02)
     if (v.lfo instanceof OscillatorNode) v.lfo.frequency.setTargetAtTime(p.lfoRate, now, 0.02)
@@ -1542,6 +1773,7 @@ class DubBox extends Store<DubBoxState> {
         slots: this.state.slots,
         fire2: this.state.fire2,
         basePreset: this.state.basePreset,
+        dropFx: this.state.dropFx,
       }),
     )
   }

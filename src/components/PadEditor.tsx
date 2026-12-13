@@ -63,21 +63,6 @@ export function PadEditor({ index, pad, onPick }: { index: number; pad: Pad; onP
             )}
           </>
         )}
-        {name && (
-          <div className="sed-colors" role="group" aria-label="Pad colour">
-            {PAD_COLORS.map((c) => (
-              <button
-                key={c.id}
-                className={pad.color === c.id ? 'on' : ''}
-                aria-pressed={pad.color === c.id}
-                aria-label={c.label}
-                title={c.label + (pad.color === c.id ? ' (click again: no colour)' : '')}
-                style={{ background: c.value }}
-                onClick={() => sampler.setColor(index, pad.color === c.id ? null : c.id)}
-              />
-            ))}
-          </div>
-        )}
       </header>
       <SoundEditor
         buffer={name ? sampler.buffer(index) : null}
@@ -91,6 +76,26 @@ export function PadEditor({ index, pad, onPick }: { index: number; pad: Pad; onP
         playTitle={'Play the pad as it is cut' + (mode === 'loop' ? ' (' + PLAY_MODES.find((m) => m.id === mode)!.label + ')' : '') + ', where the Sampler goes: on CUE without +M, only in the headphones'}
         normalize={pad.normalize}
         onNormalize={(on) => sampler.setNormalize(index, on)}
+        extra={
+          name ? (
+            <div className="sed-colorrow">
+              <span>PAD COLOR</span>
+              <div className="sed-colors" role="group" aria-label="Pad colour">
+                {PAD_COLORS.map((c) => (
+                  <button
+                    key={c.id}
+                    className={pad.color === c.id ? 'on' : ''}
+                    aria-pressed={pad.color === c.id}
+                    aria-label={c.label}
+                    title={c.label + (pad.color === c.id ? ' (click again: no colour)' : '')}
+                    style={{ background: c.value }}
+                    onClick={() => sampler.setColor(index, pad.color === c.id ? null : c.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : undefined
+        }
         waiting={
           <>
             <span>Pad {index + 1} is empty. Drag a sound here, or</span>

@@ -145,12 +145,20 @@ export function FireButton({ target, label = 'FIRE ' + target, editing }: { targ
   )
 }
 
-export function AiFireKey() {
+const spark = (
+  <svg viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M8 1.5l1.5 4.3 4.3 1.5-4.3 1.5L8 13.1 6.5 8.8 2.2 7.3l4.3-1.5zM12.8 11.2l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z" fill="currentColor" />
+  </svg>
+)
+
+/** AI FIRE key; `icon`: the spark alone (the Dub Box tab), with the count while armed. */
+export function AiFireKey({ icon }: { icon?: boolean } = {}) {
   const a = useStore(aiFire)
   const on = a.armed || a.firing
   return (
     <button
-      className={'cp-b cp-aifire' + (on ? ' on' : '')}
+      className={'cp-b cp-aifire' + (icon ? ' icon' : '') + (on ? ' on' : '')}
+      aria-label="AI FIRE"
       aria-pressed={on}
       onClick={() => aiFire.toggle()}
       title={
@@ -159,7 +167,8 @@ export function AiFireKey() {
           : 'AI FIRE: listens to the deck on air and fires a Dub Box sound at the next good moment (phrase end, vocal gap, break). Once; press again to cancel'
       }
     >
-      AI FIRE{a.armed && a.left !== null ? <b className="cp-count">{a.left}</b> : null}
+      {icon ? spark : 'AI FIRE'}
+      {a.armed && a.left !== null ? <b className="cp-count">{a.left}</b> : null}
     </button>
   )
 }
