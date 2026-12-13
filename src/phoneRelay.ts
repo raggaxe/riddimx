@@ -2,7 +2,7 @@ import type { Room } from 'livekit-client'
 import { Store } from './store'
 import { remote, controlMessage, snapshot } from './remote'
 import { mic } from './engine/mic'
-import { liveFeatures, relayConfig, type RelayConfig } from './relay'
+import { anywhereFeatures, relayConfig, type RelayConfig } from './relay'
 
 /**
  * The phone controller from anywhere (4G, another network): while Phone is on in Settings and the
@@ -34,7 +34,7 @@ class PhoneRelay extends Store<PhoneRelayState> {
 
   constructor() {
     super({ state: 'off', url: '', phones: 0, error: '' })
-    if (!liveFeatures) return // still in development: the phone works on the Wi-Fi only
+    if (!anywhereFeatures) return // no RiddimX server in this build: the phone works on the Wi-Fi only
     const off = remote.subscribe(() => this.follow())
     this.follow()
     this.dispose = () => {

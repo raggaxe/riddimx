@@ -12,6 +12,7 @@ import { Jog } from './Jog'
 import { processingOf } from '../processing'
 import { ProcessDot, overallState } from './ProcessDot'
 import { PitchColumn } from './PitchColumn'
+import { KeyPanel } from './KeyPanel'
 import { Scale } from './Meter'
 import { Knob } from './Knob'
 import { DUB_BEATS, DUB_LIMITS, dubSettings } from '../engine/dub'
@@ -164,6 +165,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
   const dub = useStore(dubSettings)
   const echo = useStore(outboard)
   const [tapeOpen, setTapeOpen] = useState(false)
+  const [keyAt, setKeyAt] = useState<HTMLElement | null>(null)
   const tapeKey = useRef<HTMLButtonElement>(null)
   useStore(other) // re-render when the other deck's grid changes (sync hint)
   const bpm = useStore(bpmStore)
@@ -321,16 +323,18 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
             info={
               <div className="dk-keytap">
                 <em
-                  className={'key' + (fits ? ' match' : '') + (shift ? ' shifted' : '')}
+                  className={'key' + (fits ? ' match' : '') + (shift ? ' shifted' : '') + (keyAt ? ' open' : '')}
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={!!keyAt}
+                  onClick={(e) => setKeyAt(keyAt ? null : e.currentTarget)}
+                  onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setKeyAt(keyAt ? null : e.currentTarget))}
                   title={
                     (shift
-                      ? 'Key heard now: the pitch moved the original key ' +
-                        s.key +
-                        ' by ' +
-                        (shift > 0 ? '+' : '') +
-                        shift +
-                        ' semitone. Turn KEY on to keep it. '
-                      : 'Track key and Camelot code. ') + (fits ? 'Mixes with the other deck.' : '')
+                      ? 'Key heard now: the original key ' + s.key + ' moved ' + (shift > 0 ? '+' : '') + shift + ' semitone (pitch fader and KEY SHIFT). '
+                      : 'Track key and Camelot code. ') +
+                    (fits ? 'Mixes with the other deck. ' : '') +
+                    'Click: KEY LOCK, KEY SHIFT and VOX'
                   }
                 >
                   {heard ? heard + ' · ' + camelot(heard) : '—'}
@@ -693,6 +697,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
           <GearIcon />
         </button>
       </div>
+      {keyAt && <KeyPanel anchor={keyAt} deck={deck} other={other} onClose={() => setKeyAt(null)} />}
       {tapeOpen && (
         <EnginePanel
           anchor={tapeKey.current}

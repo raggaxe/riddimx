@@ -15,7 +15,7 @@ const dec = new TextDecoder()
  *
  * Host: the finished master (mixer.masterOut, after the compressor and limiter) goes to each listener
  * as its own WebRTC call, Opus stereo. The app's server (electron/live.cjs) only passes the calls'
- * set-up messages, and ngrok gives it a public address. Each call goes straight from this Mac to
+ * set-up messages, and ngrok or a Cloudflare tunnel gives it a public address. Each call goes straight from this Mac to
  * the listener: no media server, ~130 kbps of upload per listener, under a second of delay.
  *
  * Guest: another RiddimX joins with the invite link. It gets the same master as a call, plus a data
@@ -44,8 +44,8 @@ export interface LiveInfo {
   local: LiveLinks
   reach: 'off' | 'checking' | 'open' | 'double' | 'cgnat' | 'unknown' | 'closed'
   nat: string
-  method: string // 'UPnP' | 'NAT-PMP' | 'ngrok' | ''
-  tunnel?: string // the ngrok address, when GO LIVE opened one
+  method: string // 'UPnP' | 'NAT-PMP' | 'ngrok' | 'Cloudflare' | ''
+  tunnel?: string // the ngrok / Cloudflare address, when GO LIVE opened one
   tunnelError?: string
   streams?: number // listeners on plan B (the plain audio stream)
   router: string

@@ -67,7 +67,7 @@ function createLive({ onSignal }) {
   const clients = new Map() // id → { socket, role, alive }
   let nextId = 1
   let pinger = null
-  let tunnel = null // ngrok (tunnel.cjs openTunnel result): when it opens, the link goes through it
+  let tunnel = null // ngrok or Cloudflare (tunnel.cjs openTunnel result): when it opens, the link goes through it
   // Plan B for listeners whose network blocks the WebRTC call: the same master as a plain audio
   // stream (WebM/Opus), served over http, so it passes any tunnel. The app records one file per
   // listener from the moment it asks, so each starts with a clean header.
@@ -94,7 +94,7 @@ function createLive({ onSignal }) {
       tunnel: tunnel?.url ?? '',
       tunnelError: tunnel?.error ?? '',
       nat: mapping?.nat ?? '',
-      method: tunnel?.url ? 'ngrok' : mapping?.method ?? '',
+      method: tunnel?.url ? tunnel.kind : mapping?.method ?? '',
       router: mapping?.router ?? '',
       localIp: mapping?.local ?? addresses()[0] ?? '',
       reachError: mapping?.error ?? '',
@@ -256,7 +256,7 @@ function createLive({ onSignal }) {
               }
             }
           }, 10000)
-          // The router and ngrok are asked together; whichever works makes the link.
+          // The router and the tunnel (ngrok, else Cloudflare) are asked together; the tunnel's link wins.
           void Promise.all([
             openRouter(),
             openTunnel(port).then((t) => {

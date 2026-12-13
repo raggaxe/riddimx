@@ -155,8 +155,10 @@ function ReachPanel() {
   const i = s.info!
   const port = i.port
   const text: Record<string, string> = {
-    checking: 'Asking the router to open the port…',
-    open: 'The router opened port ' + port + ' (' + i.method + '). The internet link works from anywhere.',
+    checking: 'Opening the internet link… (the first time it can take half a minute)',
+    open: i.tunnel
+      ? 'Internet link through ' + i.method + ': nothing to set up on the router. Works from anywhere.'
+      : 'The router opened port ' + port + ' (' + i.method + '). The internet link works from anywhere.',
     double:
       'Port ' + port + ' is open on this router (' + i.router + '), but there is another router in front of it (usually the internet provider\'s modem). ' +
       'To use the internet link, on that modem forward TCP port ' + port + ' to this router, or set this router to bridge / access-point mode.',
