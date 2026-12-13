@@ -34,7 +34,8 @@ class VxPitch extends AudioWorkletProcessor {
       const p1 = this.phase, p2 = (this.phase + 0.5) % 1
       const g1 = 0.5 - 0.5 * Math.cos(2 * Math.PI * p1), g2 = 1 - g1
       for (let c = 0; c < out.length; c++) {
-        const src = input[c] || input[0], buf = this.buf[c] || this.buf[0]
+        if (!this.buf[c]) this.buf[c] = new Float32Array(this.size)
+        const src = input[c] || input[0], buf = this.buf[c]
         buf[this.w] = src[i]
         let y = 0
         for (let h = 0; h < 2; h++) {
@@ -54,7 +55,8 @@ registerProcessor('vx-pitch', VxPitch)
 
 const loaded = new WeakMap<BaseAudioContext, Promise<void>>()
 
-export async function createPitchShifter(ctx: BaseAudioContext): Promise<AudioWorkletNode> {
+/** @param channels channels it carries (2: one stereo sound; more: several sounds side by side, shifted alike) */
+export async function createPitchShifter(ctx: BaseAudioContext, channels = 2): Promise<AudioWorkletNode> {
   let ready = loaded.get(ctx)
   if (!ready) {
     const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
@@ -62,7 +64,14 @@ export async function createPitchShifter(ctx: BaseAudioContext): Promise<AudioWo
     loaded.set(ctx, ready)
   }
   await ready
-  return new AudioWorkletNode(ctx, 'vx-pitch', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] })
+  return new AudioWorkletNode(ctx, 'vx-pitch', {
+    numberOfInputs: 1,
+    numberOfOutputs: 1,
+    outputChannelCount: [channels],
+    channelCount: channels,
+    channelCountMode: 'explicit',
+    channelInterpretation: channels === 2 ? 'speakers' : 'discrete',
+  })
 }
 
 /** @param ratio pitch factor to apply (1 = none, 0.95 = about a semitone down) */

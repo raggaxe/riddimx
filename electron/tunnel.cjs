@@ -1,14 +1,24 @@
 /**
- * GO LIVE through ngrok: when this Mac has the ngrok agent installed and signed in (`ngrok config
- * add-authtoken …` once), GO LIVE opens a tunnel to the live server by itself and the link becomes
- * https://<name>.ngrok-free.app. Nothing to forward on the router, and it works behind double NAT.
+ * GO LIVE's public link, with nothing to forward on the router and through double NAT / CGNAT:
  *
- * The free plan allows one agent at a time: if one is already running (say, started by hand in a
- * terminal) and it points at our port, its address is used instead.
+ * 1. ngrok, when this Mac has the agent installed and signed in (`ngrok config add-authtoken …` once):
+ *    https://<name>.ngrok-free.app. The free plan allows one agent at a time: if one is already
+ *    running and points at our port, its address is used instead.
+ * 2. Otherwise a Cloudflare quick tunnel (cloudflared, free, no account): https://<words>.trycloudflare.com.
+ *    The app does not ship cloudflared: on the first GO LIVE that needs it, it downloads the official
+ *    build of one pinned version from Cloudflare's GitHub releases, checks its SHA-256 and keeps it in
+ *    the app's data folder. A cloudflared already installed (Homebrew) is used as it is.
+ *
+ * Only the calls' set-up and the listener page go through the tunnel; the sound goes straight from
+ * this Mac to each listener (WebRTC).
  */
-const { spawn } = require('node:child_process')
+const { spawn, execFile } = require('node:child_process')
+const crypto = require('node:crypto')
 const fs = require('node:fs')
 const http = require('node:http')
+const https = require('node:https')
+const os = require('node:os')
+const path = require('node:path')
 
 const PLACES = ['/opt/homebrew/bin/ngrok', '/usr/local/bin/ngrok', '/usr/bin/ngrok']
 
@@ -43,10 +53,18 @@ function existing(port) {
 }
 
 /**
- * Opens a tunnel to the port. Resolves with { url, error, stop } within `wait` ms: url is '' when
- * ngrok is missing, not signed in, or slow (error says which).
+ * Opens a tunnel to the port: ngrok when it is there and signed in, else Cloudflare. Resolves with
+ * { url, error, stop, kind } ('ngrok' | 'Cloudflare'); url is '' when neither worked (error says why).
  */
-async function openTunnel(port, wait = 8000) {
+async function openTunnel(port) {
+  const ngrok = await openNgrok(port)
+  if (ngrok.url) return { ...ngrok, kind: 'ngrok' }
+  const cf = await openCloudflare(port)
+  if (cf.url) return { ...cf, kind: 'Cloudflare' }
+  return { url: '', error: cf.error || ngrok.error, stop: () => undefined, kind: '' }
+}
+
+async function openNgrok(port, wait = 8000) {
   const already = await existing(port)
   if (already) return { url: already, error: '', stop: () => undefined }
   const bin = findNgrok()
@@ -95,4 +113,124 @@ async function openTunnel(port, wait = 8000) {
   })
 }
 
-module.exports = { openTunnel }
+// ───────────────────────── Cloudflare quick tunnel ─────────────────────────
+
+/** The pinned cloudflared build per platform: file on the release page and its SHA-256. */
+const CF_VERSION = '2026.12.0'
+const CF_BUILDS = {
+  'darwin-arm64': { file: 'cloudflared-darwin-arm64.tgz', sha256: '898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60' },
+  'darwin-x64': { file: 'cloudflared-darwin-amd64.tgz', sha256: '09d1bf18ac1659e14d008e4111be2e312b0227173ace39f96219c8e1fa3bf5a7' },
+  'win32-x64': { file: 'cloudflared-windows-amd64.exe', sha256: 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba' },
+}
+const EXE = process.platform === 'win32' ? '.exe' : ''
+
+function binDir() {
+  try {
+    return path.join(require('electron').app.getPath('userData'), 'bin')
+  } catch {
+    return path.join(os.tmpdir(), 'riddimx-bin')
+  }
+}
+
+/** cloudflared installed on this computer, or the one this app downloaded before. */
+function findCloudflared() {
+  for (const p of ['/opt/homebrew/bin/cloudflared', '/usr/local/bin/cloudflared']) if (fs.existsSync(p)) return p
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    if (dir && fs.existsSync(path.join(dir, 'cloudflared' + EXE))) return path.join(dir, 'cloudflared' + EXE)
+  }
+  const mine = path.join(binDir(), 'cloudflared-' + CF_VERSION + EXE)
+  return fs.existsSync(mine) ? mine : ''
+}
+
+/** GET with redirects (GitHub sends the file from another host), into memory. */
+function download(url, left = 5) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { 'User-Agent': 'RiddimX' }, timeout: 30000 }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && left > 0) {
+        res.resume()
+        return resolve(download(new URL(res.headers.location, url).toString(), left - 1))
+      }
+      if (res.statusCode !== 200) {
+        res.resume()
+        return reject(new Error('download failed (' + res.statusCode + ')'))
+      }
+      const parts = []
+      res.on('data', (d) => parts.push(d))
+      res.on('end', () => resolve(Buffer.concat(parts)))
+      res.on('error', reject)
+    })
+    req.on('timeout', () => req.destroy(new Error('download timed out')))
+    req.on('error', reject)
+  })
+}
+
+let fetching = null
+/** Downloads the pinned cloudflared once, checks it, and keeps it in the app's data folder. */
+function fetchCloudflared() {
+  if (fetching) return fetching
+  fetching = (async () => {
+    const build = CF_BUILDS[process.platform + '-' + process.arch]
+    if (!build) throw new Error('no Cloudflare tunnel for this computer')
+    const body = await download('https://github.com/cloudflare/cloudflared/releases/download/' + CF_VERSION + '/' + build.file)
+    if (crypto.createHash('sha256').update(body).digest('hex') !== build.sha256) throw new Error('the Cloudflare download did not check out')
+    const dir = binDir()
+    await fs.promises.mkdir(dir, { recursive: true })
+    const dest = path.join(dir, 'cloudflared-' + CF_VERSION + EXE)
+    const tmp = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'vx-cf-'))
+    try {
+      if (build.file.endsWith('.tgz')) {
+        const tgz = path.join(tmp, build.file)
+        await fs.promises.writeFile(tgz, body)
+        await new Promise((ok, fail) => execFile('/usr/bin/tar', ['-xzf', tgz, '-C', tmp], (e) => (e ? fail(e) : ok())))
+        await fs.promises.copyFile(path.join(tmp, 'cloudflared'), dest + '.part')
+      } else await fs.promises.writeFile(dest + '.part', body)
+      await fs.promises.chmod(dest + '.part', 0o755)
+      await fs.promises.rename(dest + '.part', dest)
+    } finally {
+      void fs.promises.rm(tmp, { recursive: true, force: true })
+    }
+    return dest
+  })()
+  fetching.catch(() => (fetching = null)) // a failed try can be made again next GO LIVE
+  return fetching
+}
+
+async function openCloudflare(port, wait = 30000) {
+  let bin = findCloudflared()
+  if (!bin) {
+    try {
+      bin = await fetchCloudflared()
+    } catch (e) {
+      return { url: '', error: 'Cloudflare tunnel: ' + String(e.message || e), stop: () => undefined }
+    }
+  }
+  const child = spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + port], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const stop = () => {
+    if (child.exitCode === null) child.kill()
+  }
+  process.once('exit', stop)
+  return new Promise((resolve) => {
+    let done = false
+    let log = ''
+    const finish = (url, error) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      if (!url) stop()
+      resolve({ url, error, stop })
+    }
+    const timer = setTimeout(() => finish('', 'the Cloudflare tunnel did not answer in time'), wait)
+    // cloudflared writes its log (with the new address) on stderr
+    const read = (d) => {
+      log = (log + d).slice(-8000)
+      const m = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)
+      if (m) finish(m[0], '')
+    }
+    child.stdout.on('data', read)
+    child.stderr.on('data', read)
+    child.on('error', (e) => finish('', String(e.message || e)))
+    child.on('exit', () => finish('', 'the Cloudflare tunnel stopped'))
+  })
+}
+
+module.exports = { openTunnel, openCloudflare }

@@ -27,11 +27,14 @@ const built: RelayConfig = {
   key: String(import.meta.env.VITE_RELAY_KEY ?? ''),
 }
 
+/** GO LIVE and the guest co-DJ: in every build (the link comes from the router, ngrok or a Cloudflare tunnel). */
+export const liveFeatures = true
+
 /**
- * GO LIVE, guest co-DJ and the phone from anywhere are still being built: only development builds
- * (npm run dev / desktop) show them. A packaged app for clients has none of it.
+ * The phone from anywhere goes through the RiddimX server: only in builds that have one built in
+ * (VITE_RELAY_URL), and in development, where the LIVE panel can set one.
  */
-export const liveFeatures = import.meta.env.DEV
+export const anywhereFeatures = import.meta.env.DEV || !!built.url
 
 /** The SERVER field (LIVE panel) exists only in development: a client's app always uses the built-in server. */
 export const relayEditable = import.meta.env.DEV

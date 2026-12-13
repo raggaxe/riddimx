@@ -8,6 +8,7 @@ import { audioIn } from './audioin'
 import { looper } from './looper'
 import { toWav } from './drops'
 import { readZip, writeZip } from './zip'
+import { loadSound, run, storeSound } from './audiostore'
 
 /**
  * LIVE SESSION: the whole JAM in one versioned JSON (clock, strips and routes, drum patterns and kit,
@@ -20,7 +21,6 @@ import { readZip, writeZip } from './zip'
  * - EXPORT makes a `.riddimx` file (a zip with session.json and loop.wav) to take to another computer.
  */
 export const SESSION_VERSION = 1
-const DB = 'vx-jam-sessions'
 const LAST = 'last'
 const RUNNING = 'vx_jam_running'
 
@@ -67,45 +67,13 @@ export interface SessionState {
 
 // ───────────────────────── storage ─────────────────────────
 
-let dbOpen: Promise<IDBDatabase> | null = null
-function db(): Promise<IDBDatabase> {
-  if (!dbOpen)
-    dbOpen = new Promise((resolve, reject) => {
-      const open = indexedDB.open(DB, 1)
-      open.onupgradeneeded = () => {
-        open.result.createObjectStore('sessions')
-        open.result.createObjectStore('audio')
-      }
-      open.onsuccess = () => resolve(open.result)
-      open.onerror = () => reject(open.error)
-    })
-  return dbOpen
-}
-
-async function run<T>(store: 'sessions' | 'audio', mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const base = await db()
-  return new Promise((resolve, reject) => {
-    const req = fn(base.transaction(store, mode).objectStore(store))
-    req.onsuccess = () => resolve(req.result)
-    req.onerror = () => reject(req.error)
-  })
-}
-
-async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const d = await crypto.subtle.digest('SHA-256', bytes)
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('')
-}
-
 /** The loop as WAV bytes, stored under its hash (once). */
 async function storeWav(wav: Uint8Array<ArrayBuffer>, frames: number): Promise<LoopRef> {
-  const hash = await sha256(wav)
-  const have = await run('audio', 'readonly', (s) => s.count(hash))
-  if (!have) await run('audio', 'readwrite', (s) => s.put(wav.buffer, hash))
-  return { hash, frames }
+  return { hash: await storeSound(wav), frames }
 }
 
 async function loadWav(ref: LoopRef): Promise<ArrayBuffer | null> {
-  return ((await run('audio', 'readonly', (s) => s.get(ref.hash))) as ArrayBuffer | undefined) ?? null
+  return loadSound(ref.hash)
 }
 
 async function decode(wav: ArrayBuffer): Promise<{ left: Float32Array; right: Float32Array }> {
@@ -137,6 +105,8 @@ function factory(id: string, name: string, bpm: number, kit: string, steps: numb
       current: 'A',
       kit,
       swing: 0.54,
+      custom: Array(8).fill(null),
+      shape: [],
       mute: Array(8).fill(false),
       level: Array(8).fill(1),
     },
@@ -381,6 +351,12 @@ class Session extends Store<SessionState> {
       const wav = await loadWav(d.loop)
       if (wav) files.push({ name: 'loop.wav', data: new Uint8Array(wav) })
     }
+    // Drum voices of your own, by hash (the same sound on two voices goes in once).
+    for (const c of d.drums.custom ?? []) {
+      if (!c || files.some((f) => f.name === `drums/${c.hash}.wav`)) continue
+      const wav = await loadSound(c.hash)
+      if (wav) files.push({ name: `drums/${c.hash}.wav`, data: new Uint8Array(wav) })
+    }
     const safe = d.name.replace(/[^\w\s.·-]+/g, '').trim() || 'JAM'
     return { name: safe + '.riddimx', bytes: writeZip(files) }
   }
@@ -396,6 +372,13 @@ class Session extends Store<SessionState> {
       const wav = files.find((f) => f.name === 'loop.wav')
       if (d.loop && wav) d.loop = await storeWav(new Uint8Array(wav.data) as Uint8Array<ArrayBuffer>, d.loop.frames)
       else d.loop = null
+      if (d.drums.custom)
+        d.drums.custom = await Promise.all(
+          d.drums.custom.map(async (c) => {
+            const f = c && files.find((x) => x.name === `drums/${c.hash}.wav`)
+            return c && f ? { ...c, hash: await storeSound(new Uint8Array(f.data) as Uint8Array<ArrayBuffer>) } : null
+          }),
+        )
       d.id = 'jam-' + Date.now().toString(36)
       await run('sessions', 'readwrite', (s) => s.put(d, d.id))
       await this.refresh()
