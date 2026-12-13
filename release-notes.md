@@ -1,25 +1,23 @@
-RiddimX 0.7.5 — a new DUB panel, 16 sampler pads, sound editing and a clearer Stem Mixer
+RiddimX 0.7.6 — the JAM tab, GO LIVE for everyone, KEY on the deck, and two new phone pages
 
-DUB panel
-- FIRE and DROP keys, each with ‹ ›, dice and settings, over 8 pads: SOUNDS or SAMPLER, 1–8 or 9–16, with CUE and +M under them.
-- DROP plays the drop you put on it, on the next bar or at once, with an optional one-bar bass cut. Empty, it cuts the bass as before.
-- SOUNDS now has 16 pads.
-- FIRE 2 left the panel. SURPRISE is now the FIRE dice, and AI FIRE is in the FIRE settings.
+JAM
+- A new tab to play over the decks: drum machine, instrument with piano roll, MIDI files, AUDIO IN and a looper, all on one clock.
+- SYNC follows deck A: its tempo, with bar 1 of the JAM on the one of its bars.
+- FROM DECK reads the groove of a track into the drum machine. When the beat drifts from the grid, it says so and offers MOVE GRID · READ.
+- EDIT SOUND per drum voice: LEVEL, TUNE, DECAY, PUNCH, DRIVE, PAN, plus LOW / MID / HIGH, FILTER and REVERSE.
+- Sessions: save and open a whole JAM.
 
-Sampler
-- 16 pads in two pages; keys 1–8 play the page on screen.
-- Pad editor: trim start and end on the waveform, set the gain, NORMALIZE, name and colour. Your files are not changed.
+KEY
+- Click the key on a deck for the Camelot wheel: KEY LOCK, KEY SHIFT −6 to +6, and VOX to move only the voice of an acapella.
+- MATCH puts the deck in the key of the other one; MIX WITH shows the keys that blend best.
+- Effects on a stem in the Stem Mixer now follow the deck's pitch.
 
-Drops
-- CREATE or EDIT: open any drop in the bank, trim it and normalize it.
-- SEND a drop to a sampler pad or to the DROP key.
-
-Dub FX (was Tape Echo)
-- THROW and DUB with all their controls in one tab, and DUB A and DUB B keys.
-
-Stem Mixer
-- VOL, FX ALL and AUX 1–4 beside each deck; each deck has its own page.
-- Between the decks: the last AUX you pressed, with its effect, RETURN, BYP and CLEAR SENDS. The AUX RETURNS panel is gone.
+GO LIVE
+- GO LIVE and INVITE are in every app now, not only in development.
+- The link works from anywhere with nothing to set up on the router: through ngrok if you have it, or a free Cloudflare link the app sets up by itself the first time (about half a minute).
+- INVITE: a guest plays the deck you give them, over the same link.
 
 Phone
-- The Sampler has 1–8 and 9–16.
+- Up to 4 phones at once, each on its own page (one on the mixer, another on the dub…).
+- THROW: big strips for the dub. Hold the ECHO strip to throw the deck on air; slide for the time and tone. TAP, feedback SHORT / DUB / LONG, SPRING, FIRE, pads, DROP and the KILLs.
+- TOUCH: the whole screen as a trackpad. Left half deck A, right half deck B. One finger up / down: volume; two: LOW (bass swap with both hands); three: FILTER; sideways: crossfader; double tap: play; two-finger tap: cue.
