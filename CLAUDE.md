@@ -68,3 +68,4 @@ Desligados no código, ver `docs/ROADMAP.md`: letras (`LYRICS_ON`) e auto dub no
 - Vermelho: FIRE e o KILL do isolador ligado (pulsando).
 - Labels de no mínimo 9px.
 - Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900 e 1280×800).
+- Centro (em cima) é acesso rápido: só o que se usa ao vivo ou tem atalho. O que é detalhe ou ajuste fino fica nas abas de baixo; não repetir no centro o que já existe nelas ou no deck.

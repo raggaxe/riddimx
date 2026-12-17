@@ -103,6 +103,23 @@ class Clock extends Store<ClockState> {
     this.persist()
   }
 
+  private taps: number[] = []
+
+  /**
+   * TAP tempo: press in time. The tempo is the average gap of the last taps (a pause of two seconds
+   * starts again), and it is the clock's own (SYNC goes to INT, since a deck would pull it back).
+   */
+  tap(): void {
+    const now = performance.now()
+    if (this.taps.length && now - this.taps[this.taps.length - 1] > 2000) this.taps = []
+    this.taps.push(now)
+    if (this.taps.length > 8) this.taps.shift()
+    if (this.taps.length < 2) return
+    const gap = (this.taps[this.taps.length - 1] - this.taps[0]) / (this.taps.length - 1)
+    if (this.state.source !== 'INT') this.setSource('INT')
+    this.setBpm(60000 / gap)
+  }
+
   setSource(source: ClockSource): void {
     this.set({ source, freewheel: false })
     this.persist()

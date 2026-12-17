@@ -8,7 +8,7 @@ import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, QUICK_PADS } from '../engine/dubbox'
 import { sampler, padName, padLength } from '../engine/sampler'
 import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
-import { FxSide, MicPage } from './CentrePages'
+import { MicPage } from './CentrePages'
 import { DubPage } from './DubPage'
 import { DubSoundMenu } from './DubSoundMenu'
 import { useState } from 'react'
@@ -472,7 +472,6 @@ const PAGES: { id: Centre; label: string; hint: string }[] = [
   { id: 'mixer', label: 'MIXER', hint: 'Channels, EQ and filters; the master with its isolator and the AUTO switches (in Pro also transitions)' },
   { id: 'dub', label: 'DUB', hint: "Dub Box: FIRE, its sounds, DROP, the pads; ENGINE (gear) sets the decks' DUB echo" },
   { id: 'jam', label: 'JAM', hint: 'Play live next to the decks: drums, instruments, an instrument input and the mic, each to deck A, B or the master' },
-  { id: 'fx', label: 'FX', hint: "Each deck's effect and THROW; in Pro the two AUX effects fed by the stems" },
   { id: 'mic', label: 'MIC', hint: 'The microphone: TALK, level, duck, presets, colour, echo and spring' },
 ]
 
@@ -503,13 +502,7 @@ export function MixerView() {
         ))}
       </nav>
       {onMixer && <MixerDesk />}
-      {centre === 'fx' && (
-        <div className="ctr-page fx-a">
-          <FxSide deck={deckA} />
-        </div>
-      )}
-
-      {!onMixer && centre !== 'fx' && (
+      {!onMixer && (
         <div className="ctr-page">{centre === 'mic' ? <MicPage /> : centre === 'jam' ? <JamPage /> : <DubPage />}</div>
       )}
       {!onMixer && (
@@ -572,11 +565,6 @@ export function MixerView() {
             </div>
             </div>
           </section>
-        </div>
-      )}
-      {centre === 'fx' && (
-        <div className="ctr-page fx-b">
-          <FxSide deck={deckB} />
         </div>
       )}
       {onMixer ? (

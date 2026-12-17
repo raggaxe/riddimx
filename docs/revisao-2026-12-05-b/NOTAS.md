@@ -124,3 +124,7 @@ Não feito / não verificado:
 - Áudio de verdade (só testei que `playDrop` liga e desliga o estado, sem erro no console); app desktop; teclado/MIDI/telefone seguem com DROP = corte de grave.
 - O FIRE 2 saiu da tela, mas o motor ainda o tem.
 - Avisar o Rafael: mexi em `styles.css`, `dubbox.ts` e `CentrePages.tsx`.
+
+## Para verificar (2026-12-13)
+
+- **DROP não funcionou** no `desktop:dev`, num teste do Henrique sem fone plugado. Causa não investigada. Pelo desenho, a vinheta sai pelo canal da Dub Box para a saída principal, não pelo fone: a falta do fone não deve ser o motivo. Retestar dizendo se havia vinheta endereçada e se tinha música num deck (sem vinheta, o DROP só corta o grave).

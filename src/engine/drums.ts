@@ -30,7 +30,7 @@ export const LENGTHS = [16, 32, 64] as const
 const MAX_STEPS = 64
 const STEP_BEATS = 0.25 // a sixteenth
 const ACCENT = 1
-const NORMAL = 0.72
+const NORMAL = 0.65
 const LS = 'vx_jam_drums'
 /** A voice of your own longer than this is cut (drum hits, not songs). */
 export const VOICE_MAX_S = 10
@@ -100,7 +100,43 @@ export interface VoiceSound {
 export interface Pattern {
   length: (typeof LENGTHS)[number]
   steps: number[][] // [voice][step] 0 | 1 | 2, always MAX_STEPS long
+  /** [voice][step] how hard the hit is (0.05…1), or 0: as the step says (on or accent). */
+  vel: number[][]
 }
+
+/** A block of the grid: voices r0…r1, steps c0…c1 (all inside). */
+export interface DrumRect {
+  r0: number
+  c0: number
+  r1: number
+  c1: number
+}
+/** What COPY keeps of a block. */
+export interface DrumBlock {
+  steps: number[][]
+  vel: number[][]
+}
+
+/** How hard the hit on a step plays, or 0 where there is none. */
+/** The drum machine's three levels, as MIDI numbers: SOFT 0–60, MED 61–85, HARD 86–127. `value` is what a key writes. */
+export const LEVELS = [
+  { id: 'soft', label: 'SOFT', range: '0–60', value: 45 / 127 },
+  { id: 'medium', label: 'MED', range: '61–85', value: NORMAL },
+  { id: 'hard', label: 'HARD', range: '86–127', value: ACCENT },
+] as const
+export const levelOf = (vel: number): 0 | 1 | 2 => {
+  const m = Math.round(vel * 127)
+  return m <= 60 ? 0 : m <= 85 ? 1 : 2
+}
+
+export const velocityOf = (p: Pattern, voice: number, step: number): number => {
+  const x = p.steps[voice][step]
+  return x ? p.vel[voice][step] || (x === 2 ? ACCENT : NORMAL) : 0
+}
+
+const copyRows = (rows: number[][]) => rows.map((r) => r.slice())
+/** The velocities that still belong to their steps after a change to `p`: the steps left as they were. */
+const keepVel = (p: Pattern, steps: number[][]): number[][] => steps.map((row, v) => row.map((x, i) => (x === p.steps[v][i] ? p.vel[v][i] : 0)))
 
 export interface DrumsState {
   patterns: Record<PatternId, Pattern>
@@ -162,14 +198,17 @@ function starter(): Pattern {
   steps[4][14] = 1
   steps[7][4] = 1
   steps[7][12] = 1
-  return { length: 16, steps }
+  return { length: 16, steps, vel: emptySteps() }
 }
 
 function cleanPattern(p: Partial<Pattern> | undefined): Pattern {
   const length = LENGTHS.includes(p?.length as 16) ? (p!.length as Pattern['length']) : 16
   const steps = emptySteps()
   p?.steps?.forEach((row, v) => row?.forEach((x, i) => v < VOICE_COUNT && i < MAX_STEPS && (steps[v][i] = x === 2 ? 2 : x ? 1 : 0)))
-  return { length, steps }
+  // Patterns saved before there were velocities have none: every hit plays as its step says.
+  const vel = emptySteps()
+  p?.vel?.forEach((row, v) => row?.forEach((x, i) => v < VOICE_COUNT && i < MAX_STEPS && steps[v][i] && Number(x) > 0 && (vel[v][i] = clamp(Number(x), 0.05, 1))))
+  return { length, steps, vel }
 }
 
 function saved(): Partial<DrumsState> {
@@ -187,13 +226,13 @@ class Drums extends Store<DrumsState> {
   private buffers = new Map<string, AudioBuffer[]>()
   private openHat: { src: AudioBufferSourceNode; gain: GainNode } | null = null
   private voices = new Set<AudioBufferSourceNode>()
-  private clip: { copy: Pattern | null } = { copy: null }
-  /** What a GROOVE replaced, for its UNDO (one step). */
+  private clip: { copy: Pattern | null; block: DrumBlock | null } = { copy: null, block: null }
   /**
-   * What each GROOVE, VARY, FILL, MORE or LESS replaced, the last on top (UNDO goes back one at a time,
-   * up to UNDO_MAX). A GROOVE that took the style's tempo also keeps the kit, swing and BPM it replaced.
+   * What each change to the patterns replaced, the last on top (UNDO goes back one at a time, up to
+   * UNDO_MAX). `edit`: a change by hand (step, length, paste, clear), undone without leaving what is on
+   * screen. A GROOVE that took the style's tempo also keeps the kit, swing and BPM it replaced.
    */
-  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string }[] = []
+  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string; edit?: boolean }[] = []
   /**
    * Per pattern, the take VARY / FILL started from and what it last produced: pressing again while the
    * pattern is still that result makes another take from the same start (no drift), not a take of a take.
@@ -328,6 +367,11 @@ class Drums extends Store<DrumsState> {
     this.persist()
   }
 
+  /** One voice after its level and mute: what its meter listens to. */
+  row(voice: number): AudioNode {
+    return this.rows[voice]
+  }
+
   // ───────────────────────── GROOVES ─────────────────────────
 
   /**
@@ -341,7 +385,7 @@ class Drums extends Store<DrumsState> {
     const s = this.state
     this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { kit: s.kit, swing: s.swing, bpm: clock.get().bpm } : undefined, what: 'GROOVE' })
     const bars = styleBars(style)
-    const toPattern = (bar: number[][]): Pattern => ({ length: 16, steps: bar.map((row) => [...row, ...Array(MAX_STEPS - 16).fill(0)]) })
+    const toPattern = (bar: number[][]): Pattern => ({ length: 16, steps: bar.map((row) => [...row, ...Array(MAX_STEPS - 16).fill(0)]), vel: emptySteps() })
     const patterns = { ...s.patterns }
     if (target === 'all') PATTERNS.forEach((id, i) => (patterns[id] = toPattern(bars[i])))
     else patterns[target] = toPattern(bars[0])
@@ -398,7 +442,7 @@ class Drums extends Store<DrumsState> {
     const s = this.state
     const label = { vary: 'VARY', fill4: 'FILL', fill8: 'FILL', more: 'MORE', less: 'LESS' }[kind]
     this.pushUndo({ patterns: s.patterns, current: s.current, what: `${label} ${id}` })
-    this.setPattern(id, { length: p.length, steps })
+    this.setPattern(id, { length: p.length, steps, vel: keepVel(p, steps) })
     return true
   }
 
@@ -410,7 +454,24 @@ class Drums extends Store<DrumsState> {
     const s = this.state
     this.pushUndo({ patterns: s.patterns, current: s.current, what: `FROM DECK ${deck}` })
     const steps = mode === 'copy' ? read.steps.map((r) => r.slice()) : complement(read)
-    this.setPattern(id, { length: read.length, steps })
+    this.setPattern(id, { length: read.length, steps, vel: emptySteps() })
+  }
+
+  /** While a press on the step grid goes on, everything it writes is one UNDO step (taken at the first change). */
+  private gesture: { pushed: boolean } | null = null
+  beginGesture(): void {
+    this.gesture = { pushed: false }
+  }
+  endGesture(): void {
+    this.gesture = null
+  }
+
+  private pushEdit(what: string): void {
+    if (this.gesture) {
+      if (this.gesture.pushed) return
+      this.gesture.pushed = true
+    }
+    this.pushUndo({ patterns: this.state.patterns, current: this.state.current, what, edit: true })
   }
 
   private pushUndo(u: (typeof this.undos)[number]): void {
@@ -421,7 +482,10 @@ class Drums extends Store<DrumsState> {
   undoGroove(): void {
     const b = this.undos.pop()
     if (!b) return
-    this.set({ patterns: b.patterns, current: b.current, queued: null, page: 0 })
+    if (b.edit) {
+      const current = this.state.current
+      this.set({ patterns: b.patterns, page: this.state.page * 16 < b.patterns[current].length ? this.state.page : 0 })
+    } else this.set({ patterns: b.patterns, current: b.current, queued: null, page: 0 })
     if (b.tempo) {
       this.set({ swing: b.tempo.swing, kit: b.tempo.kit, ready: this.buffers.has(b.tempo.kit) })
       void this.loadKit(b.tempo.kit)
@@ -539,8 +603,7 @@ class Drums extends Store<DrumsState> {
       const swung = i % 2 === 1 ? when + (s.swing - 0.5) * 2 * stepTime : when
       if (swung < now) return
       for (let v = 0; v < VOICE_COUNT; v++) {
-        const x = p.steps[v][pos]
-        if (x && !s.mute[v]) this.hit(v, swung, x === 2 ? ACCENT : NORMAL)
+        if (p.steps[v][pos] && !s.mute[v]) this.hit(v, swung, velocityOf(p, v, pos))
       }
     })
   }
@@ -599,29 +662,128 @@ class Drums extends Store<DrumsState> {
 
   /** Click on a step: off ─► on ─► accent ─► off. */
   cycleStep(voice: number, step: number): void {
-    const s = this.state
-    const p = s.patterns[s.current]
-    const steps = p.steps.map((row) => row.slice())
-    steps[voice][step] = (steps[voice][step] + 1) % 3
-    this.setPattern(s.current, { ...p, steps })
+    const p = this.state.patterns[this.state.current]
+    this.setStep(voice, step, ((p.steps[voice][step] + 1) % 3) as 0 | 1 | 2)
   }
 
   setStep(voice: number, step: number, value: 0 | 1 | 2): void {
     const s = this.state
     const p = s.patterns[s.current]
     if (p.steps[voice][step] === value) return
-    const steps = p.steps.map((row) => row.slice())
+    this.pushEdit('STEP')
+    const steps = copyRows(p.steps)
+    const vel = copyRows(p.vel)
     steps[voice][step] = value
-    this.setPattern(s.current, { ...p, steps })
+    vel[voice][step] = 0
+    this.setPattern(s.current, { ...p, steps, vel })
   }
 
   setLength(length: Pattern['length']): void {
     const s = this.state
     const p = s.patterns[s.current]
-    // A longer pattern starts as copies of the bars already there.
-    const steps = p.steps.map((row) => row.map((x, i) => (i < p.length ? x : length > p.length ? row[i % p.length] : x)))
-    this.setPattern(s.current, { length, steps })
+    if (p.length === length) return
+    this.pushEdit('LENGTH')
+    // A shorter pattern only hides its last bars. A longer one brings them back as they were; a bar with
+    // nothing in it starts as a copy of the ones already there.
+    const steps = copyRows(p.steps)
+    const vel = copyRows(p.vel)
+    for (let from = p.length; from < length; from += 16) {
+      if (steps.some((row) => row.slice(from, from + 16).some((x) => x))) continue
+      steps.forEach((row, v) => {
+        for (let i = from; i < from + 16; i++) {
+          row[i] = row[i % p.length]
+          vel[v][i] = vel[v][i % p.length]
+        }
+      })
+    }
+    this.setPattern(s.current, { length, steps, vel })
     if (s.page * 16 >= length) this.set({ page: 0 })
+  }
+
+  // ── a block of the grid (the JAM editor) ──
+
+  /** The block COPY last took, or null. */
+  get block(): DrumBlock | null {
+    return this.clip.block
+  }
+
+  private readBlock(r: DrumRect): DrumBlock {
+    const p = this.state.patterns[this.state.current]
+    const take = (rows: number[][]) => rows.slice(r.r0, r.r1 + 1).map((row) => row.slice(r.c0, r.c1 + 1))
+    return { steps: take(p.steps), vel: take(p.vel) }
+  }
+
+  /** A block laid with its top left corner on (voice, step), cut at the edges. Returns what was written. */
+  private writeBlock(block: DrumBlock, voice: number, step: number, what: string): DrumRect | null {
+    const s = this.state
+    const p = s.patterns[s.current]
+    const rows = Math.min(block.steps.length, VOICE_COUNT - voice)
+    const cols = Math.min(block.steps[0]?.length ?? 0, p.length - step)
+    if (rows <= 0 || cols <= 0) return null
+    this.pushEdit(what)
+    const steps = copyRows(p.steps)
+    const vel = copyRows(p.vel)
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        steps[voice + r][step + c] = block.steps[r][c]
+        vel[voice + r][step + c] = block.vel[r][c]
+      }
+    this.setPattern(s.current, { ...p, steps, vel })
+    return { r0: voice, c0: step, r1: voice + rows - 1, c1: step + cols - 1 }
+  }
+
+  copyBlock(r: DrumRect): void {
+    this.clip.block = this.readBlock(r)
+    this.set({})
+  }
+
+  pasteBlock(voice: number, step: number): DrumRect | null {
+    return this.clip.block ? this.writeBlock(this.clip.block, voice, step, 'PASTE') : null
+  }
+
+  /** The block again, right after itself. */
+  duplicateBlock(r: DrumRect): DrumRect | null {
+    return this.writeBlock(this.readBlock(r), r.r0, r.c1 + 1, 'DUPLICATE')
+  }
+
+  clearBlock(r: DrumRect): void {
+    const none = this.readBlock(r).steps.map((row) => row.map(() => 0))
+    if (!this.readBlock(r).steps.some((row) => row.some((x) => x))) return
+    this.writeBlock({ steps: none, vel: none }, r.r0, r.c0, 'DELETE')
+  }
+
+  /** Some steps written (or changed) at a level: SOFT, MED or HARD. One UNDO step. */
+  setHitLevel(cells: { voice: number; step: number }[], level: 0 | 1 | 2): void {
+    const s = this.state
+    const p = s.patterns[s.current]
+    if (!cells.length) return
+    const steps = copyRows(p.steps)
+    const vel = copyRows(p.vel)
+    let changed = false
+    for (const c of cells) {
+      const v = LEVELS[level].value
+      if (steps[c.voice][c.step] === (level === 2 ? 2 : 1) && vel[c.voice][c.step] === v) continue
+      steps[c.voice][c.step] = level === 2 ? 2 : 1
+      vel[c.voice][c.step] = v
+      changed = true
+    }
+    if (!changed) return
+    this.pushEdit('LEVEL')
+    this.setPattern(s.current, { ...p, steps, vel })
+  }
+
+  /** Before a drag on the velocity lane: one UNDO takes the whole gesture back. */
+  beginVelocity(): void {
+    this.pushEdit('VELOCITY')
+  }
+
+  /** How hard some hits play (no UNDO step of its own: see beginVelocity). */
+  setVelocity(changes: { voice: number; step: number; vel: number }[]): void {
+    const s = this.state
+    const p = s.patterns[s.current]
+    const vel = copyRows(p.vel)
+    for (const c of changes) if (p.steps[c.voice][c.step]) vel[c.voice][c.step] = clamp(c.vel, 0.05, 1)
+    this.setPattern(s.current, { ...p, vel })
   }
 
   setPage(page: number): void {
@@ -639,7 +801,7 @@ class Drums extends Store<DrumsState> {
   /** COPY / PASTE / CLEAR act on the pattern on screen, or on the one named (right-click menu on A B C D). */
   copy(id: PatternId = this.state.current): void {
     const p = this.state.patterns[id]
-    this.clip.copy = { length: p.length, steps: p.steps.map((r) => r.slice()) }
+    this.clip.copy = { length: p.length, steps: copyRows(p.steps), vel: copyRows(p.vel) }
   }
 
   get hasCopy(): boolean {
@@ -647,11 +809,14 @@ class Drums extends Store<DrumsState> {
   }
 
   paste(id: PatternId = this.state.current): void {
-    if (this.clip.copy) this.setPattern(id, { length: this.clip.copy.length, steps: this.clip.copy.steps.map((r) => r.slice()) })
+    if (!this.clip.copy) return
+    this.pushEdit(`PASTE INTO ${id}`)
+    this.setPattern(id, { length: this.clip.copy.length, steps: copyRows(this.clip.copy.steps), vel: copyRows(this.clip.copy.vel) })
   }
 
   clear(id: PatternId = this.state.current): void {
-    this.setPattern(id, { length: this.state.patterns[id].length, steps: emptySteps() })
+    this.pushEdit(`CLEAR ${id}`)
+    this.setPattern(id, { length: this.state.patterns[id].length, steps: emptySteps(), vel: emptySteps() })
   }
 
   toggleMute(voice: number): void {
@@ -667,9 +832,8 @@ class Drums extends Store<DrumsState> {
     this.persist()
   }
 
-  nextKit(): void {
-    const i = KITS.findIndex((k) => k.id === this.state.kit)
-    const kit = KITS[(i + 1) % KITS.length].id
+  setKit(kit: string): void {
+    if (kit === this.state.kit || !KITS.some((k) => k.id === kit)) return
     this.set({ kit, ready: this.buffers.has(kit) })
     void this.loadKit(kit)
     this.persist()
@@ -710,6 +874,7 @@ class Drums extends Store<DrumsState> {
   restore(s: Partial<ReturnType<Drums['snapshot']>>): void {
     const patterns = Object.fromEntries(PATTERNS.map((id) => [id, cleanPattern(s.patterns?.[id])])) as Record<PatternId, Pattern>
     const kit = KITS.some((k) => k.id === s.kit) ? s.kit! : KITS[0].id
+    this.undos = []
     this.set({
       patterns,
       current: PATTERNS.includes(s.current as PatternId) ? (s.current as PatternId) : 'A',
