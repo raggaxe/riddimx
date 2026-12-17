@@ -101,7 +101,12 @@ function factory(id: string, name: string, bpm: number, kit: string, steps: numb
     clock: { source: 'INT', bpm },
     jam: jam.snapshot(),
     drums: {
-      patterns: { A: { length: 16, steps }, B: { length: 16, steps: grid({}) }, C: { length: 16, steps: grid({}) }, D: { length: 16, steps: grid({}) } },
+      patterns: {
+        A: { length: 16, steps, vel: grid({}) },
+        B: { length: 16, steps: grid({}), vel: grid({}) },
+        C: { length: 16, steps: grid({}), vel: grid({}) },
+        D: { length: 16, steps: grid({}), vel: grid({}) },
+      },
       current: 'A',
       kit,
       swing: 0.54,

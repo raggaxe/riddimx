@@ -23619,7 +23619,6 @@ body {
    :not(#x) only lifts these over the page rules above, whatever their length. */
 .app .ru-springon.on:not(#x),
 .jam .jam-key.on:not(#x),
-.roll-tools .jam-key.on:not(#x),
 .roll-import .jam-key.on:not(#x),
 .app .cp-seg button.on:not(#x),
 .app .seg button.on:not(#x),
@@ -28483,8 +28482,6 @@ body {
 .app .bottom .desk .desk-deck:is(.fxall, .sof) .desk-scale i:nth-child(5) {
   display: block;
 }
-@media (max-height: 860px) {
-}
 /* A deck with no track dims its channels, but not the AUX colours: the sends can still be set. */
 .app .bottom .desk .desk-strip.off {
   opacity: 1;
@@ -30039,15 +30036,6 @@ body {
   letter-spacing: 0.02em;
   color: var(--muted, #8d8574);
 }
-/* JAM · DRUMS: tools row, 8 voice rows (pad · mute · 16 steps), tools row. Steps are neutral: on = grey,
-   accent = warm white, every other group of four a shade lighter; the playhead is a thin gold edge. */
-.jam .jam-drums {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
 .jam .jam-dr-tools {
   display: flex;
   align-items: center;
@@ -30067,58 +30055,10 @@ body {
 .jam .jam-dr-tools .jam-key:disabled {
   opacity: 0.4;
 }
-.jam .jam-kit {
-  margin-left: auto;
-  min-width: 72px;
-}
-.jam .jam-dr-pat button.queued:not(.on) {
-  box-shadow: inset 0 0 0 1px var(--sel-ink);
-  color: var(--sel-ink);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .jam .jam-dr-pat button.queued:not(.on) {
-    animation: jam-queued 0.5s steps(2, jump-none) infinite alternate;
-  }
-}
 @keyframes jam-queued {
   to {
     opacity: 0.45;
   }
-}
-.jam .jam-dr-swing {
-  margin-left: auto;
-}
-.jam .jam-dr-swingv {
-  width: 40px;
-  height: 20px;
-  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-align: center;
-}
-.jam .jam-dr-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.jam .jam-dr-row {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-}
-.app .jam .jam-dr-pad {
-  width: 54px;
-  height: auto;
-  flex: none;
-  padding: 0 6px;
-  text-align: left;
-  font-size: 9px;
-  letter-spacing: 0.04em;
-}
-.app .jam .jam-dr-pad:active {
-  background: #3a352d;
 }
 .app .jam .jam-dr-mute {
   width: 18px;
@@ -30126,53 +30066,6 @@ body {
   flex: none;
   padding: 0;
   font-size: 9px;
-}
-.jam .jam-dr-row.muted .jam-dr-pad,
-.jam .jam-dr-row.muted .jam-dr-steps {
-  opacity: 0.4;
-}
-.jam .jam-dr-steps {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr) 4px repeat(4, 1fr) 4px repeat(4, 1fr) 4px repeat(4, 1fr);
-  gap: 2px;
-}
-/* The 4px spacers between groups of four: steps 5, 9 and 13 start after one. */
-.jam .jam-dr-step:nth-child(5) {
-  grid-column: 6;
-}
-.jam .jam-dr-step:nth-child(9) {
-  grid-column: 11;
-}
-.jam .jam-dr-step:nth-child(13) {
-  grid-column: 16;
-}
-.app .jam .jam-dr-step {
-  min-width: 0;
-  height: auto;
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: #1a1814;
-  box-shadow: none;
-  cursor: pointer;
-}
-.app .jam .jam-dr-step.odd {
-  background: #221f1a;
-}
-.app .jam .jam-dr-step.hit {
-  background: #8d8574;
-}
-.app .jam .jam-dr-step.acc {
-  background: #e6e0d4;
-}
-.app .jam .jam-dr-step.ph {
-  box-shadow: inset 0 -2px 0 var(--sel-ink);
-}
-.app .jam .jam-dr-step.hit.ph,
-.app .jam .jam-dr-step.acc.ph {
-  filter: brightness(1.2);
 }
 /* JAM · INSTRUMENT: tracks and MIDI IN on the left (90px), the piano roll beside, loop tools below. */
 .jam .jam-inst {
@@ -30239,6 +30132,7 @@ body {
   border: 1px solid var(--line);
 }
 .jam .jam-roll {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -30275,25 +30169,6 @@ body {
   width: 100%;
   height: 22px;
 }
-.app .bottom .panel > .roll-panel {
-  position: relative;
-  height: 100%;
-  min-height: 0;
-  padding: 8px 10px;
-  box-sizing: border-box;
-}
-.roll-panel .roll-big {
-  height: 100%;
-}
-.roll-panel .jam-roll.big {
-  flex: 1 1 auto;
-}
-.roll-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.roll-tools .jam-key,
 .roll-import .jam-key,
 .roll-error .jam-key {
   height: 22px;
@@ -30303,11 +30178,9 @@ body {
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
-.roll-tools .jam-key:disabled,
 .roll-import .jam-key:disabled {
   opacity: 0.4;
 }
-.roll-tools .cp-seg button,
 .roll-import .cp-seg button {
   height: 22px;
   min-width: 26px;
@@ -30691,7 +30564,6 @@ body {
    wells for typing and picking. A key that is on stays in the "Navigation tab vs function that is on"
    block (dark with gold). The body has no frame of its own: the page is the panel, as on FX. */
 .app .jam .jam-key,
-.app .roll-tools .jam-key,
 .app .roll-import .jam-key,
 .app .roll-error .jam-key {
   border: 1px solid transparent;
@@ -30708,18 +30580,15 @@ body {
 }
 @media (hover: hover) {
   .app .jam .jam-key:hover:not(:disabled):not(.on),
-  .app .roll-tools .jam-key:hover:not(:disabled):not(.on),
   .app .roll-import .jam-key:hover:not(:disabled):not(.on) {
     background: linear-gradient(180deg, #34302a 0%, #26231e 100%);
   }
 }
 .app .jam .jam-key:active:not(:disabled),
-.app .roll-tools .jam-key:active:not(:disabled),
 .app .roll-import .jam-key:active:not(:disabled) {
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 .app .jam .jam-key:disabled,
-.app .roll-tools .jam-key:disabled,
 .app .roll-import .jam-key:disabled {
   opacity: 0.4;
   cursor: default;
@@ -30897,37 +30766,6 @@ body {
 
 /* JAM · DRUMS grid, readable: every step is a visible cell with an edge, groups of four alternate in
    shade, and each beat starts with a lighter line, so the bar reads at a glance. Hits are bright. */
-.app .jam .jam-dr-step {
-  background: #2a2620;
-  box-shadow: inset 0 0 0 1px #3a342b;
-}
-.app .jam .jam-dr-step.odd {
-  background: #332e26;
-  box-shadow: inset 0 0 0 1px #443d32;
-}
-.app .jam .jam-dr-step:nth-child(4n + 1) {
-  box-shadow: inset 0 0 0 1px #3a342b, inset 2px 0 0 #7a705e;
-}
-.app .jam .jam-dr-step.odd:nth-child(4n + 1) {
-  box-shadow: inset 0 0 0 1px #443d32, inset 2px 0 0 #7a705e;
-}
-.app .jam .jam-dr-step.hit {
-  background: #b3a993;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-.app .jam .jam-dr-step.acc {
-  background: #f3ecdc;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-@media (hover: hover) {
-  .app .jam .jam-dr-step:not(.hit):not(.acc):hover {
-    background: #3d372e;
-  }
-}
-.app .jam .jam-dr-step.ph,
-.app .jam .jam-dr-step.ph:nth-child(4n + 1) {
-  box-shadow: inset 0 0 0 1px var(--sel-ink);
-}
 /* Transport: the A / B / INT switch sits on the strip's centre line like the keys (the shared .cp-seg
    rule pins it to the top), and PLAY gets a wider face as the main key of the strip. */
 .app .jam .jam-transport .jam-sync {
@@ -31033,148 +30871,525 @@ body {
 .app .jam .jam-click.on:not(#x) .jam-ico {
   color: #fff;
 }
-.app .jam .jam-click .jam-metro {
-  flex: none;
-}
-/* CLICK without an icon (it would not fit on small screens): the violet sits in the word while off. */
 .app .jam .jam-click:not(.on) {
   color: #c9b0ff;
 }
+/* TAP tempo: small key beside the BPM number (JAM transport and the DRUMS tempo well). */
+.app .jam .jam-tkeys .jam-click,
+.app .jam .jam-tkeys .jam-tap {
+  flex: none;
+  padding: 0;
+  font-size: 9px;
+}
+.app .jam .jam-tkeys .jam-click {
+  width: 22px;
+}
+.app .jam .jam-tkeys .jam-tap {
+  width: 25px;
+}
+.app .jam .jam-tkeys .jam-rec {
+  padding: 0 3px;
+  gap: 3px;
+}
+/* CLICK and TAP: the two keys about the beat sit together, in the same icon-over-word form as REC STOP PLAY. */
+.app .jam .dm .dm-t.dm-click,
+.app .jam .dm .dm-t.dm-tapkey {
+  width: 31px;
+  font-size: 9px;
+}
 
-/* JAM · DRUMS patterns: A B C D sit over the grid, one per group of four steps (same columns), each in its
-   own colour (A the yellow of the tabs, B pink, C lime, D aqua). The grid's hits take the colour of the pattern being edited, so it is always clear which
-   one is on screen. A pattern with steps shows a dot; the queued one (starts when the playing one ends)
-   blinks in its colour. COPY / PASTE / CLEAR and the kit moved to the bottom row. */
-.jam-drums.jam-pat-a,
-.jam .jam-p-a {
-  --pc: #f2c230;
-}
-.jam-drums.jam-pat-b,
-.jam .jam-p-b {
-  --pc: #ff6fae;
-}
-.jam-drums.jam-pat-c,
-.jam .jam-p-c {
-  --pc: #b8e04a;
-}
-.jam-drums.jam-pat-d,
-.jam .jam-p-d {
-  --pc: #4fe0d0;
-}
-.app .jam .jam-dr-patrow {
-  flex: none;
-  height: 24px;
-}
-.app .jam .jam-dr-patcap {
-  width: 75px;
-  flex: none;
-  align-self: center;
-  padding-left: 2px;
-}
-.app .jam .jam-dr-pats .jam-dr-pat {
+/* ═════════ JAM · DRUMS (2026-12-13) ═════════
+   Its own top row (REC STOP PLAY, BPM with SYNC, SWING, CLICK, A–D, kit), the grid with a meter, name and
+   mute per voice, one fader at its right (level, or an AUX send in the bus's colour) and the edit keys
+   below. Hits are orange, accents red-orange, each with a white dash; the playhead is a gold edge. */
+.dm {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 24px;
+  flex-direction: column;
+  gap: 4px;
+}
+.app .jam .dm .jam-key {
+  height: 100%;
   min-width: 0;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
 }
-.app .jam .jam-dr-pats .jam-dr-pat:nth-child(1) { grid-column: 1 / span 4; }
-.app .jam .jam-dr-pats .jam-dr-pat:nth-child(2) { grid-column: 6 / span 4; }
-.app .jam .jam-dr-pats .jam-dr-pat:nth-child(3) { grid-column: 11 / span 4; }
-.app .jam .jam-dr-pats .jam-dr-pat:nth-child(4) { grid-column: 16 / span 4; }
-.app .jam .jam-dr-pat b {
+.dm-top {
+  flex: none;
+  height: 38px;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.dm-group {
+  display: flex;
+  gap: 3px;
+}
+.app .jam .dm .dm-t {
+  width: 28px;
+  flex-direction: column;
+  gap: 2px;
+}
+.dm .jam-rec .jam-ico {
+  display: flex;
+}
+.dm-ic-rec {
+  color: #ff5a4e;
+}
+.dm .jam-rec.on .dm-ic-rec {
+  color: #fff;
+}
+.dm-ic-play {
+  color: var(--ok);
+}
+.app .jam .dm .dm-well {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 6px;
+  background: #0d0c09;
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.7),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.dm-tempo {
+  width: 96px;
+}
+.dm-swing {
+  width: 38px;
+}
+.dm-bpm-line {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.app .jam .dm .dm-bpm,
+.app .jam .dm .dm-swingv {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: #e3dccd;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+.app .jam .dm .dm-bpm {
+  width: 44px;
+  height: 15px;
+  font-size: 13px;
+}
+.app .jam .dm .dm-swingv {
+  width: 34px;
+  height: 14px;
+  font-size: 10px;
+}
+.app .jam .dm .dm-bpm:focus-visible,
+.app .jam .dm .dm-swingv:focus-visible {
+  box-shadow: inset 0 0 0 1px #6f685d;
+}
+.dm .dm-free {
+  color: var(--sel-ink);
+}
+.dm-sync {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 17px;
+}
+.dm-sync .jam-cap {
+  margin-right: 1px;
+  letter-spacing: 0.02em;
+}
+.app .jam .dm .dm-src {
+  width: 16px;
+  height: 17px;
+  border-radius: 4px;
+  letter-spacing: 0;
+}
+.app .jam .dm .dm-src-int {
+  width: 21px;
+}
+.app .jam .dm .dm-src-a {
+  color: var(--a, #e5484d);
+}
+.app .jam .dm .dm-src-b {
+  color: var(--b, #4aa8ff);
+}
+/* A picked deck takes its colour, as in the transport of the other pages. */
+.app .jam .dm .dm-src-a.on:not(#x) {
+  color: var(--a, #e5484d);
+  background: color-mix(in srgb, var(--a, #e5484d) 22%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a, #e5484d) 60%, transparent);
+}
+.app .jam .dm .dm-src-b.on:not(#x) {
+  color: var(--b, #4aa8ff);
+  background: color-mix(in srgb, var(--b, #4aa8ff) 22%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b, #4aa8ff) 60%, transparent);
+}
+.app .jam .dm .dm-pat {
+  width: 19px;
   font-size: 11px;
   font-weight: 800;
-  color: var(--pc);
 }
-.app .jam .jam-dr-pat:not(.filled) b {
-  opacity: 0.45;
+.app .jam .dm .dm-pat.blank:not(.on):not(.queued) {
+  color: #7b7466;
 }
-.app .jam .jam-dr-patdot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--pc);
-  opacity: 0;
-}
-.app .jam .jam-dr-pat.filled .jam-dr-patdot {
-  opacity: 0.9;
-}
-.app .jam .jam-dr-pat.on:not(#x) {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pc) 34%, #2a261f), color-mix(in srgb, var(--pc) 20%, #1f1c17));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pc) 65%, transparent);
-}
-.app .jam .jam-dr-pat.on:not(#x) b {
-  color: #fff;
-  opacity: 1;
-}
-.app .jam .jam-dr-pat.on:not(#x) .jam-dr-patdot {
-  background: #fff;
-}
-.app .jam .jam-dr-pat.queued:not(.on) {
-  box-shadow: inset 0 0 0 1px var(--pc);
+.app .jam .dm .dm-pat.queued:not(.on) {
+  color: var(--sel-ink);
+  outline: 1px dashed var(--sel-ink);
+  outline-offset: -1px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .app .jam .jam-dr-pat.queued:not(.on) {
+  .app .jam .dm .dm-pat.queued:not(.on) {
     animation: jam-queued 0.5s steps(2, jump-none) infinite alternate;
   }
 }
-/* Hits in the colour of the pattern on screen: a plain hit a little muted, an accent full. */
-.app .jam .jam-drums .jam-dr-step.hit {
-  background: color-mix(in srgb, var(--pc) 82%, #2a2620);
+.app .jam .dm .dm-kit {
+  width: 62px;
+  flex-direction: column;
+  gap: 2px;
 }
-.app .jam .jam-drums .jam-dr-step.acc {
-  background: color-mix(in srgb, var(--pc) 65%, #fff);
+.dm-kitv {
+  letter-spacing: 0.2px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
 }
-/* Bottom row now carries the edit keys and the kit too. */
-.app .jam .jam-drums > .jam-dr-tools:last-child {
-  gap: 4px;
-}
-.app .jam .jam-drums > .jam-dr-tools:last-child .jam-dr-swing {
-  margin-left: 4px;
-}
-.app .jam .jam-drums > .jam-dr-tools:last-child .jam-kit {
-  margin-left: auto;
-}
-/* A drum voice playing a sound of your own: its name in place of the voice's, with a warm white mark. */
-.app .jam .jam-dr-pad {
+.dm-mid {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
+}
+.dm-grid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.dm-line {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.dm-line.dm-nums {
+  flex: none;
+  height: 11px;
+}
+.dm-head {
+  width: 84px; /* meter + name + mute, with their gaps */
+  flex: none;
+}
+.dm-steps {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+}
+.dm-steps > * {
+  flex: 1 1 0;
   min-width: 0;
 }
-.app .jam .jam-dr-pad > span {
+.dm-steps > *:nth-child(4n + 1):not(:first-child) {
+  margin-left: 3px;
+}
+.dm-num {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 9px;
+  text-align: center;
+  color: #7b7466;
+}
+.dm-num.ph {
+  color: var(--sel-ink);
+  box-shadow: inset 0 -2px 0 var(--sel-ink);
+}
+/* The meter of one voice: four short bars that light from the left. */
+.app .jam .dm-line .meter {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  align-self: center;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.app .jam .dm-line .meter .meter-bar {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  overflow: hidden;
+  outline: none;
+  background: linear-gradient(to right, #9ccf3a, #f2c230);
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 3px);
+  mask: repeating-linear-gradient(to right, #000 0 2px, transparent 2px 3px);
+}
+.app .jam .dm-line .meter .meter-cover {
+  background: #332f26;
+  transform-origin: right;
+}
+.app .jam .dm .dm-name {
+  width: 50px;
+  flex: none;
+  justify-content: flex-start;
+  padding: 0 0 0 4px;
+  letter-spacing: 0.01em;
+}
+.dm-name > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app .jam .jam-dr-pad.own::before {
+/* A voice playing a sound of your own: its name in place of the voice's, with a warm white mark. */
+.dm-name.own > span {
+  text-transform: uppercase;
+}
+.dm-name.own::after {
   content: '';
   flex: none;
   width: 4px;
   height: 4px;
+  margin-left: auto;
   border-radius: 50%;
   background: #f3ecdc;
-  order: 2;
 }
-.app .jam .jam-dr-pad.own > span {
-  flex: 1 1 auto;
-  text-transform: uppercase;
+.app .jam .dm .dm-mute {
+  width: 16px;
+  flex: none;
+  color: #a59d8c;
+}
+.dm-line.muted .dm-name,
+.dm-line.muted .dm-steps {
+  opacity: 0.4;
+}
+.app .jam .dm .dm-step {
+  position: relative;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a2721, #23211c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.app .jam .dm .dm-step.odd {
+  background: linear-gradient(180deg, #34302a, #2b2822);
+}
+.dm-step::before {
+  content: '';
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  top: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: #4a4437;
+}
+.app .jam .dm .dm-step.l0 {
+  background: linear-gradient(180deg, #ffeeb0, #f1cf5c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 6px rgba(255, 225, 110, 0.4);
+}
+.app .jam .dm .dm-step.l1 {
+  background: linear-gradient(180deg, #ffbd33, #ee900f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 7px rgba(255, 160, 30, 0.45);
+}
+.app .jam .dm .dm-step.l2 {
+  background: linear-gradient(180deg, #ff6a45, #dd3f1f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 8px rgba(255, 80, 40, 0.55);
+}
+.dm-step.l0::before,
+.dm-step.l1::before,
+.dm-step.l2::before {
+  background: #fff;
+  box-shadow: 0 0 3px rgba(255, 255, 255, 0.6);
+}
+@media (hover: hover) {
+  .app .jam .dm .dm-step:not(.l0):not(.l1):not(.l2):hover {
+    background: #3d372e;
+  }
+}
+.app .jam .dm .dm-step.ph {
+  outline: 1px solid var(--sel-ink);
+}
+.dm-side {
+  width: 58px;
+  min-height: 0;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 0;
+  border-radius: 8px;
+  background: #161410;
+}
+.dm-side.sending {
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+.app .jam .dm .dm-who {
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #e3dccd;
+  font-family: inherit;
+  cursor: pointer;
+  opacity: 1;
+}
+.app .jam .dm .dm-who:disabled {
+  cursor: default;
+}
+.dm-who b {
+  font-size: 10px;
+  line-height: 12px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.dm-who i {
+  margin-left: 2px;
+  font-style: normal;
+  color: #8d8574;
+}
+.dm-who span {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 10px;
+  letter-spacing: 0.06em;
+  color: var(--c, var(--sel-ink));
+}
+.app .jam .dm .vfader.dm-fader {
+  --cap: 11px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: 0;
+  width: 30px;
+}
+.app .jam .dm .dm-fader::-webkit-slider-runnable-track {
+  background: linear-gradient(to top, var(--c, #e0b73c) var(--v), #050504 var(--v));
+}
+.app .jam .dm .dm-fader::-webkit-slider-thumb {
+  width: 24px;
+  margin-left: -10px;
+}
+.dm-val {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.dm-side .jam-cap {
+  margin-top: 3px;
+  line-height: 11px;
+}
+.dm-aux {
+  flex: none;
+  display: grid;
+  grid-template-columns: 24px 24px;
+  grid-auto-rows: 19px;
+  gap: 3px;
+}
+.app .jam .dm .dm-ax {
+  position: relative;
+  padding: 0 0 3px;
+  font-size: 10px;
+  color: var(--c);
+}
+.dm-ax > span {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: #3a352a;
+}
+.dm-ax > span::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--v);
+  background: var(--c);
+}
+.app .jam .dm .dm-ax.open {
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+.dm-bot {
+  flex: none;
+  height: 26px;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.dm-bars {
+  display: flex;
+  gap: 3px;
+}
+.dm-gap {
+  flex: 1;
+}
+.app .jam .dm .dm-len,
+.app .jam .dm .dm-grooves,
+.app .jam .dm .dm-edit {
+  padding: 0 6px;
+}
+.app .jam .dm .dm-bot .jam-key:not(.dm-i):not(.dm-bar):not(.dm-len):not(.dm-grooves):not(.dm-edit) {
+  padding: 0 7px;
+}
+.app .jam .dm .dm-bar {
+  width: 28px;
+  gap: 2px;
+}
+.app .jam .dm .dm-bot.many .dm-bar {
+  width: 20px;
+}
+/* The dot: the bar the clock is playing. */
+.dm-bar.live::after {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.app .jam .dm .dm-i {
+  width: 27px;
+}
+.app .jam .dm .dm-bot.many .dm-i {
+  width: 23px;
 }
 
-/* JAM · DRUMS: GROOVES key (where the PATTERN caption was) and the GROOVES menu panel. */
-.app .jam .jam-dr-grooves {
-  width: 75px;
-  flex: none;
-  height: 24px;
-  padding: 0;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
+/* JAM · DRUMS: the GROOVES menu panel. */
 .grv {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
@@ -31757,4 +31972,677 @@ body {
 .kyp-chip:disabled {
   opacity: 0.4;
   cursor: default;
+}
+
+/* ═════════ JAM tab, bottom panel: the drum grid and the piano roll (2026-12-13) ═════════
+   DRUMS | BASS | ORGAN | LEAD on the tab row. A tool row (DRAW / SELECT, edits) over a large grid with a
+   velocity lane; the drums have the picked voice's sound at the right. Marks are gold, PASTE is warm white. */
+.app .bottom .panel > .je-panel {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  padding: 2px 2px 8px;
+  box-sizing: border-box;
+}
+.tab-tools .jam.je-pick {
+  flex: 1;
+  height: auto;
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 8px;
+}
+.je-picks {
+  display: flex;
+  gap: 3px;
+}
+.app .tab-tools .je-pick .jam-key {
+  height: 24px;
+  min-width: 68px;
+}
+.je {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  gap: 10px;
+  outline: none;
+}
+.je-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.je-tb {
+  flex: none;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.app .jam .je-tb .jam-key {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.app .jam .je-tb .jam-key:disabled {
+  opacity: 0.35;
+}
+.app .jam .je-tb .jam-key.je-sq {
+  width: 26px;
+  padding: 0;
+}
+.je-seg,
+.je-pats {
+  display: flex;
+  gap: 1px;
+}
+.app .jam .je-seg .jam-key {
+  border-radius: 0;
+}
+.app .jam .je-seg .jam-key:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.app .jam .je-seg .jam-key:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.je-pats {
+  gap: 3px;
+}
+.app .jam .je-pats .jam-key.blank:not(.on):not(.queued) {
+  color: #7b7466;
+}
+.app .jam .je-pats .jam-key.queued:not(.on) {
+  color: var(--sel-ink);
+  outline: 1px dashed var(--sel-ink);
+  outline-offset: -1px;
+}
+.je-sep {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: #302c23;
+}
+.je-gap {
+  flex: 1;
+  min-width: 0;
+}
+.je-oct {
+  width: 22px;
+  text-align: center;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+/* Piano roll toolbar: groups with a fixed width each, so a value that changes (1/32 → 1/4) never moves a neighbour.
+   Edits are icons (the word is in the tooltip); BARS, GRID and QUANT are a small label over the value. */
+.je-grp {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.je-grp > .jam-cap {
+  margin-right: 3px;
+}
+.je-zi {
+  display: flex;
+  align-items: center;
+  margin: 0 1px 0 4px;
+  color: #8d8574;
+}
+.je-zi:first-child {
+  margin-left: 0;
+}
+.app .jam .je-tb .jam-key.je-val {
+  flex-direction: column;
+  gap: 1px;
+  width: 58px;
+  padding: 0;
+}
+.je-val .jam-cap {
+  font-size: 9px;
+  line-height: 1;
+}
+.app .jam .je-tb .je-amt {
+  width: 50px;
+  cursor: ns-resize;
+}
+.app .jam .je-tb .je-amtv {
+  width: 100%;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #e3dccd;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: center;
+  outline: none;
+}
+.je-v {
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+  line-height: 1;
+  white-space: nowrap;
+}
+.app .jam .je-tb .jam-key.je-fit {
+  width: 36px;
+  margin-left: 4px;
+  padding: 0;
+}
+.app .jam .je-tb .jam-key.je-quantize {
+  width: 82px;
+  padding: 0;
+  margin-left: 4px;
+}
+.app .jam .je-tb .jam-key.je-clear {
+  width: 52px;
+  padding: 0;
+}
+
+/* ── the drum grid ── */
+.je-grid {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.je-grid.selecting {
+  cursor: crosshair;
+  user-select: none;
+  touch-action: none;
+}
+.je-line {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.je-line.je-nums {
+  flex: none;
+  height: 20px;
+}
+.je-head {
+  width: 146px;
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.app .jam .je-grid .je-line .jam-key {
+  height: auto;
+  min-height: 0;
+}
+.app .jam .je-grid .je-kit {
+  width: 100%;
+  text-align: left;
+}
+.app .jam .je-line .meter {
+  width: 20px;
+  height: 14px;
+  flex: none;
+  align-self: center;
+  padding: 0;
+  overflow: visible;
+  background: none;
+  box-shadow: none;
+}
+.app .jam .je-line .meter .meter-bar {
+  position: relative;
+  width: 20px;
+  height: 14px;
+  overflow: hidden;
+  outline: none;
+  background: linear-gradient(to right, #9ccf3a, #f2c230);
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 5px);
+  mask: repeating-linear-gradient(to right, #000 0 3px, transparent 3px 5px);
+}
+.app .jam .je-line .meter .meter-cover {
+  background: #332f26;
+  transform-origin: right;
+}
+.app .jam .je-grid .je-name {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 8px;
+  text-align: left;
+}
+.je-name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .jam .je-grid .je-mute {
+  width: 24px;
+  flex: none;
+  padding: 0;
+  color: #a59d8c;
+}
+.je-line.muted .je-name,
+.je-line.muted .je-steps {
+  opacity: 0.4;
+}
+.je-steps {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 2px;
+}
+.je-steps > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.je-steps > .beat {
+  margin-left: 3px;
+}
+.je-steps > .bar {
+  margin-left: 8px;
+}
+.je-num {
+  align-self: center;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  color: #7b7466;
+}
+.je-num.sel {
+  color: var(--sel-ink);
+}
+.je-num.ph {
+  color: var(--sel-ink);
+  box-shadow: inset 0 -2px 0 var(--sel-ink);
+}
+.je-step {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a2721, #23211c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+.je-grid.selecting .je-step {
+  cursor: crosshair;
+}
+.je-step.odd {
+  background: linear-gradient(180deg, #34302a, #2b2822);
+}
+.je-step::before {
+  content: '';
+  position: absolute;
+  left: 28%;
+  right: 28%;
+  top: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: #4a4437;
+}
+.je-step.l0 {
+  background: linear-gradient(180deg, #ffeeb0, #f1cf5c);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 6px rgba(255, 225, 110, 0.4);
+}
+.je-step.l1 {
+  background: linear-gradient(180deg, #ffbd33, #ee900f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 7px rgba(255, 160, 30, 0.45);
+}
+.je-step.l2 {
+  background: linear-gradient(180deg, #ff6a45, #dd3f1f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 8px rgba(255, 80, 40, 0.55);
+}
+.je-step.l0::before,
+.je-step.l1::before,
+.je-step.l2::before {
+  background: #fff;
+  box-shadow: 0 0 3px rgba(255, 255, 255, 0.6);
+}
+.je-step.ghost {
+  background: rgba(255, 160, 50, 0.16);
+  box-shadow: none;
+  outline: 1px dashed #ffb45a;
+  outline-offset: -1px;
+}
+.je-step.ph {
+  outline: 1px solid var(--sel-ink);
+}
+.je-box {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px solid var(--sel-ink);
+  border-radius: 6px;
+  background: rgba(247, 211, 95, 0.13);
+}
+.je-box.dest {
+  border-style: dashed;
+  border-color: #f3ecdc;
+  background: none;
+}
+.je-tag {
+  position: absolute;
+  pointer-events: none;
+  height: 14px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f3ecdc;
+  color: #17150f;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.je-vel {
+  flex: none;
+  height: 50px;
+  display: flex;
+  gap: 3px;
+  padding-top: 4px;
+  border-top: 1px solid #2c281f;
+}
+.je-head.je-velhead {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding-left: 4px;
+  min-width: 0;
+}
+.je-velhead b {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.je-velhead span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--sel-ink);
+}
+.je-vel .je-steps {
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+.je-vb {
+  position: relative;
+  border-radius: 3px;
+  background: #181611;
+}
+.je-vb i {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 0;
+  height: var(--v);
+  border-radius: 2px 2px 0 0;
+}
+.je-vb i.l0,
+.vel-key i.l0 {
+  background: #f6d870;
+}
+.je-vb i.l1,
+.vel-key i.l1 {
+  background: #f9a21f;
+}
+.je-vb i.l2,
+.vel-key i.l2 {
+  background: #f2502c;
+}
+.je-vb.sel {
+  background: #38311c;
+}
+.je-vb.sel i {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+.je-vb.ph {
+  box-shadow: inset 0 -2px 0 var(--sel-ink);
+}
+
+/* ── the voice's sound ── */
+.je-sound {
+  width: 290px;
+  flex: none;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px solid #2c281f;
+  border-radius: 8px;
+  background: #161410;
+}
+.je-sound h4 {
+  flex: none;
+  height: 22px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+.je-sound h4 > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .jam .je-sound h4 .jam-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.je-sound .vsd-group {
+  gap: 2px;
+}
+.je-sound .vsd-knobs {
+  gap: 0;
+  padding: 3px 0;
+}
+.je-sound .knob-dial {
+  width: 30px;
+  height: 30px;
+  padding: 3px;
+}
+.je-sound .knob-cap i {
+  height: 8px;
+}
+.je-sound .knob span {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.je-srow {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.app .jam .je-srow .jam-key {
+  flex: 1 1 0;
+  height: 26px;
+  padding: 0 2px;
+}
+.app .jam .je-srow .jam-key:disabled {
+  opacity: 0.35;
+}
+
+/* ── the piano roll ── */
+.je-roll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.je-roll-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 3px;
+}
+.je-bar {
+  position: relative;
+  border-radius: 3px;
+  background: #14120e;
+}
+.je-bar.x {
+  flex: none;
+  height: 7px;
+  margin-right: 10px;
+}
+.je-bar.y {
+  flex: none;
+  width: 7px;
+}
+.je-bar > div {
+  position: absolute;
+  border-radius: 3px;
+  background: #4a443a;
+  cursor: grab;
+  touch-action: none;
+}
+.je-bar.x > div {
+  top: 0;
+  bottom: 0;
+  min-width: 16px;
+}
+.je-bar.y > div {
+  left: 0;
+  right: 0;
+  min-height: 16px;
+}
+.jam canvas.je-velroll {
+  flex: none;
+  display: block;
+  width: calc(100% - 10px);
+  height: 54px;
+  border-top: 1px solid #2c281f;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+@media (max-width: 1365px) {
+  .je-tb {
+    gap: 3px;
+  }
+  .app .jam .je-tb .jam-key {
+    padding: 0 6px;
+  }
+  .app .jam .je-tb .jam-key.je-sq {
+    width: 23px;
+    padding: 0;
+  }
+  .je-tb .dm-ic {
+    display: none;
+  }
+  .je-tb .je-seg .dm-ic {
+    display: none;
+  }
+  .je-sep {
+    margin: 0 1px;
+  }
+  .je-head {
+    width: 130px;
+  }
+  .je-sound {
+    width: 262px;
+  }
+  .je-vel {
+    height: 40px;
+  }
+  .jam canvas.je-velroll {
+    height: 40px;
+  }
+  .je-line.je-nums {
+    height: 18px;
+  }
+  .je-grid {
+    gap: 2px;
+  }
+  .je-steps > .bar {
+    margin-left: 6px;
+  }
+}
+
+/* The small roll scrolls too: a thin bar over its right edge. */
+.jam-roll > .je-bar.y.ov {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  width: 5px;
+  background: none;
+}
+.jam-roll > .je-bar.y.ov > div {
+  background: #6b6354;
+  opacity: 0.6;
+}
+
+.je-tb .jam-cap {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* SOFT · MED · HARD of the drum machine: a dot of the level's colour (the same as on the steps). */
+.vel-keys {
+  display: flex;
+  gap: 1px;
+}
+.app .jam .vel-keys .vel-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 28px;
+  border-radius: 0;
+}
+.app .jam .vel-keys .vel-key:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.app .jam .vel-keys .vel-key:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.vel-key i {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+/* A velocity lane under the small roll too. */
+.jam-roll-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jam canvas.jam-velroll {
+  flex: none;
+  display: block;
+  width: 100%;
+  height: 30px;
+  border-top: 1px solid #2c281f;
+  cursor: ns-resize;
+  touch-action: none;
 }

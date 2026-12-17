@@ -25,7 +25,8 @@ export const TRACKS: { id: TrackId; label: string; sound: SoundId; mono: boolean
 export const BARS = [1, 2, 4, 8, 16] as const
 export type Bars = (typeof BARS)[number]
 /** Grid for recording and for notes drawn on the roll, in beats (0 = free). */
-export const QUANTS = [0, 0.25, 0.5] as const
+/** Free, 1/32, 1/16, 1/8 and 1/4 (in beats): the grid notes are drawn on and playing snaps to. */
+export const QUANTS = [0, 0.125, 0.25, 0.5, 1] as const
 export type Quant = (typeof QUANTS)[number]
 /** Rows the compact roll shows from the track's base note. */
 export const ROLL_SPAN = 24
@@ -50,6 +51,8 @@ export interface InstrumentState {
   tracks: Record<TrackId, TrackState>
   active: TrackId
   quant: Quant
+  /** How far a played note goes toward the grid, 0..1 (the AMOUNT %): 1 = onto it, 0.5 = half-way, 0 = as played. */
+  quantAmt: number
   /** Name of the MIDI device that plays the instruments (its notes no longer trigger mapped actions). */
   device: string | null
   /** Notes held now on the active track (for the keys beside the roll). */
@@ -61,6 +64,7 @@ const MAX_VOICES = 32
 const MIN_LENGTH = 1 / 16
 const BEND_CENTS = 200
 const MOD_CENTS = 30
+const UNDO_MAX = 50
 
 const fresh = (): TrackState => ({ notes: [], bars: 1, mute: false, level: 1, oct: 0 })
 
@@ -114,6 +118,8 @@ class Instrument extends Store<InstrumentState> {
   private sustained = new Set<number>()
   private sustain = false
   private voices = new Set<Voice>()
+  /** What each change to a track's loop replaced, the last on top (UNDO, up to UNDO_MAX). */
+  private history: Record<TrackId, { notes: Note[]; bars: Bars }[]> = { bass: [], organ: [], lead: [] }
   /** A note just recorded is already sounding live: its first pass is not played again. */
   private skip = new WeakMap<Note, number>()
   readonly sink: MidiSink = { device: null, message: null, allOff: null }
@@ -125,6 +131,7 @@ class Instrument extends Store<InstrumentState> {
       tracks,
       active: TRACKS.some((t) => t.id === s.active) ? (s.active as TrackId) : 'bass',
       quant: QUANTS.includes(s.quant as Quant) ? (s.quant as Quant) : 0.25,
+      quantAmt: typeof s.quantAmt === 'number' && Number.isFinite(s.quantAmt) ? clamp(s.quantAmt, 0, 1) : 1,
       device: typeof s.device === 'string' ? s.device : null,
       held: [],
     })
@@ -222,11 +229,13 @@ class Instrument extends Store<InstrumentState> {
     const t = this.state.tracks[id]
     const loop = t.bars * 4
     const q = this.state.quant
-    const start = q ? Math.round(from / q) * q : from
-    const length = clamp(q ? Math.max(q, Math.round((to - from) / q) * q) : to - from, MIN_LENGTH, loop)
+    const amt = this.state.quantAmt
+    const start = q ? from + (Math.round(from / q) * q - from) * amt : from
+    const length = clamp(q ? to - from + (Math.max(q, Math.round((to - from) / q) * q) - (to - from)) * amt : to - from, MIN_LENGTH, loop)
     const note: Note = { beat: ((start % loop) + loop) % loop, length, pitch, vel }
     // If quantize moved it later than now, its first pass would sound twice: skip that one.
     this.skip.set(note, start)
+    this.checkpoint(id)
     this.setTrack(id, { notes: [...t.notes, note] })
   }
 
@@ -323,6 +332,11 @@ class Instrument extends Store<InstrumentState> {
     this.persist()
   }
 
+  setQuantAmt(quantAmt: number): void {
+    this.set({ quantAmt: clamp(Math.round(quantAmt * 100) / 100, 0, 1) })
+    this.persist()
+  }
+
   setOct(oct: number): void {
     this.allOff()
     this.setTrack(this.state.active, { oct: clamp(oct, -3, 3) })
@@ -335,6 +349,8 @@ class Instrument extends Store<InstrumentState> {
     const loop = bars * 4
     let notes = t.notes.filter((n) => n.beat < was)
     // A longer loop starts as copies of the one there.
+    if (bars === t.bars) return
+    this.checkpoint(id)
     if (loop > was) for (let k = 1; k * was < loop; k++) notes = notes.concat(t.notes.filter((n) => n.beat < was).map((n) => ({ ...n, beat: n.beat + k * was })))
     else notes = notes.filter((n) => n.beat < loop)
     this.setTrack(id, { bars, notes })
@@ -362,34 +378,55 @@ class Instrument extends Store<InstrumentState> {
     const low = kept.reduce((m, n) => Math.min(m, n.pitch), 127)
     const oct = kept.length ? clamp(Math.floor((low - this.spec(id).base) / 12), -3, 3) : this.state.tracks[id].oct
     if (id === this.state.active) this.allOff()
+    this.checkpoint(id)
     this.setTrack(id, { notes: kept, bars, oct })
   }
 
   clear(): void {
+    if (!this.state.tracks[this.state.active].notes.length) return
+    this.checkpoint()
     this.setTrack(this.state.active, { notes: [] })
   }
 
-  addNote(note: Note): number {
+  /** Before a change by hand: what UNDO goes back to. */
+  checkpoint(id: TrackId = this.state.active): void {
+    const { notes, bars } = this.state.tracks[id]
+    const h = this.history[id]
+    h.push({ notes, bars })
+    if (h.length > UNDO_MAX) h.shift()
+  }
+
+  get canUndo(): boolean {
+    return this.history[this.state.active].length > 0
+  }
+
+  undo(): void {
+    const id = this.state.active
+    const back = this.history[id].pop()
+    if (back) this.setTrack(id, back)
+  }
+
+  addNote(note: Note): void {
     const t = this.state.tracks[this.state.active]
     this.setTrack(this.state.active, { notes: [...t.notes, note] })
-    return t.notes.length
   }
 
-  updateNote(i: number, change: Partial<Note>): void {
+  /**
+   * The active track's notes replaced (no UNDO step of its own: see checkpoint). Each is kept inside the
+   * loop; one that needs no change stays the same object. Returns them in the order given.
+   */
+  replaceNotes(notes: Note[]): Note[] {
     const t = this.state.tracks[this.state.active]
-    if (!t.notes[i]) return
-    const notes = t.notes.slice()
-    const n = { ...notes[i], ...change }
-    n.beat = clamp(n.beat, 0, t.bars * 4 - MIN_LENGTH)
-    n.length = clamp(n.length, MIN_LENGTH, t.bars * 4)
-    n.pitch = clamp(Math.round(n.pitch), 0, 127)
-    notes[i] = n
-    this.setTrack(this.state.active, { notes })
-  }
-
-  removeNote(i: number): void {
-    const t = this.state.tracks[this.state.active]
-    this.setTrack(this.state.active, { notes: t.notes.filter((_, k) => k !== i) })
+    const loop = t.bars * 4
+    const clean = notes.map((n) => {
+      const beat = clamp(n.beat, 0, loop - MIN_LENGTH)
+      const length = clamp(n.length, MIN_LENGTH, loop)
+      const pitch = clamp(Math.round(n.pitch), 0, 127)
+      const vel = clamp(n.vel, 0.05, 1)
+      return beat === n.beat && length === n.length && pitch === n.pitch && vel === n.vel ? n : { beat, length, pitch, vel }
+    })
+    this.setTrack(this.state.active, { notes: clean })
+    return clean
   }
 
   /** Where the active track's loop is now, in beats (for the roll's playhead), or null when stopped. */
@@ -408,6 +445,7 @@ class Instrument extends Store<InstrumentState> {
 
   restore(s: Partial<ReturnType<Instrument['snapshot']>>): void {
     this.allOff()
+    this.history = { bass: [], organ: [], lead: [] }
     const tracks = Object.fromEntries(TRACKS.map(({ id }) => [id, cleanTrack(s.tracks?.[id], fresh())])) as Record<TrackId, TrackState>
     this.set({
       tracks,
@@ -432,9 +470,9 @@ class Instrument extends Store<InstrumentState> {
   }
 
   private persist(): void {
-    const { tracks, active, quant, device } = this.state
+    const { tracks, active, quant, quantAmt, device } = this.state
     try {
-      localStorage.setItem(LS, JSON.stringify({ tracks, active, quant, device }))
+      localStorage.setItem(LS, JSON.stringify({ tracks, active, quant, quantAmt, device }))
     } catch {
       /* not remembered */
     }

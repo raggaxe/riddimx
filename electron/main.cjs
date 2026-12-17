@@ -278,6 +278,9 @@ app.whenReady().then(async () => {
     },
   })
 
+  // A pinch on the trackpad reaches the page as a wheel with ⌘/Ctrl (the piano roll zooms with it), not as page zoom.
+  win.webContents.setVisualZoomLevelLimits(1, 1)
+
   // ⌘+ / ⌘− / ⌘0: the page's Settings own the interface size (instead of the menu's zoom).
   win.webContents.on('before-input-event', (event, input) => {
     if (input.type !== 'keyDown' || !(input.meta || input.control) || input.alt) return

@@ -139,16 +139,17 @@ function savedMode(): UiMode {
 }
 
 /** The centre of the stage shows one page at a time: the mixer, the Dub Box, the effects, the deck DUB echo or the tape echo. */
-export type Centre = 'mixer' | 'dub' | 'jam' | 'fx' | 'echo' | 'tape' | 'mic'
+export type Centre = 'mixer' | 'dub' | 'jam' | 'echo' | 'tape' | 'mic'
 const LS_CENTRE = 'vx_centre'
-/** Centre pages shown in Simple mode: the mixer, the Dub Box (FIRE) and each deck's effect. */
-export const SIMPLE_CENTRES: Centre[] = ['mixer', 'dub', 'fx']
+/** Centre pages shown in Simple mode: the mixer and the Dub Box (FIRE). */
+export const SIMPLE_CENTRES: Centre[] = ['mixer', 'dub']
 function savedCentre(): Centre {
   try {
     // ?centre=dub opens that page (handy for links and screenshots).
     const c = new URLSearchParams(location.search).get('centre') ?? localStorage.getItem(LS_CENTRE)
     // DECK DUB is now on the DUB page (SETTINGS › DUB) and TAPE opens from each deck's THROW gear.
-    return c === 'dub' || c === 'jam' || c === 'fx' || c === 'mic' ? c : c === 'echo' ? 'dub' : c === 'aux' ? 'fx' : 'mixer'
+    // The FX page is gone (the deck has its own FX row and the stem mixer tab has the AUX effects): an old 'fx' opens the mixer.
+    return c === 'dub' || c === 'jam' || c === 'mic' ? c : c === 'echo' ? 'dub' : 'mixer'
   } catch {
     return 'mixer'
   }

@@ -1,21 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { ui } from '../ui'
-import { Knob } from './Knob'
 import { SoundChoices, type FireKey } from './DubSoundMenu'
 import { EchoUnit } from './Rack'
 import { VoicePanel } from './VoicePanel'
-import { deckA, deckB, type Deck } from '../engine/deck'
 import { DUB_PRESET_DRAG, dubBox, FACTORY } from '../engine/dubbox'
 import { aiFire } from '../engine/aifire'
-import { outboard } from '../engine/outboard'
-import { FX, type FxType } from '../engine/fx'
-import { AUX_FX, plugin } from '../engine/plugin'
-import { STEMS, type Stem } from '../engine/stems'
-
-const pct = (v: number): string => Math.round(v * 100) + '%'
-
-const FX_LABEL: Record<FxType, string> = { echo: 'ECHO', reverb: 'REVERB', flanger: 'FLANGE', wah: 'WAH' }
 
 /** What kind of sound a Dub Box preset is, for the colour of its pad. */
 function soundKind(name: string): string {
@@ -173,324 +163,26 @@ export function AiFireKey({ icon }: { icon?: boolean } = {}) {
   )
 }
 
-/** One deck's own effect: the effect, on / off, how much, and THROW into the tape echo. */
-function DeckFx({ deck }: { deck: Deck }) {
-  const s = useStore(deck)
-  const o = useStore(outboard)
-  const name = deck.name as 'A' | 'B'
-  return (
-    <section className={'cp-sec cp-deckfx ' + name.toLowerCase()} aria-label={'Deck ' + name + ' effect'}>
-      <div className="cp-row">
-        <span className="cp-tag">{name}</span>
-        <span className="cp-lab" style={{ flex: 1 }}>
-          Deck effect
-        </span>
-        <button
-          className={'cp-b' + (s.fxOn ? ' on' : '')}
-          aria-pressed={s.fxOn}
-          disabled={!deck.canFx}
-          onClick={() => deck.toggleFx()}
-          title={deck.canFx ? 'Effect on / off' : 'Effects work on files, and on YouTube clips in the desktop app'}
-        >
-          {s.fxOn ? 'ON' : 'OFF'}
-        </button>
-      </div>
-      <div className="cp-fxpick" role="radiogroup" aria-label={'Deck ' + name + ' effect type'}>
-        {FX.map((fx) => (
-          <button
-            key={fx}
-            role="radio"
-            aria-checked={s.fx === fx}
-            className={s.fx === fx ? 'on' : ''}
-            disabled={!deck.canFx}
-            onClick={() => deck.setFx(fx)}
-            title={fx === 'flanger' ? 'Flanger' : undefined}
-          >
-            {FX_LABEL[fx]}
-          </button>
-        ))}
-      </div>
-      <div className="cp-row">
-        <Knob label="AMOUNT" value={s.fxAmount} min={0} max={1} reset={0.5} format={pct} onChange={(v) => deck.setFxAmount(v)} />
-        <span style={{ flex: 1 }} />
-        <Hold
-          className="cp-b cp-throw"
-          on={o.throwing[name]}
-          label="THROW"
-          title={
-            o.throwMode === 'bar'
-              ? 'THROW into the tape echo: the music drops out, its last beat rings, it comes back on the next bar'
-              : 'THROW into the tape echo while held'
-          }
-          press={(down) => outboard.throwPress(name, down)}
-        />
-      </div>
-    </section>
-  )
-}
-
-/** FX page: each deck's effect and THROW and, in Pro, the two AUX effects fed by the stems. */
-export function FxPage() {
-  return <EffectsPage part="fx" />
-}
-
 /** TAPE page: the tape echo on the master. */
 export function TapePage() {
   return <EffectsPage part="tape" />
 }
 
-/** The effects, split over pages so none of them has to scroll. */
-function EffectsPage({ part }: { part: 'fx' | 'tape' }) {
-  const pro = useStore(ui).mode === 'pro'
+/** The tape echo, on its own page. */
+function EffectsPage({ part }: { part: 'tape' }) {
   return (
     <div className={'cp cp-fx cp-part-' + part}>
-      {part === 'fx' && (
-        <div className="cp-two">
-          <DeckFx deck={deckA} />
-          <DeckFx deck={deckB} />
+      <section className="cp-sec cp-tape" aria-label="Tape echo">
+        <div className="cp-row cp-ghead">
+          <span className="cp-grp">TAPE ECHO</span>
+          <span className="cp-note">on the master</span>
+          <span style={{ flex: 1 }} />
+          <button className="cp-b cp-more" onClick={() => ui.open('echo')} title="Every tape echo setting (Dub FX tab)" aria-label="All tape echo settings">
+            ⋯
+          </button>
         </div>
-      )}
-      {part === 'fx' && pro && <AuxBands />}
-      {part === 'tape' && (
-        <section className="cp-sec cp-tape" aria-label="Tape echo">
-          <div className="cp-row cp-ghead">
-            <span className="cp-grp">TAPE ECHO</span>
-            <span className="cp-note">on the master</span>
-            <span style={{ flex: 1 }} />
-            <button className="cp-b cp-more" onClick={() => ui.open('echo')} title="Every tape echo setting (Dub FX tab)" aria-label="All tape echo settings">
-              ⋯
-            </button>
-          </div>
-          <EchoUnit />
-        </section>
-      )}
-    </div>
-  )
-}
-
-const STEM_SHORT: Record<Stem, string> = { vocal: 'VOC', instr: 'INST', bass: 'BASS', kick: 'KICK', hat: 'HATS' }
-
-/**
- * The two AUX effects of the FX page. Each band: the effect and CLEAR on top, then one row of knobs —
- * the effect's two settings, its return LEVEL, and how much of each stem of deck A and deck B is sent
- * into it (after the deck's fader).
- */
-function AuxBands() {
-  const p = useStore(plugin)
-  return (
-    <>
-      {p.aux.slice(0, 2).map((aux, i) => {
-        const fx = AUX_FX.find((f) => f.id === aux.fx)!
-        const sending = (['A', 'B'] as const).some((d) => STEMS.some((st) => p.send[i][d][st] > 0))
-        return (
-          <section key={i} className={'cp-sec cp-auxband' + (sending ? ' on' : '')} aria-label={'AUX ' + (i + 1)}>
-            <div className="cp-row">
-              <span className="cp-tag">AUX {i + 1}</span>
-              <div className="cp-seg" role="radiogroup" aria-label={'AUX ' + (i + 1) + ' effect'}>
-                {AUX_FX.map((f) => (
-                  <button
-                    key={f.id}
-                    role="radio"
-                    aria-checked={aux.fx === f.id}
-                    className={aux.fx === f.id ? 'on' : ''}
-                    title={f.hint}
-                    onClick={() => plugin.updateAux(i, { fx: f.id })}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-              <span style={{ flex: 1 }} />
-              <button
-                className="cp-b"
-                disabled={!sending}
-                onClick={() => plugin.clearSends(i)}
-                title="Every send of this AUX back to zero"
-              >
-                CLEAR
-              </button>
-            </div>
-            <div className="cp-auxknobs">
-              <div className="cp-auxgroup">
-                <Knob
-                  label={fx.a}
-                  value={aux.a}
-                  min={0}
-                  max={1}
-                  reset={0.5}
-                  format={pct}
-                  onChange={(v) => plugin.updateAux(i, { a: v })}
-                />
-                <Knob
-                  label={fx.b}
-                  value={aux.b}
-                  min={0}
-                  max={1}
-                  reset={0.5}
-                  format={pct}
-                  onChange={(v) => plugin.updateAux(i, { b: v })}
-                />
-                <Knob
-                  label="LEVEL"
-                  value={aux.ret}
-                  min={0}
-                  max={1}
-                  reset={0.7}
-                  format={pct}
-                  onChange={(v) => plugin.updateAux(i, { ret: v })}
-                />
-              </div>
-              {(['A', 'B'] as const).map((d) => (
-                <div
-                  key={d}
-                  className={'cp-auxgroup sends ' + d.toLowerCase()}
-                  title={'Stems of deck ' + d + ' sent into AUX ' + (i + 1)}
-                >
-                  <em>{d}</em>
-                  {STEMS.map((st) => (
-                    <Knob
-                      key={st}
-                      label={STEM_SHORT[st]}
-                      value={p.send[i][d][st]}
-                      min={0}
-                      max={1}
-                      reset={0}
-                      format={pct}
-                      onChange={(v) => plugin.setSend(i, d, st, v)}
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-          </section>
-        )
-      })}
-    </>
-  )
-}
-
-/**
- * One side of the FX page (deck A on the left of the master, deck B on the right): the deck's own
- * effect and THROW, then — in Pro — how much of each of its stems goes into AUX 1 and AUX 2. The AUX
- * effects themselves are shared by both decks: their "⋯" opens the FX tab below, where they are set.
- */
-export function FxSide({ deck }: { deck: Deck }) {
-  const p = useStore(plugin)
-  const pro = useStore(ui).mode === 'pro'
-  const d = deck.name as 'A' | 'B'
-  return (
-    <div className={'cp cp-fxside ' + d.toLowerCase()}>
-      <DeckFx deck={deck} />
-      {pro &&
-        p.aux.slice(0, 2).map((aux, i) => {
-          const fx = AUX_FX.find((f) => f.id === aux.fx)!
-          return (
-            <section key={i} className="cp-sec cp-sendrow" aria-label={'Deck ' + d + ' stems into AUX ' + (i + 1)}>
-              <div className="cp-row">
-                <span className="cp-lab">
-                  AUX {i + 1} · {fx.label}
-                </span>
-                <span style={{ flex: 1 }} />
-                <button
-                  className="mx-sec-more"
-                  onClick={() => ui.open('plugin')}
-                  aria-label={'AUX ' + (i + 1) + ' effect and settings (Stem mixer tab, below)'}
-                  title={'AUX ' + (i + 1) + ': effect, its settings and LEVEL (Stem mixer tab, below)'}
-                >
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                    <circle cx="3" cy="8" r="1.6" fill="currentColor" />
-                    <circle cx="8" cy="8" r="1.6" fill="currentColor" />
-                    <circle cx="13" cy="8" r="1.6" fill="currentColor" />
-                  </svg>
-                </button>
-              </div>
-              <div className="cp-sendknobs">
-                {STEMS.map((st) => (
-                  <Knob
-                    key={st}
-                    label={STEM_SHORT[st]}
-                    value={p.send[i][d][st]}
-                    min={0}
-                    max={1}
-                    reset={0}
-                    format={pct}
-                    onChange={(v) => plugin.setSend(i, d, st, v)}
-                  />
-                ))}
-              </div>
-            </section>
-          )
-        })}
-    </div>
-  )
-}
-
-/**
- * The shared AUX effects, in the middle of the FX page: each AUX's effect, its two settings and its
- * return LEVEL. They are one set for both decks, so they sit once, between A and B.
- */
-export function AuxStrip() {
-  const p = useStore(plugin)
-  return (
-    <div className="cp cp-auxstrip">
-      {p.aux.slice(0, 2).map((aux, i) => {
-        const fx = AUX_FX.find((f) => f.id === aux.fx)!
-        return (
-          <section key={i} className="cp-sec cp-auxcol" aria-label={'AUX ' + (i + 1)}>
-            <div className="cp-seg" role="radiogroup" aria-label={'AUX ' + (i + 1) + ' effect'} title={'AUX ' + (i + 1)}>
-              {AUX_FX.map((f) => (
-                <button
-                  key={f.id}
-                  role="radio"
-                  aria-checked={aux.fx === f.id}
-                  className={aux.fx === f.id ? 'on' : ''}
-                  title={f.hint}
-                  onClick={() => plugin.updateAux(i, { fx: f.id })}
-                >
-                  {f.label.slice(0, 3)}
-                </button>
-              ))}
-            </div>
-            <div className="cp-auxknobs2">
-              <Knob
-                label={fx.a}
-                value={aux.a}
-                min={0}
-                max={1}
-                reset={0.5}
-                format={pct}
-                onChange={(v) => plugin.updateAux(i, { a: v })}
-              />
-              <Knob
-                label={fx.b}
-                value={aux.b}
-                min={0}
-                max={1}
-                reset={0.5}
-                format={pct}
-                onChange={(v) => plugin.updateAux(i, { b: v })}
-              />
-              <Knob
-                label="LEVEL"
-                value={aux.ret}
-                min={0}
-                max={1}
-                reset={0.7}
-                format={pct}
-                onChange={(v) => plugin.updateAux(i, { ret: v })}
-              />
-            </div>
-            <button
-              className="cp-b"
-              disabled={!p.send[i]}
-              onClick={() => plugin.clearSends(i)}
-              title="Every send of this AUX back to zero"
-            >
-              CLEAR
-            </button>
-          </section>
-        )
-      })}
+        <EchoUnit />
+      </section>
     </div>
   )
 }

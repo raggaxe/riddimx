@@ -21,7 +21,7 @@ import { DubBoxPanel } from './components/DubBoxPanel'
 import { SamplerPanel } from './components/SamplerPanel'
 import { TrackView } from './components/TrackView'
 import { TopBar } from './components/TopBar'
-import { RollPanel } from './components/PianoRoll'
+import { JamEditor } from './components/JamEditor'
 import { GuestPanel } from './components/GuestPanel'
 import { VoiceTab } from './components/VoiceTab'
 import { Toaster } from './components/Toaster'
@@ -106,8 +106,8 @@ export function App() {
           {tabButton('master', 'Master')}
           {tabButton('spotify', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'Download')}
-          {/* The JAM's piano roll, large: shown while JAM is open (or the tab is). */}
-          {!simple && (centre === 'jam' || tab === 'roll') && tabButton('roll', 'Piano Roll')}
+          {/* The JAM's editors (drum grid and piano roll): shown while JAM is open (or the tab is). */}
+          {!simple && (centre === 'jam' || tab === 'roll') && tabButton('roll', 'Jam')}
           {/* The open tab's own tools (search, add files…) sit here, on the tab row, not on a row of their own. */}
           <div className="tab-tools" id="tab-tools" />
         </nav>
@@ -121,7 +121,7 @@ export function App() {
           {tab === 'master' && <MasterPanel />}
           {tab === 'spotify' && shownTab('spotify') && <SpotifyPanel />}
           {tab === 'download' && shownTab('download') && <DownloadPanel />}
-          {tab === 'roll' && <RollPanel />}
+          {tab === 'roll' && <JamEditor />}
         </div>
       </section>
       <SettingsModal />

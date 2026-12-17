@@ -6,7 +6,8 @@ import { eachStep, scheduler } from './scheduler'
 /**
  * Click on every beat of the JAM clock (higher on the one of the bar). First user of the scheduler and
  * the way to hear that the clock sits on the deck's grid. Plays to the headphones only by default, so
- * the dance never hears it; MASTER sends it to the speakers too.
+ * the dance never hears it; MASTER sends it to the speakers too. With no headphone output set up there
+ * is nowhere private to play it, so it goes to the speakers (the DJ asked for a click and would hear nothing).
  */
 export interface MetronomeState {
   on: boolean
@@ -30,6 +31,7 @@ class Metronome extends Store<MetronomeState> {
     this.out.connect(this.phones).connect(mixer.cueBus)
     this.out.connect(this.master).connect(mixer.masterGain)
     this.apply()
+    mixer.subscribe(() => this.apply()) // headphones set up or taken away: the route follows
     scheduler.add((from, to, timeOf) => {
       if (!this.state.on) return
       eachStep(from, to, 1, timeOf, (beat, when) => this.click(beat, when))
@@ -61,7 +63,7 @@ class Metronome extends Store<MetronomeState> {
     const now = mixer.ctx.currentTime
     this.out.gain.setTargetAtTime(this.state.on ? this.state.level * 0.5 : 0, now, 0.01)
     this.phones.gain.setTargetAtTime(1, now, 0.01)
-    this.master.gain.setTargetAtTime(this.state.toMaster ? 1 : 0, now, 0.01)
+    this.master.gain.setTargetAtTime(this.state.toMaster || !mixer.get().hpDevice ? 1 : 0, now, 0.01)
   }
 
   private click(beat: number, when: number): void {
