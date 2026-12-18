@@ -9,6 +9,7 @@ export interface RowMenuItem {
   /** Asked on a second press before it runs (what is about to be lost). */
   confirm?: string
   hint?: string
+  icon?: React.ReactNode
 }
 
 /**
@@ -50,6 +51,7 @@ export function RowMenu({ anchor, items, onClose }: { anchor: DOMRect; items: Ro
     }
   }, [onClose])
 
+  const iconed = items.some((x) => x.icon)
   return createPortal(
     <div ref={box} className="rowmenu" role="menu" style={at ?? { left: -999, top: -999 }}>
       {items.map((item, i) => (
@@ -65,6 +67,7 @@ export function RowMenu({ anchor, items, onClose }: { anchor: DOMRect; items: Ro
             item.run()
           }}
         >
+          {item.icon ?? (iconed && <i className="rowmenu-gap" aria-hidden="true" />)}
           {asking === i ? item.confirm : item.label}
         </button>
       ))}

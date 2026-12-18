@@ -16,6 +16,9 @@ import { DragField, typedNumber } from './DragField'
 import { SoundEditor } from './SoundEditor'
 import { DropSend, type DropTarget } from './DropSend'
 import { DROP_DRAG } from './SoundLibrary'
+import { Tag, type IconName } from './icons'
+
+const STYLE_ICON: Record<string, IconName> = { mc: 'mic', dub: 'echo', gigante: 'giant', megafone: 'megaphone', radio: 'radio', limpo: 'drop' }
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -498,7 +501,7 @@ export function DropsPanel() {
                 }}
                 title="CREATE: type it, record it or cut it from a track. A new drop: the one in the editor stays as it is"
               >
-                CREATE
+                <Tag icon="plus">CREATE</Tag>
               </button>
               <button
                 role="radio"
@@ -511,7 +514,7 @@ export function DropsPanel() {
                 }}
                 title="EDIT: the start, end and level of the drop on the desk"
               >
-                EDIT
+                <Tag icon="draw">EDIT</Tag>
               </button>
             </div>
           </ColumnHead>
@@ -547,7 +550,7 @@ export function DropsPanel() {
                 CUE
               </button>
               <button className={'sed-key' + (listen ? ' on' : '')} aria-pressed={listen} onClick={() => setListen(!listen)} title="Hear the drop again after every change (in the headphones)">
-                AUTO CUE
+                <Tag icon="loop">AUTO</Tag>
               </button>
             </SoundEditor>
           ) : (
@@ -557,7 +560,7 @@ export function DropsPanel() {
               [
                 ['mac', 'TYPE', ICONS.type, 'Type it and a Mac voice says it'],
                 ['mic', 'RECORD', ICONS.record, 'Say it on your microphone'],
-                ['track', 'FROM A TRACK', ICONS.track, 'Cut a phrase from a track (a deck, the library or a file)'],
+                ['track', 'TRACK', ICONS.track, 'Cut a phrase from a track (a deck, the library or a file)'],
               ] as const
             ).map(([id, label, mark, hint]) => (
               <button
@@ -644,7 +647,7 @@ export function DropsPanel() {
             )}
             {source === 'mic' && (
               <button className={'dro-key dro-make' + (recording ? ' on' : '')} onClick={() => void record()} aria-pressed={recording}>
-                {recording ? '■ STOP' : '● REC'}
+                <Tag icon={recording ? 'stop' : 'rec'}>{recording ? 'STOP' : 'REC'}</Tag>
               </button>
             )}
             <button className="dro-key dro-play" disabled={!out} onClick={listenKey} title={cueTitle}>
@@ -660,7 +663,7 @@ export function DropsPanel() {
               onClick={() => setListen(!listen)}
               title="Hear the drop again after every change (in the headphones)"
             >
-              AUTO CUE
+              <Tag icon="loop">AUTO</Tag>
             </button>
           </div>
             </>
@@ -675,7 +678,7 @@ export function DropsPanel() {
               Folder
             </button>
             <button className="dro-key" onClick={fresh} title="An empty desk for a new drop (this one stays in the bank)">
-              + NEW
+              <Tag icon="plus">NEW</Tag>
             </button>
             <input
               ref={picker}
@@ -776,7 +779,7 @@ export function DropsPanel() {
           <div className="dro-bankkeys">
             <button className="dro-key" disabled={!out} onClick={() => void saveCopy()} title="Keep the drop on the desk as a second entry (every drop is already saved as you make it)">
               {ICONS.save}
-              SAVE COPY
+              COPY
             </button>
             <button
               className="dro-key"
@@ -785,7 +788,7 @@ export function DropsPanel() {
               title="Export as a WAV file"
             >
               {ICONS.wav}
-              EXPORT WAV
+              WAV
             </button>
           </div>
         </section>
@@ -804,7 +807,7 @@ export function DropsPanel() {
                     title={s.hint}
                     onClick={() => setOptions({ style: s.id, ...s.set })}
                   >
-                    {s.label.toUpperCase()}
+                    <Tag icon={STYLE_ICON[s.id]}>{s.label.length > 8 ? s.label.slice(0, 4).toUpperCase() : s.label.toUpperCase()}</Tag>
                   </button>
                 ))}
               </div>

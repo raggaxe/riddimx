@@ -4,6 +4,10 @@ import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
 import { Meter } from './Meter'
+import { Tag, type IconName } from './icons'
+
+const PRESET_ICON: Record<string, IconName> = { clean: 'drop', dub: 'echo', radio: 'radio', mega: 'megaphone' }
+const PRESET_SHORT: Record<string, string> = { mega: 'MEGA' }
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -117,7 +121,7 @@ export function VoicePanel() {
                 aria-pressed={preset === p.id}
                 onClick={() => mic.usePreset(p.id)}
               >
-                {p.label}
+                <Tag icon={PRESET_ICON[p.id]}>{PRESET_SHORT[p.id] ?? p.label}</Tag>
               </button>
             ))}
           </div>
@@ -131,7 +135,7 @@ export function VoicePanel() {
               {...hold}
               title="Hold: the voice goes fully into the echo (opens the mic). Let go and the repeats carry on"
             >
-              MIC THROW
+              <Tag icon="throw">THROW</Tag>
             </button>
             <select
               className="mic-time"

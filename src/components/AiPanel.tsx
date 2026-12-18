@@ -2,6 +2,7 @@ import { LYRICS_LANGS, LYRICS_ON, lyrics, type LyricsLang } from '../engine/lyri
 import { MODEL } from '../engine/ai/demucs'
 import { library } from '../library'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 /**
  * Ajustes › Letras e IA: the language the songs are sung in and the lyrics model (whisper, on this
@@ -53,7 +54,7 @@ export function AiPanel() {
               onClick={() => void lyrics.installModel()}
               title={'Downloads the lyrics model once (' + lyr.modelSizeMb + ' MB, from Hugging Face)'}
             >
-              {lyr.modelError ? 'TRY AGAIN' : 'INSTALL · ' + lyr.modelSizeMb + ' MB'}
+              <Tag icon="download">{lyr.modelError ? 'TRY AGAIN' : 'INSTALL · ' + lyr.modelSizeMb + ' MB'}</Tag>
             </button>
           )}
         </div>

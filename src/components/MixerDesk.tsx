@@ -8,6 +8,7 @@ import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { EnginePanel, GearIcon } from './EnginePanel'
 import { LufsReadout, MasterPanel } from './MasterPanel'
 import logo from '../assets/riddimx-x.svg'
+import { Tag } from './icons'
 
 /**
  * The MIXER page as one standard DJ mixer: DECK A · MASTER · DECK B as three framed channels, then
@@ -132,7 +133,7 @@ function MasterChannel() {
                 onClick={() => isolator.kill(b.key, !b.kill)}
                 title={'KILL: cuts the ' + b.label.toLowerCase() + ' of the whole mix (press again to bring it back)'}
               >
-                KILL
+                <Tag icon="kill">KILL</Tag>
               </button>
             </div>
           ))}
@@ -171,7 +172,7 @@ function MasterChannel() {
               onClick={() => mixer.setLoudMatch(!m.loudMatch)}
               title="AUTO LUFS: every track brought to the same loudness on its deck; a change while it plays glides over a few seconds"
             >
-              LUFS
+              <Tag icon="loud">LUFS</Tag>
             </button>
             <button
               ref={gear}

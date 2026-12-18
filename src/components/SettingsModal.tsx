@@ -11,15 +11,16 @@ import { MidiPanel } from './MidiPanel'
 import { SettingsPanel } from './SettingsPanel'
 import { PhonePanel } from './PhonePanel'
 import { remote } from '../remote'
+import { Tag, type IconName } from './icons'
 
-const ALL_PAGES: { id: SettingsPage; label: string; hint: string }[] = [
-  { id: 'geral', label: 'General', hint: 'Size, colours, jog and track' },
-  { id: 'decks', label: 'Decks', hint: 'DUB and ◀◀ Rewind buttons' },
-  { id: 'audio', label: 'Audio interface', hint: 'Master output, headphones, mic input' },
-  { id: 'midi', label: 'Controls', hint: 'MIDI controller, gamepad and keyboard' },
-  { id: 'celular', label: 'Phone', hint: 'The phone becomes a wireless controller' },
-  { id: 'contas', label: 'Accounts', hint: 'Spotify' },
-  { id: 'ia', label: 'AI', hint: 'AI stems' },
+const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string }[] = [
+  { id: 'geral', icon: 'gear', label: 'General', hint: 'Size, colours, jog and track' },
+  { id: 'decks', icon: 'disc', label: 'Decks', hint: 'DUB and ◀◀ Rewind buttons' },
+  { id: 'audio', icon: 'speaker', label: 'Audio', hint: 'Master output, headphones, mic input' },
+  { id: 'midi', icon: 'midi', label: 'Controls', hint: 'MIDI controller, gamepad and keyboard' },
+  { id: 'celular', icon: 'phone', label: 'Phone', hint: 'The phone becomes a wireless controller' },
+  { id: 'contas', icon: 'person', label: 'Accounts', hint: 'Spotify' },
+  { id: 'ia', icon: 'spark', label: 'AI', hint: 'AI stems' },
 ]
 // Accounts only holds Spotify: away while Spotify is.
 const PAGES = ALL_PAGES.filter((p) => p.id !== 'contas' || FEATURES.spotify)
@@ -64,7 +65,7 @@ export function SettingsModal() {
               onClick={() => ui.openSettings(p.id)}
             >
               <b>
-                {p.label}
+                <Tag icon={p.icon} size={14}>{p.label}</Tag>
                 {p.id === 'midi' && <i className={'dot' + (m.inputs.length ? ' on' : '')} />}
                 {p.id === 'celular' && phone.on && <i className={'dot' + (phone.clients ? ' on' : '')} />}
               </b>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { PAD_COLORS, PAD_PAGE, PLAY_MODES, anyPlaying, padLength, padName, sampler } from '../engine/sampler'
+import { PAD_COLORS, PAD_PAGE, PLAY_MODES, anyPlaying, padLength, padName, sampler, type PlayMode } from '../engine/sampler'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { CuePair } from './CueKeys'
@@ -9,6 +9,9 @@ import { padHold } from './padHold'
 import { Meter } from './Meter'
 import { PadEditor } from './PadEditor'
 import { PadGain } from './PadGain'
+import { Tag, type IconName } from './icons'
+
+const MODE_ICON: Record<PlayMode, IconName> = { latch: 'latch', touch: 'hold', loop: 'loop' }
 
 type View = 'pads' | 'drops'
 // Drops (jingles made with a voice) moved to the Voice tab, beside the live mic.
@@ -154,7 +157,7 @@ export function SamplerPanel() {
             <div className="sp-modekeys" role="radiogroup" aria-label="Playback mode">
               {PLAY_MODES.map((m) => (
                 <button key={m.id} role="radio" aria-checked={s.mode === m.id} className={'slb-key' + (s.mode === m.id ? ' on' : '')} onClick={() => sampler.setMode(m.id)} title={m.hint}>
-                  {m.label}
+                  <Tag icon={MODE_ICON[m.id]}>{m.label}</Tag>
                 </button>
               ))}
             </div>
@@ -239,7 +242,7 @@ export function SamplerPanel() {
               title={'CUE: hear the Sampler in the headphones' + (s.cueMode === 'only' ? ', off the floor' : ', and on the floor') + '. Needed to listen while browsing'}
             />
             <button className="btn small sp-stop" disabled={!anyPlaying(s)} onClick={() => sampler.stopAll()} title="Stop all pads (Esc)">
-              Stop
+              <Tag icon="stop">Stop</Tag>
             </button>
           </div>
           <PadEditor key={selected} index={selected} pad={s.pads[selected]} onPick={() => choose(selected)} />

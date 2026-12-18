@@ -3,6 +3,7 @@ import { mixer } from '../engine/mixer'
 import { mic } from '../engine/mic'
 import { useStore } from '../store'
 import { Knob } from './Knob'
+import { Tag } from './icons'
 
 /** The audio interface: where the sound goes (master, headphone) and where the microphone comes in. */
 export function AudioPanel() {
@@ -40,7 +41,7 @@ export function AudioPanel() {
             ))}
           </select>
           <button className="ap2-btn" onClick={() => mixer.testTone('master')} title="Three beeps on the master">
-            TEST
+            <Tag icon="loud">TEST</Tag>
           </button>
         </div>
       </section>
@@ -68,7 +69,7 @@ export function AudioPanel() {
               ))}
           </select>
           <button className="ap2-btn" disabled={!hpOn} onClick={() => mixer.testTone('phones')} title="Three beeps in the headphones">
-            TEST
+            <Tag icon="loud">TEST</Tag>
           </button>
           <div className={'ap2-knobs' + (hpOn ? '' : ' bypassed')}>
             <Knob label="VOLUME" value={m.hpVolume} min={0} max={1} reset={0.8} format={pct} onChange={(v) => mixer.setHeadphoneVolume(v)} />
@@ -124,7 +125,7 @@ export function AudioPanel() {
             onClick={() => void mixer.rescan()}
             title="Look for the interface again (after plugging it in)"
           >
-            REFRESH
+            <Tag icon="sync">REFRESH</Tag>
           </button>
           <button
             className="ap2-btn"
@@ -134,7 +135,7 @@ export function AudioPanel() {
             }}
             title="No sound after an update? Forget every audio setting and start clean on the system default"
           >
-            RESET AUDIO
+            <Tag icon="reset">RESET</Tag>
           </button>
         </div>
       </section>

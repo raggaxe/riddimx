@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { clamp } from '../store'
 import { DragField, typedNumber } from './DragField'
+import { Tag } from './icons'
 
 /** The shortest a cut sound can be, in seconds (the sampler's own limit). */
 const MIN_LENGTH = 0.05
@@ -212,19 +213,20 @@ export function SoundEditor({
       {extra}
       <div className="sed-acts">
         <button className="sed-key sed-play" disabled={!buffer} onClick={onPlay} title={playTitle}>
-          {playing ? '■ STOP' : '▶ PLAY'}
+          <Tag icon={playing ? 'stop' : 'play'}>{playing ? 'STOP' : 'PLAY'}</Tag>
         </button>
         <button
+          aria-label="Normalize"
           className={'sed-key' + (normalize ? ' on' : '')}
           aria-pressed={normalize}
           disabled={!buffer}
           onClick={() => onNormalize(!normalize)}
           title="NORMALIZE: what plays is brought to the level of the other sounds. Off: as loud as the sound itself"
         >
-          NORMALIZE
+          <Tag icon="normalize">NORM</Tag>
         </button>
         <button className="sed-key" disabled={whole} onClick={() => onTrim(0, length)} title="WHOLE SOUND: the start and end go back to the ends of the sound">
-          WHOLE SOUND
+          <Tag icon="whole">WHOLE</Tag>
         </button>
         <span className="sed-fill" />
         {children}

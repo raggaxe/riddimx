@@ -5,13 +5,16 @@ import { RowMenu, type RowMenuItem } from './RowMenu'
 import { clock } from '../engine/clock'
 import { jam } from '../engine/jam'
 import { BARS, QUANTS, TRACKS, instrument } from '../engine/instrument'
+import { patch } from '../engine/synth'
 import { readSmf, writeSmf, type SmfFile } from '../engine/smf'
 import { ImportList, PianoRoll, QUANT_LABEL, QUANT_TIP, rollKeys } from './PianoRoll'
 import { DrumEditor } from './DrumEditor'
-import { Icon } from './drumShared'
 import { DragField } from './DragField'
 import { ModeKeys } from './ModeKeys'
-import { jamEdit, MAX_ZOOM_Y } from './jamEdit'
+import { jamEdit, MAX_ZOOM_Y, MIN_ZOOM_Y } from './jamEdit'
+import { InstIcon } from './InstIcon'
+import { useInstSound } from './InstSound'
+import { Icon, Tag } from './icons'
 
 /** The tools over the big roll: DRAW / SELECT, edits, length, zoom, loop, quantize, octave. */
 function RollTools() {
@@ -68,7 +71,7 @@ function RollTools() {
         </button>
       </div>
       <button className="jam-key je-quantize" disabled={!t.notes.length} onClick={pick(quantizeItems)} title={`QUANTIZE: ${marked ? 'the marked notes' : 'every note of the loop'} go to the grid you pick, as far as AMOUNT says. Applies once; UNDO brings them back`}>
-        QUANTIZE ▾
+        <Tag icon="magnet">QUANT</Tag>
       </button>
       <span className="je-sep" />
       <div className="je-grp" role="group" aria-label="Length of the marked notes">
@@ -94,14 +97,14 @@ function RollTools() {
         <span className="je-zi" title="Zoom up and down (⌥ + wheel)">
           <Icon name="arry" size={13} />
         </span>
-        <button className="jam-key je-sq" disabled={zy <= 1} onClick={() => jamEdit.zoom('y', 1 / 1.5)} title="Zoom out up and down (⌥ + wheel)" aria-label="Zoom out vertically">
+        <button className="jam-key je-sq" disabled={zy <= MIN_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1 / 1.5)} title="Zoom out up and down (⌥ + wheel)" aria-label="Zoom out vertically">
           −
         </button>
         <button className="jam-key je-sq" disabled={zy >= MAX_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1.5)} title="Zoom in up and down (⌥ + wheel)" aria-label="Zoom in vertically">
           +
         </button>
         <button className="jam-key je-fit" onClick={() => jamEdit.fit()} title="FIT: the whole loop again, on the rows of the notes">
-          FIT
+          <Tag icon="whole">FIT</Tag>
         </button>
       </div>
       <span className="je-sep" />
@@ -151,8 +154,8 @@ function RollTools() {
         </button>
       </div>
       <span className="je-sep" />
-      <button className="jam-key je-clear" disabled={!t.notes.length} onClick={() => instrument.clear()} title={`Clear every note of ${spec.label} (UNDO brings them back)`}>
-        CLEAR
+      <button className="jam-key je-sq je-clear" aria-label="Clear" disabled={!t.notes.length} onClick={() => instrument.clear()} title={`Clear every note of ${spec.label} (UNDO brings them back)`}>
+        <Icon name="trash" size={14} />
       </button>
       {menu && <RowMenu anchor={menu.anchor} items={menu.items} onClose={() => setMenu(null)} />}
     </div>
@@ -160,7 +163,7 @@ function RollTools() {
 }
 
 /**
- * The bottom panel's JAM tab: DRUMS, BASS, ORGAN or LEAD on the tab row, its editor below. It follows the
+ * The bottom panel's JAM tab: DRUMS, BASS, KEYS or LEAD on the tab row, its editor below. It follows the
  * JAM page open in the centre (DRUMS or INSTRUMENT).
  */
 export function JamEditor() {
@@ -173,6 +176,7 @@ export function JamEditor() {
     if (page === 'drums') jamEdit.showDrums(true)
     else if (page === 'instrument') jamEdit.showDrums(false)
   }, [page])
+  const sound = useInstSound()
   const picker = useRef<HTMLInputElement>(null)
   const [loaded, setLoaded] = useState<{ file: SmfFile; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -210,7 +214,8 @@ export function JamEditor() {
           <div className="jam je-pick">
             <div className="je-picks" role="radiogroup" aria-label="Editor">
               <button role="radio" aria-checked={drumsOpen} className={'jam-key' + (drumsOpen ? ' on' : '')} onClick={() => jamEdit.showDrums(true)}>
-                DRUMS
+                <Icon name="drum" size={13} />
+              DRUMS
               </button>
               {TRACKS.map((t) => {
                 const on = !drumsOpen && s.active === t.id
@@ -224,7 +229,10 @@ export function JamEditor() {
                       instrument.setActive(t.id)
                       jamEdit.showDrums(false)
                     }}
+                    onContextMenu={(e) => sound.openMenu(e, t.id)}
+                    title={`${t.label}: ${patch(s.tracks[t.id].sound).label}. Right-click: change or edit the sound`}
                   >
+                    <InstIcon sound={s.tracks[t.id].sound} size={13} />
                     {t.label}
                   </button>
                 )
@@ -232,11 +240,14 @@ export function JamEditor() {
             </div>
             {!drumsOpen && (
               <div className="je-picks">
-                <button className="jam-key" onClick={() => picker.current?.click()} title="Open a .mid file and pick its parts for BASS, ORGAN and LEAD">
-                  IMPORT .MID
+                <button className="jam-key" onClick={(e) => sound.editSound(e.currentTarget, s.active)} title="The instrument, tune, attack, decay, EQ, filter, drive and pan of the one picked">
+                  <Tag icon="gear">SOUND</Tag>
                 </button>
-                <button className="jam-key" disabled={empty} onClick={exportMid} title="Save the three loops as a .mid file (one track each, at the JAM tempo)">
-                  EXPORT .MID
+                <button className="jam-key" aria-label="Import .mid" onClick={() => picker.current?.click()} title="Import: open a .mid file and pick its parts for BASS, KEYS and LEAD">
+                  <Tag icon="download">.MID</Tag>
+                </button>
+                <button className="jam-key" disabled={empty} aria-label="Export .mid" onClick={exportMid} title="Export: save the three loops as a .mid file (one track each, at the JAM tempo)">
+                  <Tag icon="upload">.MID</Tag>
                 </button>
               </div>
             )}
@@ -251,11 +262,12 @@ export function JamEditor() {
           <div className="je" tabIndex={-1} onKeyDown={rollKeys}>
             <div className="je-main">
               <RollTools />
-              <PianoRoll keysW={34} big />
+              <PianoRoll keysW={46} big />
             </div>
           </div>
         )}
       </div>
+      {sound.overlays}
       {error && (
         <div className="roll-error" role="alert">
           {error}

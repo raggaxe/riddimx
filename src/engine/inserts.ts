@@ -3,25 +3,42 @@
  * `input ─► … ─► output` box with a few named settings; the slot around it does the bypass. A WASM
  * processor (phase 8) will be one more kind here, with the same shape.
  */
-export type InsertKind = 'comp' | 'drive' | 'chorus' | 'delay' | 'spring'
+export type InsertKind = 'eq' | 'comp' | 'drive' | 'chorus' | 'delay' | 'spring'
 
 export interface ParamDef {
   id: string
   label: string
+  /** The label under a small knob, when the whole one does not fit. */
+  short?: string
   min: number
   max: number
   step: number
   unit: string
   value: number // default
+  /** Turned by ratio, as frequencies are heard. */
+  log?: boolean
 }
 
-export const INSERTS: { kind: InsertKind; label: string; hint: string; params: ParamDef[] }[] = [
+/** `main`: the two settings with a knob on the page; the panel has them all. */
+export const INSERTS: { kind: InsertKind; label: string; hint: string; main: [string, string]; params: ParamDef[] }[] = [
+  {
+    kind: 'eq',
+    label: 'EQ',
+    hint: 'Filters: takes out rumble (HPF) and hiss (LPF), and a band in the middle',
+    main: ['hpf', 'lpf'],
+    params: [
+      { id: 'hpf', label: 'HPF', min: 20, max: 1000, step: 1, unit: 'Hz', value: 20, log: true },
+      { id: 'lpf', label: 'LPF', min: 500, max: 20000, step: 10, unit: 'Hz', value: 20000, log: true },
+      { id: 'mid', label: 'MID', min: -12, max: 12, step: 0.5, unit: 'dB', value: 0 },
+    ],
+  },
   {
     kind: 'comp',
     label: 'COMP',
     hint: 'Compressor: evens out the level',
+    main: ['thresh', 'ratio'],
     params: [
-      { id: 'thresh', label: 'THRESH', min: -50, max: 0, step: 1, unit: 'dB', value: -24 },
+      { id: 'thresh', label: 'THRESH', short: 'THR', min: -50, max: 0, step: 1, unit: 'dB', value: -24 },
       { id: 'ratio', label: 'RATIO', min: 1, max: 20, step: 0.5, unit: ':1', value: 4 },
       { id: 'makeup', label: 'GAIN', min: 0, max: 18, step: 0.5, unit: 'dB', value: 6 },
     ],
@@ -30,6 +47,7 @@ export const INSERTS: { kind: InsertKind; label: string; hint: string; params: P
     kind: 'drive',
     label: 'DRIVE',
     hint: 'Overdrive: warm to dirty',
+    main: ['drive', 'tone'],
     params: [
       { id: 'drive', label: 'DRIVE', min: 0, max: 100, step: 1, unit: '%', value: 35 },
       { id: 'tone', label: 'TONE', min: 800, max: 8000, step: 50, unit: 'Hz', value: 3200 },
@@ -40,6 +58,7 @@ export const INSERTS: { kind: InsertKind; label: string; hint: string; params: P
     kind: 'chorus',
     label: 'CHORUS',
     hint: 'Chorus: a second voice gently out of tune',
+    main: ['mix', 'rate'],
     params: [
       { id: 'rate', label: 'RATE', min: 0.1, max: 6, step: 0.1, unit: 'Hz', value: 0.8 },
       { id: 'depth', label: 'DEPTH', min: 0, max: 100, step: 1, unit: '%', value: 50 },
@@ -50,6 +69,7 @@ export const INSERTS: { kind: InsertKind; label: string; hint: string; params: P
     kind: 'delay',
     label: 'DELAY',
     hint: 'Echo: time, repeats and how much of it',
+    main: ['mix', 'time'],
     params: [
       { id: 'time', label: 'TIME', min: 20, max: 1500, step: 5, unit: 'ms', value: 375 },
       { id: 'feedback', label: 'REPEAT', min: 0, max: 90, step: 1, unit: '%', value: 40 },
@@ -58,8 +78,9 @@ export const INSERTS: { kind: InsertKind; label: string; hint: string; params: P
   },
   {
     kind: 'spring',
-    label: 'SPRING',
+    label: 'SPACE',
     hint: 'Spring reverb, the dub kind',
+    main: ['mix', 'decay'],
     params: [
       { id: 'decay', label: 'DECAY', min: 0.5, max: 5, step: 0.1, unit: 's', value: 2 },
       { id: 'tone', label: 'TONE', min: 1000, max: 9000, step: 100, unit: 'Hz', value: 4000 },
@@ -119,7 +140,25 @@ export function makeInsert(ctx: BaseAudioContext, kind: InsertKind, params: Reco
   const t = () => ctx.currentTime
   let set: (p: Record<string, number>) => void
 
-  if (kind === 'comp') {
+  if (kind === 'eq') {
+    const filter = (type: BiquadFilterType, q: number) => {
+      const f = ctx.createBiquadFilter()
+      f.type = type
+      f.Q.value = q
+      return f
+    }
+    const hp = filter('highpass', 0.7)
+    const mid = filter('peaking', 0.8)
+    mid.frequency.value = 800
+    const lp = filter('lowpass', 0.7)
+    input.connect(hp).connect(mid).connect(lp).connect(output)
+    nodes.push(hp, mid, lp)
+    set = (p) => {
+      hp.frequency.setTargetAtTime(p.hpf <= 20 ? 5 : p.hpf, t(), 0.01)
+      lp.frequency.setTargetAtTime(p.lpf >= 20000 ? ctx.sampleRate / 2 - 100 : p.lpf, t(), 0.01)
+      mid.gain.setTargetAtTime(p.mid, t(), 0.01)
+    }
+  } else if (kind === 'comp') {
     const comp = ctx.createDynamicsCompressor()
     comp.attack.value = 0.005
     comp.release.value = 0.12

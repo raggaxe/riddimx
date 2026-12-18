@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { live } from '../live'
 import { liveFeatures, relayConfig, relayEditable, setRelayConfig } from '../relay'
+import { Tag } from './icons'
 
 /** A button that copies a link and says so for a moment. */
 function CopyButton({ label, text, title }: { label: string; text: string; title: string }) {
@@ -18,7 +19,7 @@ function CopyButton({ label, text, title }: { label: string; text: string; title
       title={title + (text ? '\n' + text : '')}
       onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => undefined)}
     >
-      {done ? 'COPIED' : label}
+      <Tag icon={done ? 'check' : 'copy'}>{done ? 'COPIED' : label}</Tag>
     </button>
   )
 }
@@ -48,7 +49,7 @@ export function LiveBar() {
           {s.joined === 'on' ? 'GUEST · DECK ' + s.hostDeck : 'JOINING…'}
         </span>
         <button className="lv-btn" onClick={() => live.leave()}>
-          LEAVE
+          <Tag icon="close">LEAVE</Tag>
         </button>
       </div>
     )
@@ -63,7 +64,7 @@ export function LiveBar() {
           onClick={() => void live.start()}
           title={s.error ?? 'Broadcast the master mix: a link anyone can open in a browser to listen, and an invite for a guest DJ'}
         >
-          {s.busy ? 'STARTING…' : 'GO LIVE'}
+          <Tag icon="live">{s.busy ? 'STARTING…' : 'LIVE'}</Tag>
         </button>
         <button
           className={'lv-btn' + (joining ? ' on' : '')}
@@ -71,7 +72,7 @@ export function LiveBar() {
           onClick={() => setJoining(!joining)}
           title="Join someone's set as their guest DJ, with the invite link they sent you"
         >
-          JOIN
+          <Tag icon="link">JOIN</Tag>
         </button>
         {(joining || s.joined === 'error') && (
           <form
@@ -92,7 +93,7 @@ export function LiveBar() {
               spellCheck={false}
             />
             <button className="lv-go" type="submit" disabled={!link.trim()}>
-              JOIN
+              <Tag icon="link">JOIN</Tag>
             </button>
             <button
               className="lv-btn"
@@ -102,7 +103,7 @@ export function LiveBar() {
                 live.clearJoinError()
               }}
             >
-              CANCEL
+              <Tag icon="close">CANCEL</Tag>
             </button>
           </form>
         )}
@@ -136,13 +137,13 @@ export function LiveBar() {
           }}
           title="The guest steers this deck: click to give them the other deck, right-click to send them away"
         >
-          GUEST {s.guestDeck}
+          <Tag icon="person">GUEST {s.guestDeck}</Tag>
         </button>
       ) : (
         <CopyButton label="INVITE" text={live.shareLink('guest')} title={'Invite a guest DJ to steer deck ' + s.guestDeck + ' (they paste it in JOIN) · ' + where} />
       )}
       <button className="lv-stop" onClick={() => live.stop()} title="End the live set: listeners and guest are disconnected">
-        STOP
+        <Tag icon="stop">STOP</Tag>
       </button>
       {info && i && <ReachPanel />}
     </div>
@@ -230,7 +231,7 @@ function ServerField() {
       <input value={cfg.url} placeholder="https://your-server (fallback)" aria-label="RiddimX server address" spellCheck={false} onChange={(e) => (setCfg({ ...cfg, url: e.target.value }), setSaved(false))} />
       <input value={cfg.key} placeholder="key" type="password" aria-label="RiddimX server key" onChange={(e) => (setCfg({ ...cfg, key: e.target.value }), setSaved(false))} />
       <button className={'lv-btn' + (saved ? ' on' : '')} type="submit">
-        {saved ? 'SAVED' : 'SAVE'}
+        <Tag icon={saved ? 'check' : 'save'}>{saved ? 'SAVED' : 'SAVE'}</Tag>
       </button>
     </form>
   )

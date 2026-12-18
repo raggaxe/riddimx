@@ -4,6 +4,7 @@ import { uiScale } from '../ui'
 import { decks, type Deck } from '../engine/deck'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 const HOTCUE_COLORS = ['#e5484d', '#4aa8ff', '#c77dff', '#ff8a3d', '#3dd68c', '#f2c230', '#2fd3d3', '#ff6fb1']
 /** Screen pixels per second of real time. Both lanes share it, so synced decks show their beats lined up. */
@@ -402,7 +403,7 @@ function LyricsTiming({ deck, lane }: { deck: Deck; lane: number }) {
       </button>
       {hand && (
         <button onClick={() => lyrics.resetTiming(key)} title="Back to automatic timing" aria-label="Automatic timing">
-          AUTO
+          <Tag icon="spark">AUTO</Tag>
         </button>
       )}
     </div>

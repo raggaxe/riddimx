@@ -5,6 +5,7 @@ import { SFX, sfx } from '../engine/soundsystem'
 import { MY_SOUND_DRAG, folderName, mySounds } from '../mySounds'
 import { useStore } from '../store'
 import { RowMenu, type RowMenuItem } from './RowMenu'
+import { Tag } from './icons'
 
 const SFX_DRAG = 'application/x-vx-sfx'
 export const DROP_DRAG = 'application/x-vx-drop'
@@ -173,7 +174,7 @@ export function SoundLibrary() {
       <div className="slb-bar">
         <div className="slb-tabs" role="tablist" aria-label="Sounds to put on the pads">
           <button role="tab" aria-selected={bank === 'fx'} className={'slb-key' + (bank === 'fx' ? ' on' : '')} onClick={() => pickBank('fx')} title="The app's effects">
-            EFFECTS
+            <Tag icon="burst">EFFECTS</Tag>
           </button>
           <button
             role="tab"
@@ -182,12 +183,12 @@ export function SoundLibrary() {
             onClick={() => pickBank('mine')}
             title="Your drops, and the sounds of your folders on this computer"
           >
-            MY SOUNDS
+            <Tag icon="person">MINE</Tag>
           </button>
         </div>
         {bank === 'mine' && mine.folders.length > 0 && (
           <button className="slb-key" onClick={() => void mySounds.scan()} disabled={mine.scanning} title="Look in the folders again">
-            {mine.scanning ? 'LOOKING…' : 'REFRESH'}
+            <Tag icon="sync">{mine.scanning ? 'LOOKING…' : 'REFRESH'}</Tag>
           </button>
         )}
         <button

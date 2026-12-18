@@ -28576,7 +28576,7 @@ body {
   font: inherit;
   font-size: 9.5px;
   font-weight: 800;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   cursor: pointer;
 }
 .app .cue-std .cue-key svg {
@@ -30266,196 +30266,437 @@ body {
   border: 1px solid var(--line);
   font-size: 11px;
 }
-/* JAM · AUDIO IN: input column (150px) and a 2 × 2 pedalboard. A pedal that is working shows a gold edge. */
-.jam .jam-ai {
+/* ═════════ JAM · AUDIO IN (2026-12-17) ═════════
+   Three quiet panels: the input down the left side, the four effects with the levels beside them, the looper
+   under those. Inside a panel nothing else has a frame but the loops, which are the things to press. */
+.ai {
   flex: 1;
   min-height: 0;
+  display: flex;
+  gap: 5px;
+}
+.ai-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
-.jam .jam-ai-top {
-  flex: 1 1 auto;
+.ai-top {
+  flex: 1 1 0;
   min-height: 0;
   display: flex;
+  gap: 5px;
+}
+.ai-in,
+.ai-fx,
+.ai-lv,
+.ai-loop {
+  border-radius: 6px;
+  background: #181611;
+  box-shadow: inset 0 0 0 1px #2a2620;
+}
+.app .jam .ai .jam-key {
+  min-width: 0;
+  height: 22px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+/* Input */
+.ai-in {
+  flex: none;
+  width: 104px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
   gap: 6px;
 }
-.jam .jam-ai-col {
-  width: 150px;
-  flex: none;
+.ai-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4a4439;
+}
+.on > .ai-led {
+  background: #4cc566;
+}
+.ai-row {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-height: 0;
+  gap: 3px;
 }
-.jam .jam-ai-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 22px;
-}
-.jam .jam-ai .jam-key {
-  height: 22px;
-  padding: 0 7px;
-}
-.jam .jam-ai-dev,
-.jam .jam-ai-kind {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 22px;
-  border-radius: 6px;
-  font-size: 9px;
-  padding: 0 4px;
-  background: #1a1814;
-  color: var(--text);
-  border: 1px solid var(--line);
-}
-.jam .jam-ai-pick {
-  flex: 1 1 auto;
-}
-.jam .jam-ai-pick button {
+.ai-row > .jam-key {
   flex: 1 1 0;
-  height: 22px;
-  font-size: 9px;
-  padding: 0 4px;
 }
-.app .jam .jam-ai-inv {
-  width: 24px;
-  padding: 0;
+.ai-mon > .jam-key:first-child {
+  flex: 1 1 0;
 }
-.jam .jam-ai-field {
-  width: 44px;
-  height: 22px;
-  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace;
-  text-align: center;
-}
-.app .jam .jam-ai-col .meter {
-  width: 100%;
-  height: 4px;
-  min-height: 0;
-}
-.jam .jam-ai-note {
-  margin-top: auto;
-  font-size: 9px;
-  color: var(--muted, #8d8574);
-  line-height: 1.25;
-}
-.jam .jam-ai-note.err {
-  color: var(--text);
-}
-.jam .jam-ai-board {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 5px;
-}
-.jam .jam-ai-slot {
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 6px;
-  background: var(--panel-2);
-  box-shadow: inset 0 0 0 1px transparent;
-}
-.jam .jam-ai-slot.live {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sel-ink) 45%, transparent);
-}
-.jam .jam-ai-slot-head {
-  display: flex;
-  gap: 4px;
-}
-.app .jam .jam-ai-byp {
-  padding: 0 6px;
-}
-.jam .jam-ai-byp:disabled {
-  opacity: 0.35;
-}
-.jam .jam-ai-params {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-}
-.jam .jam-ai-param {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-}
-.jam .jam-ai-param .jam-ai-field {
-  width: 100%;
-}
-.jam .jam-ai-empty {
+.ai-gain {
   flex: 1;
+  min-height: 0;
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 9px;
-  color: var(--muted, #8d8574);
 }
-/* JAM · AUDIO IN · LOOPER: one row of keys and the loop's shape under it. Armed (waiting for the bar):
-   the key blinks gold. */
-.jam .jam-looper {
+.ai-gain > .jam-cap {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+}
+.app .jam .ai .knob {
+  width: auto;
+  min-width: 0;
+  gap: 3px;
+}
+.app .jam .ai .knob > span {
+  color: #b5ac99;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 11px;
+  white-space: nowrap;
+}
+.app .jam .ai .knob-dial {
+  width: 24px;
+  height: 24px;
+}
+.app .jam .ai .ai-gain .knob-dial {
+  width: 42px;
+  height: 42px;
+}
+.app .jam .ai .ai-gain .knob > span {
+  color: #e3dccd;
+  font-variant-numeric: tabular-nums;
+}
+/* Effects */
+.ai-fx {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 6px 0;
+}
+.ai-unit {
+  min-width: 0;
+  padding: 0 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.ai-unit + .ai-unit {
+  border-left: 1px solid #2a2620;
+}
+.app .jam .ai .ai-name {
   flex: none;
+  padding: 0 6px;
+  justify-content: space-between;
+  background: #0b0a08;
+  box-shadow: inset 0 0 0 1px #2f2a22;
+}
+.ai-name i {
+  color: #8d8574;
+  font-style: normal;
+}
+.ai-unit-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #6f685c;
+}
+.ai-unit.live .ai-unit-mid > svg {
+  color: var(--sel-ink);
+}
+.app .jam .ai .ai-unit-mid .jam-key {
+  width: 30px;
+  height: 18px;
+}
+.ai-knobs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  justify-items: center;
+}
+.ai-unit:not(.live) .ai-knobs {
+  opacity: 0.5;
+}
+/* Levels */
+.ai-lv {
+  flex: none;
+  width: 54px;
+  padding: 6px 5px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.ai-lv header {
+  display: flex;
+  justify-content: space-between;
+}
+.app .jam .ai-lv header button {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.app .jam .ai-lv header button.off {
+  color: #f2a33a;
+}
+.ai-lv-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  justify-content: space-between;
+}
+.app .jam .ai-lv .meter {
+  display: flex;
+  width: 9px;
+  height: 100%;
+  min-height: 0;
+}
+.app .jam .ai-lv .meter-bar {
+  width: 9px;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(to top, transparent 0 3px, #181611 3px 4px),
+    linear-gradient(to top, #3fae5a 0%, #4cc566 66%, #e8d33a 66%, #f2c230 88%, #e5484d 88%, #e5484d 100%);
+}
+.app .jam .ai-lv .meter-cover {
+  background: repeating-linear-gradient(to top, #26221c 0 3px, #181611 3px 4px);
+}
+.ai-marks {
+  position: relative;
+  flex: 1;
+}
+.ai-marks span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+  color: #8d8574;
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+/* Looper */
+.ai-loop {
+  flex: none;
+  height: 92px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ai-keys {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+}
+.app .jam .ai .ai-rec {
+  width: 42px;
+}
+.app .jam .ai .ai-ovr {
+  width: 32px;
+}
+.app .jam .ai .ai-sq,
+.app .jam .ai .ai-more {
+  width: 23px;
+}
+.ai-rec .jam-ico {
+  display: flex;
+}
+.ai-seg {
+  display: flex;
+  gap: 2px;
+}
+.app .jam .ai .ai-seg .jam-key {
+  width: 18px;
+}
+.app .jam .ai .ai-mode .jam-key {
+  width: 32px;
+}
+.app .jam .ai .jam-key.armed {
+  box-shadow: inset 0 0 0 1px var(--sel-ink);
+  color: var(--sel-ink);
+}
+.ai-pads {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 5px;
+}
+.ai-pad {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 4px 5px 4px 4px;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  border-radius: 6px;
+  background: #0f0e0b;
+  box-shadow: inset 0 0 0 1px #2f2a22;
 }
-.jam .jam-loop-row {
+.ai-pad.on {
+  background: color-mix(in srgb, #f2c230 7%, #0f0e0b);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 60%, transparent);
+}
+.ai-pad.taking {
+  box-shadow: inset 0 0 0 1px #ff5a4e;
+}
+.app .jam .ai-pick {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.ai-pad-head {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 20px;
+  gap: 5px;
+  pointer-events: none;
 }
-.app .jam .jam-loop-row .jam-key,
-.app .jam .jam-loop-row .cp-seg button {
-  height: 20px;
-  padding: 0 5px;
-  font-size: 9px;
+.ai-pad-head b {
+  color: #b5ac99;
+  font-size: 11px;
 }
-.app .jam .jam-loop-row .cp-seg button {
-  min-width: 18px;
-  padding: 0 4px;
-}
-.jam .jam-loop-row .jam-key:disabled {
-  opacity: 0.4;
-}
-.jam .jam-loop-save {
-  margin-left: auto;
-}
-.jam .jam-loop-row .jam-key.armed {
+.ai-pad.on b {
   color: var(--sel-ink);
-  box-shadow: inset 0 0 0 1px var(--sel-ink);
+}
+.ai-pad-head span {
+  margin-left: auto;
+  color: #8d8574;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ai-pad.taking span {
+  color: #ff8278;
+}
+.ai-pad-head span.off {
+  color: #f2a33a;
+}
+.app .jam .ai-go {
+  position: relative;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: #26231e;
+  color: #cfc6b4;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.app .jam .ai-go:disabled {
+  background: none;
+  pointer-events: none;
+}
+.ai-go > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #6f685c;
+}
+.app .jam .ai-go.live {
+  color: #58c272;
+}
+.app .jam .ai-go.armed {
+  color: var(--sel-ink);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .jam .jam-loop-row .jam-key.armed {
+  .app .jam .ai .jam-key.armed,
+  .app .jam .ai-go.armed {
     animation: jam-queued 0.5s steps(2, jump-none) infinite alternate;
   }
 }
-.jam .jam-loop-view {
-  position: relative;
-  height: 22px;
-}
-.jam .jam-loop-wave {
-  display: block;
+.ai-pad canvas {
+  flex: 1;
+  height: 0;
+  min-height: 0;
   width: 100%;
-  height: 100%;
-  border-radius: 4px;
+  pointer-events: none;
 }
-.jam .jam-loop-err {
-  position: absolute;
-  inset: 0;
+/* Its panels: an effect, SETUP, a loop. */
+.ai-kinds {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.app .ai-kinds .grv-key {
+  height: 42px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 9px;
+}
+.vsd-knobs.ai-pknobs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ai-set {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 11px;
+}
+.ai-set > label,
+.ai-set > div {
   display: flex;
   align-items: center;
-  padding: 0 8px;
-  border-radius: 4px;
-  background: rgba(21, 19, 15, 0.92);
+  gap: 10px;
+}
+.ai-set span {
+  flex: none;
+  width: 62px;
+  color: var(--dim);
   font-size: 9px;
-  cursor: pointer;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.app .ai-set select {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #3a352a;
+  background: #0b0a08;
+  color: #e3dccd;
+  font: 600 11px/1 inherit;
+}
+.ai-set p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.45;
+}
+.ai-set p.err {
+  color: #f2a33a;
+}
+.ai-loopset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ai-loopset .grv-key {
+  flex: 1;
 }
 /* JAM · SESSION: name + SAVE / EXPORT / IMPORT on top, the sessions (yours first, then templates), autosave below. */
 .jam .jam-ses {
@@ -30596,8 +30837,6 @@ body {
 /* Wells: BPM, names, device and insert menus. */
 .app .jam .jam-bpm,
 .app .jam .jam-inst-dev,
-.app .jam .jam-ai-dev,
-.app .jam .jam-ai-kind,
 .app .jam .jam-ses-name,
 .app .roll-import select,
 .app .roll-tools select {
@@ -30891,11 +31130,33 @@ body {
   padding: 0 3px;
   gap: 3px;
 }
-/* CLICK and TAP: the two keys about the beat sit together, in the same icon-over-word form as REC STOP PLAY. */
+/* CLICK over TAP: the two keys about the beat share one place; FILL keeps the icon-over-word form of REC STOP PLAY. */
+.dm-beatkeys {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
 .app .jam .dm .dm-t.dm-click,
+.app .jam .dm .dm-t.dm-autofill,
 .app .jam .dm .dm-t.dm-tapkey {
-  width: 31px;
+  width: 34px;
   font-size: 9px;
+}
+.app .jam .dm .dm-beatkeys .dm-t {
+  flex: 1;
+  height: auto;
+  letter-spacing: 0;
+}
+/* Waiting for the one: PLAY of the JAM, AUTO FILL and the PLAY of the deck being brought in. */
+@media (prefers-reduced-motion: no-preference) {
+  .app .jam .dm .dm-t.queued,
+  .app .deck .btn.play.held {
+    animation: jam-queued 0.25s steps(2, jump-none) infinite alternate;
+  }
+}
+.app .jam .dm .dm-play.queued:not(.on) {
+  color: var(--sel-ink);
+  box-shadow: inset 0 0 0 1px var(--sel-ink);
 }
 
 /* ═════════ JAM · DRUMS (2026-12-13) ═════════
@@ -32551,12 +32812,6 @@ body {
     width: 23px;
     padding: 0;
   }
-  .je-tb .dm-ic {
-    display: none;
-  }
-  .je-tb .je-seg .dm-ic {
-    display: none;
-  }
   .je-sep {
     margin: 0 1px;
   }
@@ -32645,4 +32900,473 @@ body {
   border-top: 1px solid #2c281f;
   cursor: ns-resize;
   touch-action: none;
+}
+
+/* ═════════ JAM · spacing and INSTRUMENT as DRUMS (2026-12-17) ═════════
+   The JAM tabs sit close to the page tabs above and leave air before the controls (".mixer .cp" had taken
+   the gap away). Every JAM page has the DRUMS top row; INSTRUMENT has its tracks, roll, fader and edit keys
+   in the same places, with the KEY where DRUMS has the patterns. */
+.app .mixer.centre-jam .ctr-page {
+  padding-top: 0;
+}
+.app .mixer .cp.jam {
+  gap: 10px;
+}
+.dm.jam-head {
+  flex: none;
+}
+.app .jam .dm .jam-posw {
+  width: 62px;
+}
+.app .jam .dm .jam-posw .jam-pos {
+  margin: 0;
+  min-width: 0;
+}
+.app .jam .dm .jk-well {
+  width: 92px;
+  gap: 2px;
+}
+.jk-well button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.jk-key {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  height: 18px;
+  color: #e3dccd;
+}
+.jk-key b {
+  font-size: 13px;
+  font-weight: 800;
+}
+/* The deck's key: a quiet grey suggestion until it is taken. */
+.jk-hint {
+  height: 15px;
+  color: #7b7466;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.jk-hint.go {
+  color: #a59d8c;
+  text-decoration: underline dotted #6f685d;
+  text-underline-offset: 2px;
+}
+.jk-hint:disabled {
+  cursor: default;
+}
+@media (hover: hover) {
+  .jk-hint.go:hover {
+    color: #f3ecdc;
+  }
+}
+.jk-key:focus-visible,
+.jk-hint:focus-visible {
+  outline: 1px solid #6f685d;
+  border-radius: 4px;
+}
+.app .jam .dm .jk-auto {
+  width: 38px;
+  flex-direction: column;
+  gap: 1px;
+}
+.jk-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.jk-row > span {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.jk-row .grv-key {
+  height: 34px;
+  padding: 0;
+  font-size: 12px;
+}
+.jk-row .grv-key small {
+  display: block;
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 600;
+}
+.jk-row .grv-key.deck:not(.on) {
+  box-shadow: inset 0 0 0 1px #8d8574;
+}
+.grv-key:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.ln-into {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.ln-into > span {
+  margin-right: 4px;
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.grv.ln {
+  height: min(330px, calc(100vh - 210px));
+}
+/* Tracks as the voice rows of DRUMS: meter, name (icon, instrument), mute. */
+.ip-side {
+  width: 122px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dm-line.ip-line {
+  flex: 1 1 36px;
+  max-height: 44px;
+}
+.app .jam .dm .ip-line .ip-name {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  gap: 6px;
+  padding: 0 4px 0 6px;
+}
+.inst-ic {
+  flex: none;
+}
+.ip-name > span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.ip-name b {
+  font-size: 10px;
+  line-height: 12px;
+}
+.ip-name small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #a59d8c;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 11px;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+}
+.app .jam .dm .ip-line .dm-mute {
+  height: auto;
+}
+.ip-oct {
+  flex: none;
+  height: 22px;
+  margin-top: auto;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+}
+.ip-oct .jam-cap {
+  flex: 1;
+  align-self: center;
+}
+.ip-oct b {
+  width: 20px;
+  align-self: center;
+  text-align: center;
+  font-size: 10px;
+}
+.ip-marked {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+.app .jam .dm .dm-bot .ip-marked .dm-i {
+  width: 24px;
+}
+.ip-marked b {
+  flex: 1;
+  align-self: center;
+  color: var(--sel-ink);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+.ip-zoom {
+  display: flex;
+  gap: 1px;
+}
+.app .jam .dm .dm-bot .ip-zoom .jam-key {
+  height: auto;
+  width: 20px;
+  padding: 0;
+  border-radius: 0;
+}
+.app .jam .dm .dm-bot .ip-zoom .jam-key:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.app .jam .dm .dm-bot .ip-zoom .jam-key:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.app .jam .dm .dm-bot .ip-zoom .ip-pct {
+  width: 34px;
+  font-variant-numeric: tabular-nums;
+}
+.ip .jam-roll-wrap canvas.jam-velroll {
+  height: 24px;
+}
+.jam-roll > .je-bar.x.ov {
+  position: absolute;
+  right: 10px;
+  bottom: 2px;
+  height: 5px;
+  margin: 0;
+  background: none;
+}
+.jam-roll > .je-bar.x.ov > div {
+  background: #6b6354;
+  opacity: 0.6;
+}
+.je-picks .jam-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+/* EDIT SOUND of an instrument: its sounds, each with its icon. */
+.isd-sounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
+  gap: 4px;
+}
+.grv-key.isd-sound {
+  height: 50px;
+  padding: 0 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0.02em;
+  white-space: normal;
+}
+.vsd-knobs.isd-five {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.rowmenu .inst-ic {
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+.grv-foot .grv-key {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* ── Icon + word: every key, tab and menu item (components/icons.tsx). The icon takes the colour of its word. ── */
+.app .ic-tag,
+.rowmenu .ic-tag,
+.ic-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  line-height: 1;
+  vertical-align: middle;
+}
+.ic-tag.over {
+  flex-direction: column;
+  gap: 3px;
+}
+.app .ic-tag > span,
+.ic-tag > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font: inherit;
+  line-height: 1.25;
+  letter-spacing: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dm-ic {
+  flex: none;
+}
+.ic-tag > .dm-ic {
+  width: 12px;
+  height: 12px;
+  opacity: 0.85;
+}
+.rowmenu .dm-ic {
+  margin-right: 8px;
+  vertical-align: -2px;
+  opacity: 0.8;
+}
+.rowmenu-gap {
+  display: inline-block;
+  width: 21px;
+}
+/* Narrow keys: the pair sits closer, so the word stays whole. */
+.app .cp-dubx .dx-set .ic-tag,
+.app .desk .ic-tag,
+.app .plg2-grid .ic-tag,
+.app .jam .dm-bot .ic-tag,
+.app .dm-kit .ic-tag,
+.app .deck .ic-tag {
+  gap: 3px;
+}
+.app .cp-dubx .dx-set .ic-tag > .dm-ic,
+.app .desk-auxkey .ic-tag > .dm-ic,
+.app .plg2-grid .ic-tag > .dm-ic,
+.app .deck .ic-tag > .dm-ic {
+  width: 10px;
+  height: 10px;
+}
+.app .mixer .cp-dubx .dx-set .dx-presets .dx-key,
+.app .mixer .cp-dubx .dx-set .dx-seg .dx-key,
+.app .bottom .plg2-grid .plg2-key {
+  padding: 0 2px;
+  letter-spacing: 0.01em;
+}
+.app .jam .dm .dm-name {
+  gap: 3px;
+  padding-left: 3px;
+}
+.app .jam .je-grid .je-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.app .mixer .md-kill {
+  font-size: 9px;
+}
+/* PLAY on a light key: the icon is as dark as its word. */
+.app .sed-play .dm-ic-play {
+  color: inherit;
+}
+.app .dx-big .ic-tag > .dm-ic,
+.app .dp-key .ic-tag > .dm-ic {
+  width: 15px;
+  height: 15px;
+}
+.app .cp-dubx .dbx-pick > .dm-ic {
+  display: none;
+}
+.app .cp-dubx .dx-pad > b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.app .cp-dubx .dx-pad > b > .dm-ic {
+  opacity: 0.6;
+}
+.app .jam .ai-mon .jam-key {
+  padding: 0 2px;
+  letter-spacing: 0;
+}
+.app .jam .ai-mon .ic-tag,
+.app .ru-crash .ic-tag {
+  gap: 3px;
+}
+.app .bottom .ru-crash {
+  padding: 0 4px;
+}
+.app .bottom .sampler .sp-stop {
+  padding: 0 2px;
+}
+.app .bottom .sampler .sp-stop .ic-tag {
+  gap: 3px;
+}
+.app .cue-std .cue-plus {
+  width: 24px;
+}
+.app .cue-std .cue-key {
+  gap: 3px;
+  padding: 0 1px;
+  letter-spacing: 0;
+}
+@media (max-width: 1400px) {
+  .app .jam .dm-bot .dm-len .dm-ic,
+  .app .jam .ai-mon .dm-ic {
+    display: none;
+  }
+  .app .jam .ip .dm-bot .jam-key:not(.dm-i) {
+    padding: 0 5px;
+  }
+}
+/* Sound lists: icon and name on one line from the left, the one picked in its colour. */
+.app .dbx-pop button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  text-align: left;
+}
+.app .dbx-pop .ic-tag {
+  justify-content: flex-start;
+  gap: 7px;
+}
+.app .dbx-pop-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.app .dbx-menu .dbx-pop {
+  width: 270px;
+  max-height: 380px;
+}
+.app .dbx-pop button.on:has(.ic-tag)::before {
+  content: none;
+}
+
+/* ═════════ Icons only where they help: tabs, pages and actions ═════════
+   A word key whose icon is not an action (an option, a sound, a preset, a drum voice) shows the word alone. */
+.app .ic-tag:not(.act) > .dm-ic,
+.ic-tag:not(.act) > .dm-ic {
+  display: none;
+}
+.app .ic-tag:not(.act),
+.ic-tag:not(.act) {
+  gap: 0;
+}
+.app [role='tab'] .ic-tag > .dm-ic,
+.app .tabs .tab .ic-tag > .dm-ic,
+.app .sm-tab .ic-tag > .dm-ic,
+.app .side-item .ic-tag > .dm-ic,
+.app .pad-mode-btn .ic-tag > .dm-ic,
+.app .tb-mode .ic-tag > .dm-ic,
+[role='tab'] .ic-tag > .dm-ic,
+.sm-tab .ic-tag > .dm-ic,
+.side-item .ic-tag > .dm-ic {
+  display: inline-block;
+}
+.app [role='tab'] .ic-tag,
+.app .tabs .tab .ic-tag,
+.app .sm-tab .ic-tag,
+.app .side-item .ic-tag,
+.app .pad-mode-btn .ic-tag,
+.app .tb-mode .ic-tag,
+[role='tab'] .ic-tag,
+.sm-tab .ic-tag,
+.side-item .ic-tag {
+  gap: 5px;
 }

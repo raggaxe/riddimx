@@ -3,6 +3,17 @@ import { deckA, deckB } from '../engine/deck'
 import { mixer } from '../engine/mixer'
 import { MOVES, moves, route, type Direction, type Move } from '../engine/moves'
 import { useStore } from '../store'
+import { Tag, type IconName } from './icons'
+
+/** The six keys: their icon and short name. The full name is in the tip, MIDI and the phone. */
+const MOVE_KEY: Record<Move, [IconName, string]> = {
+  cut: ['one', 'ONE'],
+  echoOut: ['echoOut', 'ECHO'],
+  bassSwap: ['swap', 'SWAP'],
+  sweep: ['sweep', 'SWEEP'],
+  tapeStop: ['tape', 'TAPE'],
+  drop: ['dropIn', 'DROP IN'],
+}
 
 const nextDir: Record<Direction, Direction> = { auto: 'AB', AB: 'BA', BA: 'auto' }
 
@@ -68,7 +79,7 @@ export function TransitionTiming() {
             : 'Transitions start on the next beat. Click to wait for the bar'
         }
       >
-        {mv.quant === 'bar' ? 'BAR' : 'BEAT'}
+        <Tag icon={mv.quant === 'bar' ? 'bars' : 'metronome'}>{mv.quant === 'bar' ? 'BAR' : 'BEAT'}</Tag>
       </button>
     </>
   )
@@ -121,16 +132,17 @@ export function TransitionMoves() {
         {(Object.keys(MOVES) as Move[]).map((m) => (
           <button
             key={m}
+            aria-label={MOVES[m].label}
             className={(mv.running === m ? 'on' : '') + (mv.running === m && mv.waiting ? ' armed' : '')}
             disabled={mv.running ? mv.running !== m : !ready}
             onClick={() => moves.run(m)}
             title={
               mv.running === m
                 ? (way ? way.from.name + ' → ' + way.to.name + ' · ' : '') + 'click to cancel and put everything back'
-                : why || (way ? way.from.name + ' → ' + way.to.name + ': ' : '') + MOVES[m].hint
+                : why || (way ? way.from.name + ' → ' + way.to.name + ' · ' : '') + MOVES[m].label + ': ' + MOVES[m].hint
             }
           >
-            {mv.running === m ? <span className="mx-tr-count" aria-live="polite" /> : MOVES[m].label}
+            {mv.running === m ? <span className="mx-tr-count" aria-live="polite" /> : <Tag icon={MOVE_KEY[m][0]}>{MOVE_KEY[m][1]}</Tag>}
             <i aria-hidden="true" />
           </button>
         ))}

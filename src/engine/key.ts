@@ -35,43 +35,62 @@ export class Chroma {
   }
 
   key(): string | null {
-    if (this.frames < 8) return null
-    const mean = this.sums.reduce((a, b) => a + b, 0) / 12
-    const correlate = (profile: number[], tonic: number): number => {
-      const pMean = profile.reduce((a, b) => a + b, 0) / 12
-      let num = 0
-      let da = 0
-      let db = 0
-      for (let i = 0; i < 12; i++) {
-        const x = this.sums[(i + tonic) % 12] - mean
-        const y = profile[i] - pMean
-        num += x * y
-        da += x * x
-        db += y * y
-      }
-      return num / Math.sqrt(da * db || 1)
-    }
-    let best = ''
-    let top = -Infinity
-    for (let tonic = 0; tonic < 12; tonic++) {
-      const major = correlate(MAJOR, tonic)
-      const minor = correlate(MINOR, tonic)
-      if (major > top) {
-        top = major
-        best = NAMES[tonic]
-      }
-      if (minor > top) {
-        top = minor
-        best = NAMES[tonic] + 'm'
-      }
-    }
-    return best || null
+    return this.frames < 8 ? null : bestKey(this.sums)
   }
 
   clear(): void {
     this.sums.fill(0)
     this.frames = 0
   }
+}
+
+/** The major or minor key whose profile fits best how much each of the 12 notes sounds. */
+function bestKey(sums: ArrayLike<number>): string | null {
+  const mean = Array.from(sums).reduce((a, b) => a + b, 0) / 12
+  const correlate = (profile: number[], tonic: number): number => {
+    const pMean = profile.reduce((a, b) => a + b, 0) / 12
+    let num = 0
+    let da = 0
+    let db = 0
+    for (let i = 0; i < 12; i++) {
+      const x = sums[(i + tonic) % 12] - mean
+      const y = profile[i] - pMean
+      num += x * y
+      da += x * x
+      db += y * y
+    }
+    return num / Math.sqrt(da * db || 1)
+  }
+  let best = ''
+  let top = -Infinity
+  for (let tonic = 0; tonic < 12; tonic++) {
+    const major = correlate(MAJOR, tonic)
+    const minor = correlate(MINOR, tonic)
+    if (major > top) {
+      top = major
+      best = NAMES[tonic]
+    }
+    if (minor > top) {
+      top = minor
+      best = NAMES[tonic] + 'm'
+    }
+  }
+  return best || null
+}
+
+/** "F#m" as tonic (0 = C) and mode; null when it is not a key. */
+export function parseKey(key: string | null | undefined): { tonic: number; mode: 'minor' | 'major' } | null {
+  if (!key) return null
+  const minor = key.endsWith('m')
+  const tonic = NAMES.indexOf(minor ? key.slice(0, -1) : key)
+  return tonic < 0 ? null : { tonic, mode: minor ? 'minor' : 'major' }
+}
+
+/** The key of written notes, by how long and how hard each one plays; null with fewer than three different notes. */
+export function keyOfNotes(notes: { pitch: number; length: number; vel: number }[]): string | null {
+  const sums = new Float64Array(12)
+  for (const n of notes) sums[((n.pitch % 12) + 12) % 12] += Math.min(n.length, 2) * n.vel
+  return sums.filter((x) => x > 0).length < 3 ? null : bestKey(sums)
 }
 
 /** Spectrum reader for a live sound (a clip being played or scanned). */

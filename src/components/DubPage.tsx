@@ -14,6 +14,7 @@ import { DubSoundMenu } from './DubSoundMenu'
 import { Knob } from './Knob'
 import { padHold } from './padHold'
 import { DROP_DRAG, putOnPad } from './SoundLibrary'
+import { Tag, namedIcon, type IconName } from './icons'
 
 const pct = (v: number): string => Math.round(v * 100) + '%'
 const hz = (v: number): string => (v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz')
@@ -24,10 +25,10 @@ const dbText = (db: number): string => (db > 0 ? '+' : '') + db.toFixed(1).repla
 
 type SettingsTab = 'fire' | 'drop' | 'dub'
 type Bank = 'sounds' | 'sampler'
-const TABS: { id: SettingsTab; label: string; hint: string }[] = [
-  { id: 'fire', label: 'FIRE', hint: 'The sound of the FIRE key' },
-  { id: 'drop', label: 'DROP', hint: 'The DROP key' },
-  { id: 'dub', label: 'DUB', hint: 'The echo of the decks’ DUB key' },
+const TABS: { id: SettingsTab; icon: IconName; label: string; hint: string }[] = [
+  { id: 'fire', icon: 'siren', label: 'FIRE', hint: 'The sound of the FIRE key' },
+  { id: 'drop', icon: 'voice', label: 'DROP', hint: 'The DROP key' },
+  { id: 'dub', icon: 'echo', label: 'DUB', hint: 'The echo of the decks’ DUB key' },
 ]
 
 interface View {
@@ -187,7 +188,9 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
             : 'DROP: the bass out for one bar, back in on the one. Right-click to put a drop on this key'
         }
       >
-        <b>DROP</b>
+        <b>
+          <Tag icon="voice" size={16}>DROP</Tag>
+        </b>
         <small>{waiting ? 'on the bar…' : (name ?? 'bass cut')}</small>
       </button>
       <Arrows of="DROP" disabled={!list.length} step={(dir) => dropKey.step(dir)}>
@@ -212,7 +215,7 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
                     setAt(null)
                   }}
                 >
-                  {d.name}
+                  <Tag icon="voice">{d.name}</Tag>
                 </button>
               ))}
             </div>
@@ -221,7 +224,7 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
           )}
           <div className="dbx-pop-foot">
             <button role="menuitem" onClick={() => (ui.open('voice'), setAt(null))}>
-              Drops tab
+              <Tag icon="voice">Drops tab</Tag>
             </button>
             {name && (
               <button
@@ -233,7 +236,7 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
                 }}
                 title="The key goes back to the bass cut. The drop stays in the bank"
               >
-                Take it off
+                <Tag icon="close">Take it off</Tag>
               </button>
             )}
           </div>
@@ -292,7 +295,9 @@ function SoundPad({ index }: { index: number }) {
         }}
         title={(slot ? 'Pad ' + (index + 1) + ': plays ' + slot.name : 'Pad ' + (index + 1) + ' empty: click to put the FIRE sound here') + '. Right-click to pick its sound'}
       >
-        <b>{index + 1}</b>
+        <b>
+          {index + 1}
+        </b>
         <small>{slot?.name ?? '+ FIRE'}</small>
       </button>
       {at && (
@@ -301,17 +306,17 @@ function SoundPad({ index }: { index: number }) {
           <div className="dbx-pop-grid">
             {sounds.map((name) => (
               <button key={name} role="menuitemradio" aria-checked={slot?.name === name} className={slot?.name === name ? 'on' : ''} onClick={() => choose(() => put(name))}>
-                {name}
+                <Tag opt icon={namedIcon(name, 'wave')}>{name}</Tag>
               </button>
             ))}
           </div>
           <div className="dbx-pop-foot">
             <button role="menuitem" onClick={() => choose(() => dubBox.assignSlot(index))} title="Keeps on this pad the sound FIRE has now, knobs included">
-              Copy FIRE
+              <Tag icon="copy">Copy FIRE</Tag>
             </button>
             {slot && (
               <button role="menuitem" onClick={() => choose(() => dubBox.clearSlot(index))}>
-                Empty this pad
+                <Tag icon="trash">Empty pad</Tag>
               </button>
             )}
           </div>
@@ -393,7 +398,7 @@ function Pads({ bank, page, show, cue }: { bank: Bank; page: number; show(next: 
               onClick={() => show({ bank: b })}
               title={b === 'sounds' ? 'Pads play the Dub Box sounds' : 'Pads play the sampler'}
             >
-              {b.toUpperCase()}
+              <Tag icon={b === 'sounds' ? 'siren' : 'pads'}>{b.toUpperCase()}</Tag>
             </button>
           ))}
         </div>
@@ -437,7 +442,7 @@ function FireSettings() {
           }}
           title={d.basePreset ? 'Back to ' + d.basePreset + ' as it was, filter off' : 'No sound to go back to'}
         >
-          RESET
+          <Tag icon="reset">RESET</Tag>
         </button>
         <button className="dx-key dx-more" onClick={() => {
             dubBox.editFire()
@@ -507,10 +512,10 @@ function DropSettings() {
         <span className="dx-fill" />
         <div className="dx-seg" role="radiogroup" aria-label="The drop starts">
           <button role="radio" aria-checked={onBar} className={'dx-key' + (onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(true)} title="The drop starts on the next bar of the deck playing (at once when none is)">
-            ON THE BAR
+            <Tag icon="bars">BAR</Tag>
           </button>
           <button role="radio" aria-checked={!onBar} className={'dx-key' + (!onBar ? ' on' : '')} onClick={() => dropKey.setOnBar(false)} title="The drop starts as DROP is pressed">
-            NOW
+            <Tag icon="bolt">NOW</Tag>
           </button>
         </div>
         <button
@@ -522,7 +527,7 @@ function DropSettings() {
           }}
           title="Back to how the drop was made: on the bar, no bass cut, no effects, filter off"
         >
-          RESET
+          <Tag icon="reset">RESET</Tag>
         </button>
       </div>
       <div className="dx-knobs">
@@ -549,7 +554,7 @@ function DropSettings() {
         <DecayKeys of="box" className="dx-seg" keyClass="dx-key" value={d.decay} onChange={(decay) => dubBox.setDecay(decay)} title="DECAY: after the drop, FIRE or a pad is let go, the echo ends within these bars (2× doubles them)" />
         <span className="dx-fill" />
         <button className={'dx-key' + (bassCut ? ' on' : '')} aria-pressed={bassCut} disabled={off} onClick={() => dropKey.setBassCut(!bassCut)} title="As the drop plays, the bass also goes out for one bar">
-          BASS CUT 1 BAR
+          <Tag icon="cut">BASS CUT</Tag>
         </button>
         <button className="dx-key dx-more" onClick={edit} title={name ? 'Open this drop in the Drops tab' : 'Make a drop in the Drops tab'} aria-label="Edit in Drops">
           ⋯
@@ -619,7 +624,7 @@ export function DubPage() {
             <nav className="dx-tabs" role="tablist" aria-label="Settings of">
               {TABS.map((t) => (
                 <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'current' : ''} onClick={() => show({ tab: t.id })} title={t.hint}>
-                  {t.label}
+                  <Tag icon={t.icon}>{t.label}</Tag>
                 </button>
               ))}
             </nav>

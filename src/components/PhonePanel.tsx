@@ -4,6 +4,7 @@ import { remote } from '../remote'
 import { qrPath } from '../qr'
 import { phoneRelay } from '../phoneRelay'
 import { anywhereFeatures, relayEditable } from '../relay'
+import { Tag } from './icons'
 
 /** Ajustes › Celular: the phone as a wireless controller (same Wi-Fi), paired by scanning a QR code. */
 export function PhonePanel() {
@@ -38,7 +39,7 @@ export function PhonePanel() {
         </header>
         <div className="ap2-body">
           <button className={'ap2-btn' + (r.on ? '' : ' st-go')} onClick={() => void remote.turn(!r.on)} disabled={r.busy}>
-            {r.on ? 'TURN OFF' : 'TURN ON'}
+            <Tag icon="power">{r.on ? 'TURN OFF' : 'TURN ON'}</Tag>
           </button>
           <span className="ap2-info">
             {r.error
@@ -62,10 +63,10 @@ export function PhonePanel() {
             {anywhereFeatures && (
             <span className="ph-where" role="radiogroup" aria-label="Where the phone is">
               <button role="radio" aria-checked={!anywhere} className={!anywhere ? 'on' : ''} onClick={() => setAnywhere(false)}>
-                WI-FI
+                <Tag icon="wifi">WI-FI</Tag>
               </button>
               <button role="radio" aria-checked={anywhere} className={anywhere ? 'on' : ''} onClick={() => setAnywhere(true)}>
-                ANYWHERE{pr.state === 'on' ? '' : pr.state === 'connecting' ? ' …' : ' ·'}
+                <Tag icon="globe">ANYWHERE{pr.state === 'on' ? '' : pr.state === 'connecting' ? ' …' : ' ·'}</Tag>
               </button>
             </span>
             )}
@@ -106,7 +107,7 @@ export function PhonePanel() {
                     onClick={() => setWhich((which + 1) % r.urls.length)}
                     title={byName ? "The Mac's number on this network (changes if the router gives it a new one)" : "The Mac's name (stays the same)"}
                   >
-                    {byName ? 'BY NUMBER' : nextByName ? 'BY NAME' : 'OTHER ADDRESS'}
+                    <Tag icon="link">{byName ? 'BY NUMBER' : nextByName ? 'BY NAME' : 'OTHER ADDRESS'}</Tag>
                   </button>
                 )}
               </div>
@@ -126,7 +127,7 @@ export function PhonePanel() {
         </p>
         <div className="ap2-body">
           <button className="ap2-btn" onClick={() => void remote.renew()} disabled={r.busy}>
-            CHANGE CODE
+            <Tag icon="dice">NEW CODE</Tag>
           </button>
         </div>
       </section>
@@ -172,7 +173,7 @@ function AnywhereBody() {
           </span>
           {(pr.state === 'error' || pr.state === 'none') && (
             <button className="ap2-btn" onClick={() => phoneRelay.retry()}>
-              TRY AGAIN
+              <Tag icon="sync">TRY AGAIN</Tag>
             </button>
           )}
         </div>

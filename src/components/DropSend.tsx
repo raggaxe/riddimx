@@ -4,6 +4,7 @@ import { myDrops } from '../engine/mydrops'
 import { DROP_PAD, PADS, padName, sampler } from '../engine/sampler'
 import { useStore } from '../store'
 import { DROP_DRAG } from './SoundLibrary'
+import { Tag } from './icons'
 
 /** A drop that can be sent: one of the bank, or the one on the desk not kept yet (no id). */
 export interface DropTarget {
@@ -89,7 +90,9 @@ export function DropSend({ target, send }: { target: DropTarget | null; send: (s
           )}
         </span>
         <button className={'dro-key dro-slot dro-dropkey' + look(DROP_PAD)} {...keyProps(DROP_PAD)} title={hint(DROP_PAD) + '. The DROP key of the DUB page plays it'}>
-          <b>DROP KEY</b>
+          <b>
+        <Tag icon="voice">DROP KEY</Tag>
+      </b>
           <small>{loaded ? 'loaded' : (padName(drop) ?? 'empty')}</small>
         </button>
       </div>

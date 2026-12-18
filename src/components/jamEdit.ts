@@ -14,7 +14,10 @@ export interface RollView {
 }
 
 export const FIT: RollView = { zx: 1, zy: 1, sx: 0, sy: 0 }
+/** Up and down: 1 is two octaves, 0.5 is four, 4 is half an octave. */
+export const MIN_ZOOM_Y = 0.5
 export const MAX_ZOOM_Y = 4
+const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3, 4]
 
 interface State {
   /** The bottom JAM tab shows the drum grid (else the roll of the instrument picked). */
@@ -68,7 +71,7 @@ class JamEdit extends Store<State> {
     const v = { ...this.state.view, ...change }
     const loop = loopBeats()
     v.zx = clamp(v.zx, 1, loop)
-    v.zy = clamp(v.zy, 1, MAX_ZOOM_Y)
+    v.zy = clamp(v.zy, MIN_ZOOM_Y, MAX_ZOOM_Y)
     v.sx = clamp(v.sx, 0, loop - loop / v.zx)
     this.set({ view: v })
   }
@@ -84,6 +87,15 @@ class JamEdit extends Store<State> {
       ? (Math.min(...sel.map((n) => n.beat)) + Math.max(...sel.map((n) => n.beat + n.length))) / 2
       : (this.state.cursor ?? v.sx + loop / v.zx / 2)
     this.setView({ zx, sx: middle - loop / zx / 2 })
+  }
+
+  /** The one pair of ZOOM keys of the centre page: the next step, both ways at once (across never under the whole loop). */
+  zoomStep(dir: 1 | -1): void {
+    const now = this.state.view.zy
+    const to = dir > 0 ? ZOOMS.find((z) => z > now + 0.01) : ZOOMS.filter((z) => z < now - 0.01).pop()
+    if (to === undefined) return
+    this.setView({ zy: to })
+    this.zoom('x', Math.max(1, to) / this.state.view.zx)
   }
 
   setGrid(grid: number): void {
@@ -117,6 +129,11 @@ class JamEdit extends Store<State> {
     const from = Math.min(...sel.map((n) => n.beat))
     const span = Math.max(...sel.map((n) => n.beat + n.length)) - from
     this.set({ clip: { notes: sel.map((n) => ({ ...n, beat: n.beat - from })), from, span }, cursor: null })
+  }
+
+  cut(): void {
+    this.copy()
+    this.remove()
   }
 
   /** Where PASTE would put the copy now. */
@@ -199,14 +216,36 @@ class JamEdit extends Store<State> {
     return all.length
   }
 
+  private nudged = 0
+
+  /** The marked notes moved as one, in beats and semitones, as far as the loop and the keyboard go. Moves in a row are one UNDO step. */
+  nudge(beats: number, semis: number): void {
+    const sel = this.marked()
+    if (!sel.length) return
+    const db = clamp(beats, -Math.min(...sel.map((n) => n.beat)), loopBeats() - 1 / 16 - Math.max(...sel.map((n) => n.beat)))
+    // an octave that does not fit is not half done
+    if (sel.some((n) => n.pitch + semis < 0 || n.pitch + semis > 127)) return
+    if (!db && !semis) return
+    const now = performance.now()
+    this.change(sel, (n) => ({ ...n, beat: n.beat + db, pitch: n.pitch + semis }), now - this.nudged > 800)
+    this.nudged = now
+  }
+
+  /** Louder or softer, the marked notes by as much. */
+  scaleVel(by: number): void {
+    const sel = this.marked()
+    if (sel.length) this.change(sel, (n) => ({ ...n, vel: clamp(n.vel + by, 0.05, 1) }))
+  }
+
   setLevel(level: 0 | 1 | 2): void {
     this.set({ level })
   }
 
   /** The marked notes changed, as one UNDO step. */
-  private change(sel: Note[], fn: (n: Note) => Note): void {
+  private change(sel: Note[], fn: (n: Note) => Note, undoable = true): void {
     const set = new Set(sel)
-    instrument.checkpoint()
+    this.nudged = 0
+    if (undoable) instrument.checkpoint()
     const notes = track().notes
     const out = instrument.replaceNotes(notes.map((n) => (set.has(n) ? fn(n) : n)))
     this.mark(out.filter((_, i) => set.has(notes[i])))
@@ -214,6 +253,7 @@ class JamEdit extends Store<State> {
 
   undo(): void {
     instrument.undo()
+    this.nudged = 0
     this.mark([])
   }
 }

@@ -7,9 +7,10 @@ import { KITS, VOICES } from '../engine/drumkit'
 import { toast } from '../toasts'
 import { Meter } from './Meter'
 import { isFlat, VoiceKnobs } from './VoiceSoundPanel'
-import { Icon, useDrumMenus, usePlayhead } from './drumShared'
+import { useDrumMenus, usePlayhead } from './drumShared'
 import { jamEdit } from './jamEdit'
 import { LevelKeys, ModeKeys } from './ModeKeys'
+import { Icon, Tag } from './icons'
 
 interface Box {
   left: number
@@ -227,23 +228,20 @@ export function DrumEditor() {
       <div className="je-main">
         <div className="je-tb">
           <ModeKeys />
-          <button className="jam-key" disabled={!sel} onClick={copy} title="Copy the marked steps (⌘C)">
-            <Icon name="copy" />
-            COPY
+          <button className="jam-key je-sq" aria-label="Copy" disabled={!sel} onClick={copy} title="Copy the marked steps (⌘C)">
+            <Icon name="copy" size={14} />
           </button>
-          <button className="jam-key" disabled={!sel || !block} onClick={paste} title="Paste at the marked step (⌘V): click where it goes first">
-            <Icon name="paste" />
-            PASTE
+          <button className="jam-key je-sq" aria-label="Paste" disabled={!sel || !block} onClick={paste} title="Paste at the marked step (⌘V): click where it goes first">
+            <Icon name="paste" size={14} />
           </button>
-          <button className="jam-key" disabled={!sel} onClick={duplicate} title="The marked steps again, right after them (⌘D)">
-            DUPLICATE
+          <button className="jam-key je-sq" aria-label="Duplicate" disabled={!sel} onClick={duplicate} title="The marked steps again, right after them (⌘D)">
+            <Icon name="duplicate" size={14} />
           </button>
-          <button className="jam-key" disabled={!sel} onClick={remove} title="Clear the marked steps (Delete)">
-            DELETE
+          <button className="jam-key je-sq" aria-label="Delete" disabled={!sel} onClick={remove} title="Clear the marked steps (Delete)">
+            <Icon name="trash" size={14} />
           </button>
-          <button className="jam-key" disabled={!drums.canUndoGroove} onClick={() => drums.undoGroove()} title={drums.undoWhat ? `UNDO ${drums.undoWhat} (⌘Z)` : 'UNDO (⌘Z)'}>
-            <Icon name="undo" />
-            UNDO
+          <button className="jam-key je-sq" aria-label="Undo" disabled={!drums.canUndoGroove} onClick={() => drums.undoGroove()} title={drums.undoWhat ? `UNDO ${drums.undoWhat} (⌘Z)` : 'UNDO (⌘Z)'}>
+            <Icon name="undo" size={14} />
           </button>
           <span className="je-sep" />
           <LevelKeys active={shown} onPick={pickLevel} />
@@ -264,20 +262,20 @@ export function DrumEditor() {
             ))}
           </div>
           <button className="jam-key" onClick={menus.openLength} title="Length of this pattern">
-            {bars === 1 ? '1 BAR' : `${bars} BARS`} ▾
+            <Tag icon="bars">{bars === 1 ? '1 BAR' : `${bars} BARS`}</Tag>
           </button>
           <span className="je-gap" />
           <button className="jam-key" onClick={(e) => menus.openGrooveStyles(e.currentTarget)} title="Fill A–D with a style by genre">
-            GROOVES
+            <Tag icon="grid">GROOVES</Tag>
           </button>
           <button className="jam-key" onClick={(e) => menus.openFromDeck(e.currentTarget)} title={`Read the drums of the track on deck A or B into pattern ${d.current}`}>
-            FROM DECK
+            <Tag icon="disc">DECK</Tag>
           </button>
           <button className="jam-key" disabled={!menus.filled(d.current)} onClick={() => menus.tool.vary(d.current)} title="Another take of the same groove. Again: another take">
-            VARY
+            <Tag icon="dice">VARY</Tag>
           </button>
           <button className="jam-key" disabled={!menus.filled(d.current)} onClick={menus.openFill} title="A fill on the last beat, or the last two">
-            FILL
+            <Tag icon="fill">FILL</Tag>
           </button>
           <button className="jam-key je-sq" onClick={menus.openMore} title="MORE, LESS and CLEAR of this pattern" aria-label="More pattern tools">
             ⋯
@@ -288,7 +286,7 @@ export function DrumEditor() {
           <div className="je-line je-nums">
             <div className="je-head">
               <button className="jam-key je-kit" onClick={menus.openKits} title="Drum kit">
-                {d.ready ? KITS.find((k) => k.id === d.kit)?.label : '…'} ▾
+                <Tag icon="drum">{d.ready ? KITS.find((k) => k.id === d.kit)?.label : '…'}</Tag>
               </button>
             </div>
             <div className="je-steps" aria-hidden="true">
@@ -384,13 +382,13 @@ export function DrumEditor() {
         <VoiceKnobs voice={focus} />
         <div className="je-srow">
           <button className="jam-key" onClick={() => menus.loadFile(focus)} title={`A sound file of your own on ${VOICES[focus]}`}>
-            LOAD FILE
+            <Tag icon="file">FILE</Tag>
           </button>
           <button className="jam-key" onClick={(e) => menus.openPads(e, focus)} title="The sound of a Sampler pad, or back to the kit's">
-            FROM PAD ▾
+            <Tag icon="pads">PAD</Tag>
           </button>
           <button className="jam-key" disabled={isFlat(focus)} onClick={() => drums.resetShape(focus)} title={`${VOICES[focus]} back as it came: every knob reset`}>
-            RESET
+            <Tag icon="reset">RESET</Tag>
           </button>
         </div>
       </div>

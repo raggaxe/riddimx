@@ -20,6 +20,8 @@ import { outboard } from '../engine/outboard'
 import { EnginePanel, GearIcon } from './EnginePanel'
 import { EchoUnit } from './Rack'
 import { PAD_MODES, RIDDIM_PADS, padModes, riddimOn, riddimPad, type PadMode } from '../padmode'
+import { Tag, namedIcon } from './icons'
+import { RIDDIM_ICON, STEM_ICON } from './stemIcons'
 
 const SOURCE_LABEL = { none: 'EMPTY', local: 'FILE', youtube: 'YOUTUBE', spotify: 'SPOTIFY' }
 const STEM_LABEL: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HAT' }
@@ -344,7 +346,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   disabled={empty}
                   title="Tap the tempo in time with the music. Shift+click: this is the one of the bar"
                 >
-                  TAP
+                  <Tag icon="tap">TAP</Tag>
                 </button>
                 <button onClick={() => deck.scaleBpm(0.5)} disabled={!s.bpm} title="Half the BPM">
                   ½
@@ -426,7 +428,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         onClick={() => deck.loopIn()}
                         title="Loop IN: mark where the loop starts"
                       >
-                        IN
+                        <Tag icon="one">IN</Tag>
                       </button>
                       <button
                         className={'pad loop' + (s.loop ? ' set' : '')}
@@ -434,7 +436,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         onClick={() => deck.loopOut()}
                         title="Loop OUT: close the loop here. While looping: exit"
                       >
-                        OUT
+                        <Tag icon="loop">OUT</Tag>
                       </button>
                       <BarLoop deck={deck} beats={s.loop?.beats ?? null} disabled={empty} />
                       <LoopSize deck={deck} beats={s.loop?.beats ?? null} disabled={empty} />
@@ -459,10 +461,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         }
                         aria-label={r.label}
                       >
-                        <span className="rl">{r.label}</span>
-                        <span className="rs" aria-hidden>
-                          {r.short}
-                        </span>
+                        <Tag icon={RIDDIM_ICON[i]}>{r.short}</Tag>
                       </button>
                     ))}
                   {mode === 'stems' &&
@@ -487,7 +486,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                                 : '') + 'Click: take out / put back. Right-click or Shift+click: solo this part'
                         }
                       >
-                        {STEM_LABEL[st]}
+                        <Tag icon={STEM_ICON[st]}>{STEM_LABEL[st]}</Tag>
                       </button>
                     ))}
                 </div>
@@ -509,14 +508,14 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                     s.playing ? 'CUE: back to the cue point and stop' : 'CUE: set the cue here. Hold: play from it until released'
                   }
                 >
-                  CUE
+                  <Tag icon="pin">CUE</Tag>
                 </button>
                 <button
-                  className={'btn play' + (s.playing ? ' on' : '')}
+                  className={'btn play' + (s.playing ? ' on' : '') + (deck.isHeld ? ' held' : '')}
                   disabled={empty || s.loading}
                   onClick={() => deck.toggle()}
                   aria-label={s.playing ? 'Pause' : 'Play'}
-                  title={s.playing ? 'Pause' : 'Play'}
+                  title={s.playing ? 'Pause' : deck.isHeld ? 'Coming in on the one, after the JAM fill (press again to cancel)' : 'Play'}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     {s.playing ? (
@@ -539,7 +538,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         : 'Follows the tempo and beats of deck ' + other.name
                   }
                 >
-                  SYNC
+                  <Tag icon="sync">SYNC</Tag>
                 </button>
                 <button
                   className="btn rew"
@@ -582,7 +581,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
           onPointerCancel={() => s.dubbing && deck.dubPress(false)}
           title="DUB: throws this deck into a long echo. TIME, FDBK, TONE and SPRING change that echo live"
         >
-          DUB
+          <Tag icon="echo">DUB</Tag>
         </button>
         {/* The effect's name switches it on and off; the arrow beside it picks another one. */}
         <div className={'fx-pick' + (s.fxOn ? ' on' : '')}>
@@ -593,7 +592,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
             onClick={() => deck.toggleFx()}
             title={FX_HINT[s.fx] + (s.fxOn ? '. Click to turn off' : '. Click to turn on')}
           >
-            {FX_LABEL[s.fx]}
+            <Tag opt icon={namedIcon(s.fx)}>{FX_LABEL[s.fx]}</Tag>
           </button>
           <label className="fx-choose" title="Pick the effect">
             <svg viewBox="0 0 10 10" width="8" height="8" aria-hidden="true">
@@ -683,7 +682,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
               : 'THROW into the tape echo while held'
           }
         >
-          THROW
+          <Tag icon="throw">THROW</Tag>
         </button>
         {/* The gear opens the tape echo's settings; it never fires a THROW. */}
         <button

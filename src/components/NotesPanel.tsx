@@ -5,6 +5,7 @@ import { library } from '../library'
 import { linePlayed, notes, playedTitles } from '../notes'
 import { formatSet, setTimer } from '../setTimer'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 /** "Artist – Title · 120 BPM · 8A" for a deck's track. */
 function trackLine(i: number): string | null {
@@ -92,17 +93,17 @@ export function NotesButton() {
           <div className="nt-bar">
             <div className="nt-tabs" role="tablist">
               <button role="tab" aria-selected={view === 'write'} className={view === 'write' ? 'on' : ''} onClick={() => setView('write')}>
-                WRITE
+                <Tag icon="draw">WRITE</Tag>
               </button>
               <button role="tab" aria-selected={view === 'list'} className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>
-                SET LIST {items.length > 0 && done + '/' + items.length}
+                <Tag icon="list">LIST {items.length > 0 && done + '/' + items.length}</Tag>
               </button>
             </div>
             <button onClick={() => onAir && insert('- ' + onAir)} disabled={!onAir} title={onAir ? 'Add the track on air: ' + onAir : 'No track on air'}>
-              + ON AIR
+              <Tag icon="disc">+ ON AIR</Tag>
             </button>
             <button onClick={() => insert(stamp())} title="Add a time stamp (set time if the countdown runs, else the clock)">
-              + TIME
+              <Tag icon="clock">+ TIME</Tag>
             </button>
           </div>
           {view === 'write' ? (

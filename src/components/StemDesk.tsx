@@ -6,6 +6,8 @@ import { clamp, useStore } from '../store'
 import { useEngineValue } from '../useEngineValue'
 import { Knob } from './Knob'
 import { RIDDIM_PADS, riddimOn, riddimPad } from '../padmode'
+import { Tag, namedIcon } from './icons'
+import { RIDDIM_ICON, STEM_ICON } from './stemIcons'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 const LS_FXALL = 'vx_desk_fxall' // which decks show FX ALL: '', 'A', 'B' or 'AB'
@@ -159,7 +161,7 @@ function Strip({ deck, stem, meter, fxAll, fallback, onFader }: { deck: Deck; st
         onClick={() => deck.toggleStem(stem)}
         title={muted ? STEM_NAME[stem] + ' is off: click to bring it back' : STEM_NAME[stem] + ' is on: click to mute it (same as the deck pad)'}
       >
-        {STEM_NAME[stem]}
+        <Tag icon={STEM_ICON[stem]}>{STEM_NAME[stem]}</Tag>
       </button>
       <button
         className={'desk-cue' + (cued ? ' lit' : '')}
@@ -197,8 +199,12 @@ function AuxKey({ i, deck, on, onKey }: { i: number; deck: DeckName; on: boolean
       onClick={onKey}
       title={on ? 'Press again: the faders go back to what they were' : 'AUX ' + (i + 1) + ' (' + fx.hint + ')' + (bypassed ? ', on bypass' : '') + ': each fader of deck ' + deck + ' is that stem’s send into it'}
     >
-      <b>AUX {i + 1}</b>
-      <small>{bypassed ? 'BYP' : fx.label}</small>
+      <b>
+        <Tag opt icon={bypassed ? 'bypass' : namedIcon(fx.label, 'wave')}>AUX {i + 1}</Tag>
+      </b>
+      <small>
+        {bypassed ? 'BYP' : fx.label}
+      </small>
       <i aria-hidden="true" />
     </button>
   )
@@ -230,13 +236,14 @@ function DeckStrips({ deck, fxAll, onPage, onAux, name, fallback, onFader }: { d
           {RIDDIM_PADS.map((r, i) => (
             <button
               key={r.label}
+              aria-label={r.label}
               className={'desk-key' + (i < 3 && riddimOn(s.stems, i) ? ' on' : '')}
               aria-pressed={i < 3 ? riddimOn(s.stems, i) : undefined}
               disabled={!deck.canStems}
               title={r.hint + (i < 3 ? '. Press again: the whole track comes back' : '')}
               onClick={() => riddimPad(deck, i)}
             >
-              {r.label}
+              <Tag icon={RIDDIM_ICON[i]}>{r.short}</Tag>
             </button>
           ))}
         </span>
@@ -245,10 +252,10 @@ function DeckStrips({ deck, fxAll, onPage, onAux, name, fallback, onFader }: { d
         {/* VOL, FX ALL and AUX 1–4 beside the scale they change. The same sends on another surface: nothing in the sound moves. */}
         <span className="desk-page" role="radiogroup" aria-label={'What the faders of deck ' + d + ' do'}>
           <button role="radio" aria-checked={onFader === null && !fxAll} className={'desk-key' + (onFader === null && !fxAll ? ' on' : '')} onClick={() => onPage(false)} title="VOLUME: the faders set the level of each stem">
-            VOL
+            <Tag icon="channel">VOL</Tag>
           </button>
           <button role="radio" aria-checked={onFader === null && fxAll} className={'desk-key' + (onFader === null && fxAll ? ' on' : '')} onClick={() => onPage(true)} title="FX ALL: the faders send each stem into the AUX picked under its knobs, all together">
-            FX ALL
+            <Tag icon="space">FX ALL</Tag>
           </button>
           <span className="gap" aria-hidden="true" />
           {[0, 1, 2, 3].map((i) => (
@@ -273,7 +280,7 @@ function DeckStrips({ deck, fxAll, onPage, onAux, name, fallback, onFader }: { d
 }
 
 /** A key that shows what is picked and opens the list of choices. */
-function DeskPick<T extends string | number>({ label, title, className, value, options, onPick }: { label: string; title?: string; className?: string; value: T; options: { id: T; label: string; hint?: string }[]; onPick: (id: T) => void }) {
+function DeskPick<T extends string | number>({ icons, label, title, className, value, options, onPick }: { icons?: boolean; label: string; title?: string; className?: string; value: T; options: { id: T; label: string; hint?: string }[]; onPick: (id: T) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -310,7 +317,7 @@ function DeskPick<T extends string | number>({ label, title, className, value, o
                 setOpen(false)
               }}
             >
-              {o.label}
+              <Tag opt icon={icons ? namedIcon(o.label, 'wave') : undefined}>{o.label}</Tag>
             </button>
           ))}
         </div>
@@ -337,7 +344,7 @@ function FxKnob({ label, value, format, onChange, reset = 0.5, origin, className
 
 /**
  * Between the two decks: one AUX under the hand, without leaving the faders. Its effect, the effect's two
- * knobs, how much comes back (RETURN), BYP and CLEAR SENDS. The AUX is one for both decks. It shows the
+ * knobs, how much comes back (RETURN), BYP and CLEAR. The AUX is one for both decks. It shows the
  * last AUX key pressed on either side, or the one picked here.
  */
 function AuxEdit({ i, onPick }: { i: number; onPick: (i: number) => void }) {
@@ -350,7 +357,7 @@ function AuxEdit({ i, onPick }: { i: number; onPick: (i: number) => void }) {
   return (
     <section className={'desk-fx aux' + (i + 1) + (bypassed ? ' bypassed' : '')} aria-label={'AUX ' + (i + 1) + ' effect settings'}>
       <DeskPick label="AUX shown" title="Which AUX these knobs work" className="which" value={i} options={p.aux.map((a, k) => ({ id: k, label: 'AUX ' + (k + 1), hint: AUX_FX.find((f) => f.id === a.fx)!.label }))} onPick={onPick} />
-      <DeskPick label={'AUX ' + (i + 1) + ' effect'} className="effect" value={aux.fx} options={FX_SHORT} onPick={(id: AuxFx) => plugin.updateAux(i, { fx: id })} />
+      <DeskPick icons label={'AUX ' + (i + 1) + ' effect'} className="effect" value={aux.fx} options={FX_SHORT} onPick={(id: AuxFx) => plugin.updateAux(i, { fx: id })} />
       <div className="desk-fxknobs">
         {empty ? (
           <p>Pick an effect</p>
@@ -371,12 +378,10 @@ function AuxEdit({ i, onPick }: { i: number; onPick: (i: number) => void }) {
         onClick={() => plugin.updateAux(i, { bypass: !aux.bypass })}
         title={bypassed ? 'Bypassed: the effect is off and what was ringing in it is gone. Click to bring it back' : 'Bypass: cuts the effect at once, repeats and tail included'}
       >
-        BYP
+        <Tag icon="bypass">BYP</Tag>
       </button>
       <button className="desk-key" disabled={!sending} onClick={() => plugin.clearSends(i)} title={'Every send into AUX ' + (i + 1) + ' back to zero, on both decks'}>
-        CLEAR
-        <br />
-        SENDS
+        <Tag icon="trash">CLEAR</Tag>
       </button>
     </section>
   )

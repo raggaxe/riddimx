@@ -38,21 +38,33 @@ class Scheduler {
   }
 
   private tick(): void {
+    clock.arrive(mixer.ctx.currentTime + LOOKAHEAD)
     if (!clock.get().playing || !this.jobs.size) {
       if (!clock.get().playing) this.until = null
       return
     }
     clock.follow()
     const now = mixer.ctx.currentTime
-    let from = this.until ?? now
+    let from = Math.max(this.until ?? now, clock.startAt)
     if (from < now - STALE) {
       this.worstLate = Math.max(this.worstLate, now - from)
       from = now
     }
     const to = now + LOOKAHEAD
     if (to <= from) return
-    const fromBeat = clock.beatAt(from)
-    const toBeat = clock.beatAt(to)
+    // The JAM lands on a deck inside this window: the old line up to there, the deck's from there on.
+    const land = clock.landsBefore(to)
+    if (land) {
+      const at = Math.max(from, land.time)
+      if (land.time > from) this.hand(clock.beatAt(from), land.beat - 1e-6)
+      clock.touchDown(at)
+      from = at
+    }
+    this.hand(clock.beatAt(from), clock.beatAt(to))
+    this.until = to
+  }
+
+  private hand(fromBeat: number, toBeat: number): void {
     const timeOf = (b: number) => clock.timeOf(b)
     for (const job of this.jobs) {
       try {
@@ -61,7 +73,6 @@ class Scheduler {
         console.error('JAM job failed', e)
       }
     }
-    this.until = to
   }
 
   dispose(): void {

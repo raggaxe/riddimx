@@ -6,6 +6,7 @@ import { EchoUnit } from './Rack'
 import { VoicePanel } from './VoicePanel'
 import { DUB_PRESET_DRAG, dubBox, FACTORY } from '../engine/dubbox'
 import { aiFire } from '../engine/aifire'
+import { Tag } from './icons'
 
 /** What kind of sound a Dub Box preset is, for the colour of its pad. */
 function soundKind(name: string): string {
@@ -108,7 +109,9 @@ export function FireButton({ target, label = 'FIRE ' + target, editing }: { targ
         on={second ? d.fire2Playing : d.playing}
         label={
           <>
-            <b>{label}</b>
+            <b>
+              <Tag icon="siren" size={16}>{label}</Tag>
+            </b>
             <small>{name}</small>
           </>
         }
@@ -157,7 +160,7 @@ export function AiFireKey({ icon }: { icon?: boolean } = {}) {
           : 'AI FIRE: listens to the deck on air and fires a Dub Box sound at the next good moment (phrase end, vocal gap, break). Once; press again to cancel'
       }
     >
-      {icon ? spark : 'AI FIRE'}
+      {icon ? spark : <Tag icon="spark">AI</Tag>}
       {a.armed && a.left !== null ? <b className="cp-count">{a.left}</b> : null}
     </button>
   )

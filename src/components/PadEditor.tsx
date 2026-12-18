@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { PadGain } from './PadGain'
 import { putOnPad } from './SoundLibrary'
 import { SoundEditor } from './SoundEditor'
+import { Tag } from './icons'
 
 /** The PAD EDITOR of the Sampler tab: the selected pad's name, colour, sound, cut and level. */
 export function PadEditor({ index, pad, onPick }: { index: number; pad: Pad; onPick: () => void }) {
@@ -100,13 +101,13 @@ export function PadEditor({ index, pad, onPick }: { index: number; pad: Pad; onP
           <>
             <span>Pad {index + 1} is empty. Drag a sound here, or</span>
             <button className="sed-key" onClick={onPick}>
-              PICK A FILE
+              <Tag icon="file">FILE</Tag>
             </button>
           </>
         }
       >
         <button className="sed-key" disabled={!name} onClick={() => sampler.clear(index)} title="Remove the sound from the pad (the file stays where it is)">
-          CLEAR PAD
+          <Tag icon="trash">CLEAR</Tag>
         </button>
       </SoundEditor>
     </section>

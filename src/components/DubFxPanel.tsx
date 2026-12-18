@@ -2,6 +2,7 @@ import { deckA, deckB, type Deck } from '../engine/deck'
 import { useStore } from '../store'
 import { DubChoice, DubDecay, DubKnobs, DubPresets, DubReset } from './DubControls'
 import { EchoUnit } from './Rack'
+import { Tag } from './icons'
 
 /** DUB of one deck, here as on the deck itself: its echo, played while its settings are in front of you. */
 function DubKey({ deck }: { deck: Deck }) {
@@ -20,7 +21,7 @@ function DubKey({ deck }: { deck: Deck }) {
       onPointerCancel={() => s.dubbing && deck.dubPress(false)}
       title={deck.canFx ? 'DUB: throws deck ' + deck.name + ' into the DUB echo' : 'Effects work on files, and on YouTube clips in the desktop app'}
     >
-      DUB {deck.name}
+      <Tag icon="echo">DUB {deck.name}</Tag>
     </button>
   )
 }

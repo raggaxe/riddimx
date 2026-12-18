@@ -4,6 +4,7 @@ import { deckA, deckB, type Deck } from '../engine/deck'
 import { downloads, type Download } from '../downloads'
 import { library } from '../library'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 const mb = (n?: number) => (n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : '')
 
@@ -44,16 +45,16 @@ export function DownloadPanel() {
         />
       </form>
       <button className="btn" onClick={() => void go()} disabled={!url.trim() || !downloads.available}>
-        Download
+        <Tag icon="download">Download</Tag>
       </button>
       {downloads.available && (
         <button className="btn" onClick={() => downloads.reveal()} title={folder ?? undefined}>
-          Open folder
+          <Tag icon="folder">Folder</Tag>
         </button>
       )}
       {downloads.available && (
         <button className={'btn' + (server ? ' on' : '')} onClick={() => setSetup(!setup)} aria-expanded={setup} title="YouTube links through your own MeTube server">
-          Server
+          <Tag icon="globe">Server</Tag>
         </button>
       )}
     </div>
@@ -110,7 +111,7 @@ export function DownloadPanel() {
           </table>
           {list.some((d) => d.status !== 'downloading') && (
             <button className="btn small dl-clear" onClick={() => downloads.clear()}>
-              Clear finished
+              <Tag icon="trash">Clear</Tag>
             </button>
           )}
         </div>

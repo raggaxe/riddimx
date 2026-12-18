@@ -5,13 +5,74 @@ import { decks } from '../engine/deck'
 import { drums, type PatternId } from '../engine/drums'
 import { GridDoubt, READ_BARS, SENS_DEFAULT, cannotRead, match, readDeck, type Match, type ReadBars } from '../engine/drumread'
 import { toast } from '../toasts'
+import { Tag } from './icons'
 
 type Mode = 'copy' | 'complement' | 'match'
 const MODES: { id: Mode; label: string; hint: string }[] = [
   { id: 'copy', label: 'COPY', hint: 'The drums of the track become the pattern' },
-  { id: 'complement', label: 'COMPLEMENT', hint: 'Only what the track leaves room for: PERC and SHAKER in its holes, never on its kick' },
+  { id: 'complement', label: 'ADD', hint: 'Only what the track leaves room for: PERC and SHAKER in its holes, never on its kick' },
   { id: 'match', label: 'MATCH', hint: 'The styles of the GROOVES menu closest to the track' },
 ]
+
+/** SENS and READ, with the ways out when the deck's grid does not fit its music. */
+export function ReadRow({
+  deck,
+  sens,
+  onSens,
+  off,
+  busy,
+  doubt,
+  onRead,
+}: {
+  deck: 'A' | 'B'
+  sens: number
+  onSens: (v: number) => void
+  off: boolean
+  busy: boolean
+  doubt: GridDoubt | null
+  onRead: (force?: boolean, tempo?: number, shift?: number) => void
+}) {
+  return (
+    <div className="fdk-row">
+      <label className="fdk-cap" htmlFor="fdk-sens">
+        SENS
+      </label>
+      <input
+        id="fdk-sens"
+        className="fdk-sens"
+        type="range"
+        min={0}
+        max={100}
+        value={Math.round(((0.6 - sens) / 0.45) * 100)}
+        onChange={(e) => onSens(0.6 - (Number(e.target.value) / 100) * 0.45)}
+        title="Higher: quieter hits count too. Lower: only the clear ones"
+      />
+      <button className="grv-key fdk-read" disabled={off || busy} onClick={() => onRead(!!doubt)}>
+        <Tag icon="eye">{busy ? 'READING…' : doubt ? 'READ ANYWAY' : 'READ'}</Tag>
+      </button>
+      {doubt && !doubt.shift && (
+        <button
+          className="grv-key fdk-read"
+          disabled={busy}
+          onClick={() => onRead(true, doubt.heard)}
+          title={`Deck ${deck} takes ${Math.round(doubt.heard * 10) / 10} BPM and a new beat grid (remembered for this track), then reads`}
+        >
+          SET {Math.round(doubt.heard * 10) / 10} BPM · READ
+        </button>
+      )}
+      {doubt && !!doubt.shift && (
+        <button
+          className="grv-key fdk-read"
+          disabled={busy}
+          onClick={() => onRead(true, undefined, doubt.shift)}
+          title={`The beat grid of deck ${deck} moves ${Math.round(Math.abs(doubt.shift) * 1000)} ms onto the beat here (same BPM; SYNC follows it too), then reads`}
+        >
+          MOVE GRID · READ
+        </button>
+      )}
+    </div>
+  )
+}
 
 /**
  * FROM DECK: reads the drums of the track on deck A or B (1, 2 or 4 bars from the one playing) into one
@@ -84,48 +145,11 @@ export function FromDeckPanel({ anchor, target, onClose }: { anchor: HTMLElement
           <span className="fdk-cap">MODE</span>
           {MODES.map((m) => (
             <button key={m.id} className={'grv-key' + (mode === m.id ? ' on' : '')} aria-pressed={mode === m.id} onClick={() => setMode(m.id)} title={m.hint}>
-              {m.label}
+              <Tag icon={m.id === 'copy' ? 'copy' : m.id === 'match' ? 'target' : 'plus'}>{m.label}</Tag>
             </button>
           ))}
         </div>
-        <div className="fdk-row">
-          <label className="fdk-cap" htmlFor="fdk-sens">
-            SENS
-          </label>
-          <input
-            id="fdk-sens"
-            className="fdk-sens"
-            type="range"
-            min={0}
-            max={100}
-            value={Math.round(((0.6 - sens) / 0.45) * 100)}
-            onChange={(e) => setSens(0.6 - (Number(e.target.value) / 100) * 0.45)}
-            title="Higher: quieter hits count too. Lower: only the clear ones"
-          />
-          <button className="grv-key fdk-read" disabled={!!why || busy} onClick={() => void read(!!doubt)}>
-            {busy ? 'READING…' : doubt ? 'READ ANYWAY' : 'READ'}
-          </button>
-          {doubt && !doubt.shift && (
-            <button
-              className="grv-key fdk-read"
-              disabled={busy}
-              onClick={() => void read(true, doubt.heard)}
-              title={`Deck ${deck} takes ${Math.round(doubt.heard * 10) / 10} BPM and a new beat grid (remembered for this track), then reads`}
-            >
-              SET {Math.round(doubt.heard * 10) / 10} BPM · READ
-            </button>
-          )}
-          {doubt && !!doubt.shift && (
-            <button
-              className="grv-key fdk-read"
-              disabled={busy}
-              onClick={() => void read(true, undefined, doubt.shift)}
-              title={`The beat grid of deck ${deck} moves ${Math.round(Math.abs(doubt.shift) * 1000)} ms onto the beat here (same BPM; SYNC follows it too), then reads`}
-            >
-              MOVE GRID · READ
-            </button>
-          )}
-        </div>
+        <ReadRow deck={deck} sens={sens} onSens={setSens} off={!!why} busy={busy} doubt={doubt} onRead={read} />
         <p className="fdk-note">
           {why ??
             `${st.title || 'Track'} · ${Math.round(st.bpm! * 10) / 10} BPM · ${stems ? 'drums stem' : 'whole mix (separate the stems for a cleaner read)'}${st.playing ? ' · from the bar playing' : ' · from the playhead'}`}
@@ -144,7 +168,7 @@ export function FromDeckPanel({ anchor, target, onClose }: { anchor: HTMLElement
                 </div>
                 <span />
                 <button className="grv-key grv-use" onClick={() => use(m)} title={`Put ${m.style.name} in pattern ${target}`}>
-                  USE
+                  <Tag icon="check">USE</Tag>
                 </button>
               </li>
             ))}

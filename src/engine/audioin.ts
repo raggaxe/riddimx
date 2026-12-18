@@ -7,7 +7,7 @@ import { INSERTS, defaults, makeInsert, type Insert, type InsertKind } from './i
 /**
  * JAM · AUDIO IN: a guitar, bass or keyboard through the sound interface.
  *
- *   interface ─► input 1 / 2 / 1+2 ─► GAIN ─► Ø ─► HPF ─► LPF ─► 4 insert slots ─► MONITOR ─► the AUDIO IN strip
+ *   interface ─► input 1 / 2 / 1+2 ─► GAIN ─► Ø ─► 4 effects (or past them: BYP) ─► MONITOR ─► the AUDIO IN strip
  *
  * Nothing on the way cleans the sound (no echo cancelling, noise suppression or auto gain). MONITOR off:
  * the player hears the interface's own direct monitor and the app sends nothing out (the looper, later,
@@ -29,8 +29,8 @@ export interface AudioInState {
   input: InputPick
   gain: number // dB
   invert: boolean
-  hpf: number // Hz, at 20 off
-  lpf: number // Hz, at 20000 off
+  /** BYP: past the four effects at once. */
+  bypass: boolean
   monitor: boolean
   slots: Slot[]
   /** Round trip out ─► in, measured (ms), or null. */
@@ -40,9 +40,6 @@ export interface AudioInState {
 }
 
 const LS = 'vx_jam_audioin'
-const HPF_OFF = 20
-const LPF_OFF = 20000
-
 const emptySlot = (): Slot => ({ kind: null, bypass: false, params: {} })
 
 function cleanSlot(s: Partial<Slot> | undefined): Slot {
@@ -53,7 +50,20 @@ function cleanSlot(s: Partial<Slot> | undefined): Slot {
   return { kind, bypass: s?.bypass === true, params }
 }
 
-function saved(): Partial<AudioInState> {
+/** The board as it comes: one of each, in the order a pedalboard has them. Only the EQ is in (and flat), the rest wait in BYP. */
+const starter = (): Slot[] => (['eq', 'comp', 'drive', 'spring'] as const).map((kind) => ({ kind, bypass: kind !== 'eq', params: defaults(kind) }))
+
+/** HPF and LPF used to be the input's own: now they are an EQ, on the first free place. `hpf`, `lpf`: what was kept. */
+function board(s: { slots?: Partial<Slot>[]; hpf?: number; lpf?: number }): Slot[] {
+  const slots = Array.from({ length: SLOT_COUNT }, (_, i) => cleanSlot(s.slots?.[i]))
+  const hpf = clamp(Number(s.hpf ?? 20), 20, 500)
+  const lpf = clamp(Number(s.lpf ?? 20000), 1000, 20000)
+  const free = slots.findIndex((x) => !x.kind)
+  if (free >= 0 && (hpf > 20 || lpf < 20000)) slots[free] = { kind: 'eq', bypass: false, params: { ...defaults('eq'), hpf, lpf } }
+  return slots
+}
+
+function saved(): Partial<AudioInState> & { hpf?: number; lpf?: number; v?: number } {
   try {
     return JSON.parse(localStorage.getItem(LS) || '{}')
   } catch {
@@ -103,13 +113,14 @@ class AudioIn extends Store<AudioInState> {
   private merger: ChannelMergerNode
   private gainNode: GainNode
   private polarity: GainNode
-  private hp: BiquadFilterNode
-  private lp: BiquadFilterNode
+  /** The two ways on from the input: through the effects, and past them. */
+  private through: GainNode
+  private past: GainNode
   private slotNodes: SlotNodes[]
   private monitorGain: GainNode
-  /** After the filters, before the inserts: what the input meter shows (and the looper's "pre"). */
+  /** Before the effects: what the input meter shows (and the looper's "pre"). */
   readonly signal: GainNode
-  /** After the inserts, before MONITOR (the looper's "post"). */
+  /** After the effects, before MONITOR (the looper's "post"). */
   readonly preMonitor: GainNode
 
   constructor() {
@@ -120,10 +131,9 @@ class AudioIn extends Store<AudioInState> {
       input: s.input === 'R' || s.input === 'ST' ? s.input : 'L',
       gain: clamp(Number(s.gain ?? 0), -12, 36),
       invert: s.invert === true,
-      hpf: clamp(Number(s.hpf ?? HPF_OFF), HPF_OFF, 500),
-      lpf: clamp(Number(s.lpf ?? LPF_OFF), 1000, LPF_OFF),
+      bypass: s.bypass === true,
       monitor: s.monitor !== false,
-      slots: Array.from({ length: SLOT_COUNT }, (_, i) => cleanSlot(s.slots?.[i])),
+      slots: s.v !== 2 && !s.slots?.some((x) => x?.kind) && !(s.hpf! > 20) && !(s.lpf! < 20000) ? starter() : board(s),
       latency: Number.isFinite(s.latency) ? (s.latency as number) : null,
       calibrating: false,
       error: null,
@@ -133,16 +143,12 @@ class AudioIn extends Store<AudioInState> {
     this.merger = ctx.createChannelMerger(2)
     this.gainNode = ctx.createGain()
     this.polarity = ctx.createGain()
-    this.hp = ctx.createBiquadFilter()
-    this.hp.type = 'highpass'
-    this.hp.Q.value = 0.7
-    this.lp = ctx.createBiquadFilter()
-    this.lp.type = 'lowpass'
-    this.lp.Q.value = 0.7
+    this.through = ctx.createGain()
+    this.past = ctx.createGain()
     this.signal = ctx.createGain()
     this.monitorGain = ctx.createGain()
     this.preMonitor = ctx.createGain()
-    this.merger.connect(this.gainNode).connect(this.polarity).connect(this.hp).connect(this.lp).connect(this.signal)
+    this.merger.connect(this.gainNode).connect(this.polarity).connect(this.signal)
     this.slotNodes = Array.from({ length: SLOT_COUNT }, () => {
       const n = { input: ctx.createGain(), output: ctx.createGain(), dry: ctx.createGain(), wet: ctx.createGain(), fx: null }
       n.input.connect(n.dry).connect(n.output)
@@ -154,7 +160,9 @@ class AudioIn extends Store<AudioInState> {
       last.connect(n.input)
       last = n.output
     }
-    last.connect(this.preMonitor).connect(this.monitorGain).connect(jam.strip.audioin.input)
+    last.connect(this.through).connect(this.preMonitor)
+    this.signal.connect(this.past).connect(this.preMonitor)
+    this.preMonitor.connect(this.monitorGain).connect(jam.strip.audioin.input)
     this.routeInput()
     this.apply()
     this.state.slots.forEach((_, i) => this.buildSlot(i))
@@ -235,7 +243,7 @@ class AudioIn extends Store<AudioInState> {
     }
   }
 
-  update(change: Partial<Pick<AudioInState, 'gain' | 'invert' | 'hpf' | 'lpf' | 'monitor'>>): void {
+  update(change: Partial<Pick<AudioInState, 'gain' | 'invert' | 'bypass' | 'monitor'>>): void {
     this.set(change)
     this.apply()
     this.persist()
@@ -246,8 +254,8 @@ class AudioIn extends Store<AudioInState> {
     const now = mixer.ctx.currentTime
     this.gainNode.gain.setTargetAtTime(Math.pow(10, s.gain / 20), now, 0.01)
     this.polarity.gain.setTargetAtTime(s.invert ? -1 : 1, now, 0.005)
-    this.hp.frequency.setTargetAtTime(s.hpf <= HPF_OFF ? 5 : s.hpf, now, 0.01)
-    this.lp.frequency.setTargetAtTime(s.lpf >= LPF_OFF ? mixer.ctx.sampleRate / 2 - 100 : s.lpf, now, 0.01)
+    this.through.gain.setTargetAtTime(s.bypass ? 0 : 1, now, 0.008)
+    this.past.gain.setTargetAtTime(s.bypass ? 1 : 0, now, 0.008)
     this.monitorGain.gain.setTargetAtTime(s.monitor ? 1 : 0, now, 0.01)
   }
 
@@ -376,21 +384,20 @@ class AudioIn extends Store<AudioInState> {
 
   /** What a LIVE SESSION keeps of the input and its pedalboard. */
   snapshot() {
-    const { device, input, gain, invert, hpf, lpf, monitor, slots } = this.state
-    return { device, input, gain, invert, hpf, lpf, monitor, slots }
+    const { device, input, gain, invert, bypass, monitor, slots } = this.state
+    return { device, input, gain, invert, bypass, monitor, slots }
   }
 
   /** The device only if this computer has it; the measured latency stays this computer's. */
-  restore(s: Partial<ReturnType<AudioIn['snapshot']>>): void {
+  restore(s: Partial<ReturnType<AudioIn['snapshot']>> & { hpf?: number; lpf?: number }): void {
     if (typeof s.device === 'string' && (s.device === '' || mixer.get().inputs.some((d) => d.id === s.device)) && s.device !== this.state.device) this.setDevice(s.device)
     this.set({
       input: s.input === 'R' || s.input === 'ST' ? s.input : 'L',
       gain: clamp(Number(s.gain ?? 0), -12, 36),
       invert: s.invert === true,
-      hpf: clamp(Number(s.hpf ?? HPF_OFF), HPF_OFF, 500),
-      lpf: clamp(Number(s.lpf ?? LPF_OFF), 1000, LPF_OFF),
+      bypass: s.bypass === true,
       monitor: s.monitor !== false,
-      slots: Array.from({ length: SLOT_COUNT }, (_, i) => cleanSlot(s.slots?.[i])),
+      slots: board(s),
     })
     this.routeInput()
     this.apply()
@@ -404,9 +411,9 @@ class AudioIn extends Store<AudioInState> {
   }
 
   private persist(): void {
-    const { device, input, gain, invert, hpf, lpf, monitor, slots, latency } = this.state
+    const { device, input, gain, invert, bypass, monitor, slots, latency } = this.state
     try {
-      localStorage.setItem(LS, JSON.stringify({ device, input, gain, invert, hpf, lpf, monitor, slots, latency }))
+      localStorage.setItem(LS, JSON.stringify({ v: 2, device, input, gain, invert, bypass, monitor, slots, latency }))
     } catch {
       /* not remembered */
     }
