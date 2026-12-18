@@ -16,6 +16,7 @@ import logo from '../assets/riddimx-x.svg'
 import { TransitionMoves, TransitionRoute, TransitionTiming } from './Transitions'
 import { MixerDesk, PhonesRow, phonesIcon } from './MixerDesk'
 import { padHold } from './padHold'
+import { Tag, type IconName } from './icons'
 
 /** Readouts while a knob turns, matching what the deck does with the value. */
 const eqDb = (v: number): string => (v <= -0.99 ? 'KILL' : (v >= 0 ? '+' : '') + (v < 0 ? v * 30 : v * 8).toFixed(1) + ' dB')
@@ -352,7 +353,7 @@ export function DubBoxStrip() {
             onClick={() => pick('noise')}
             title="Dub Box noises: sirens, laser, spring"
           >
-            DUB
+            <Tag icon="siren">DUB</Tag>
           </button>
           <button
             className={(view === 'sounds' ? 'now' : '') + (anyPlaying ? ' lit' : '')}
@@ -360,7 +361,7 @@ export function DubBoxStrip() {
             onClick={() => pick('sounds')}
             title="Sampler sounds: jingles, shouts, effects"
           >
-            SOUNDS
+            <Tag icon="pads">SOUNDS</Tag>
           </button>
         </div>
         {view === 'noise' ? (
@@ -405,7 +406,7 @@ export function DubBoxStrip() {
           onPointerCancel={() => dubBox.fire(false)}
           title={d.mode === 'hold' ? 'Hold: plays while pressed' : 'Latch: tap on, tap off'}
         >
-          FIRE
+          <Tag icon="siren">FIRE</Tag>
         </button>
         <div className="dbx-sound">
           <button className="dbx-step" onClick={() => dubBox.stepPreset(-1)} aria-label="Previous sound" title="Previous sound">
@@ -468,11 +469,11 @@ export function DubBoxStrip() {
   )
 }
 
-const PAGES: { id: Centre; label: string; hint: string }[] = [
-  { id: 'mixer', label: 'MIXER', hint: 'Channels, EQ and filters; the master with its isolator and the AUTO switches (in Pro also transitions)' },
-  { id: 'dub', label: 'DUB', hint: "Dub Box: FIRE, its sounds, DROP, the pads; ENGINE (gear) sets the decks' DUB echo" },
-  { id: 'jam', label: 'JAM', hint: 'Play live next to the decks: drums, instruments, an instrument input and the mic, each to deck A, B or the master' },
-  { id: 'mic', label: 'MIC', hint: 'The microphone: TALK, level, duck, presets, colour, echo and spring' },
+const PAGES: { id: Centre; icon: IconName; label: string; hint: string }[] = [
+  { id: 'mixer', icon: 'faders', label: 'MIXER', hint: 'Channels, EQ and filters; the master with its isolator and the AUTO switches (in Pro also transitions)' },
+  { id: 'dub', icon: 'siren', label: 'DUB', hint: "Dub Box: FIRE, its sounds, DROP, the pads; ENGINE (gear) sets the decks' DUB echo" },
+  { id: 'jam', icon: 'keys', label: 'JAM', hint: 'Play live next to the decks: drums, instruments, an instrument input and the mic, each to deck A, B or the master' },
+  { id: 'mic', icon: 'mic', label: 'MIC', hint: 'The microphone: TALK, level, duck, presets, colour, echo and spring' },
 ]
 
 /**
@@ -497,7 +498,7 @@ export function MixerView() {
             onClick={() => ui.setCentre(p.id)}
             title={p.hint}
           >
-            {p.label}
+            <Tag icon={p.icon}>{p.label}</Tag>
           </button>
         ))}
       </nav>

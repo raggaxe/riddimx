@@ -4,6 +4,7 @@ import { deckA, deckB, type ClipPart, type Deck } from '../engine/deck'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
 import { library } from '../library'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 type From = 'A' | 'B' | 'lib' | 'file'
 const FROM: [From, string, string][] = [
@@ -215,7 +216,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
             {opening ?? 'Choose an audio file from this computer.'}{' '}
             {!opening && (
               <button className="link" onClick={() => filePick.current?.click()}>
-                Choose a file…
+                <Tag icon="file">Choose a file…</Tag>
               </button>
             )}
           </p>
@@ -349,11 +350,11 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
           onClick={() => setZoom(!zoom)}
           title={zoom ? 'Show the whole track' : 'Zoom in around the phrase to set its start and end'}
         >
-          {zoom ? 'Whole' : 'Zoom'}
+          <Tag icon={zoom ? 'whole' : 'search'}>{zoom ? 'Whole' : 'Zoom'}</Tag>
         </button>
         {onDeck && (
           <button className="dr-clip-deck" onClick={fromDeck} title="Start where the deck is now (2.5 s)">
-            From the deck
+            <Tag icon="disc">From deck</Tag>
           </button>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { covers } from '../covers'
 import type { Entry } from '../library'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 /** The library seen by artist or by album, as cards (like Spotify's Your Library). */
 export type BrowseMode = 'artists' | 'albums'
@@ -151,7 +152,7 @@ export function GroupHeader({ group, entries, onBack }: { group: Group; entries:
   return (
     <div className={'lb-head ' + group.mode}>
       <button className="btn small lb-back" onClick={onBack} aria-label={'Back to ' + (group.mode === 'artists' ? 'artists' : 'albums')}>
-        ‹ {group.mode === 'artists' ? 'Artists' : 'Albums'}
+        <Tag icon="back">{group.mode === 'artists' ? 'Artists' : 'Albums'}</Tag>
       </button>
       <span className="lb-art">{cover ? <img src={cover} alt="" draggable={false} /> : <i aria-hidden="true">{group.mode === 'artists' ? initials(group.name) : '♪'}</i>}</span>
       <span className="lb-title">

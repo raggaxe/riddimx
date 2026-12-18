@@ -2,6 +2,9 @@ import { DUB_SCENES, plugin } from '../engine/plugin'
 import { DUB_PADS, dubAi } from '../engine/dubai'
 import { useStore } from '../store'
 import { StemDesk } from './StemDesk'
+import { Tag, namedIcon, type IconName } from './icons'
+
+const SCENE_ICON: Record<string, IconName> = { tubby: 'person', skank: 'keys', skankecho: 'keys', auto: 'spark', dry: 'drop', throw: 'throw', swell: 'shape' }
 
 const scenesIcon = (
   <svg viewBox="0 0 12 12" aria-hidden="true">
@@ -52,7 +55,7 @@ function DubColumn() {
               }
               onClick={() => plugin.applyScene(sc.id)}
             >
-              {sc.label}
+              <Tag opt icon={namedIcon(sc.label, SCENE_ICON[sc.id])}>{sc.label}</Tag>
             </button>
           ))}
         </div>
@@ -71,7 +74,7 @@ function DubColumn() {
               title={pad.hint}
               onClick={() => dubAi.toggle(pad.id)}
             >
-              {pad.label}
+              <Tag opt icon={namedIcon(pad.label, SCENE_ICON[pad.id])}>{pad.label}</Tag>
             </button>
           ))}
         </div>

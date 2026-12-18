@@ -2,6 +2,7 @@ import { deckA, deckB } from '../engine/deck'
 import { library, type Entry } from '../library'
 import { musicFolder } from '../musicFolder'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 const STORES: [string, string][] = [
   ['Beatport', 'https://www.beatport.com/search?q='],
@@ -49,15 +50,15 @@ export function SpotifyFiles() {
         {musicFolder.available ? (
           <>
             <button className="btn small" onClick={() => void musicFolder.pick()}>
-              {folder.folder ? 'Change folder' : 'Choose music folder'}
+              <Tag icon="folder">{folder.folder ? 'Change' : 'Music folder'}</Tag>
             </button>
             {folder.folder && (
               <>
                 <button className="btn small" disabled={folder.scanning} onClick={() => void musicFolder.scan()}>
-                  Scan now
+                  <Tag icon="sync">Scan</Tag>
                 </button>
                 <button className="btn small" onClick={() => void musicFolder.forget()}>
-                  Stop watching
+                  <Tag icon="close">Stop</Tag>
                 </button>
               </>
             )}
@@ -111,13 +112,13 @@ export function SpotifyFiles() {
                           B
                         </button>
                         <button className="btn small" onClick={() => library.unlink(track.id)}>
-                          Unlink
+                          <Tag icon="close">Unlink</Tag>
                         </button>
                       </>
                     ) : (
                       <>
                         <button className="btn small" onClick={() => pickFile(track.id)}>
-                          Choose file
+                          <Tag icon="file">File</Tag>
                         </button>
                         {STORES.map(([name, url]) => (
                           <a

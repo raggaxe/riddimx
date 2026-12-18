@@ -1,7 +1,7 @@
 import { useStore } from '../store'
-import { Icon } from './drumShared'
 import { LEVELS } from '../engine/drums'
 import { jamEdit } from './jamEdit'
+import { Icon } from './icons'
 
 /** DRAW · SELECT, the tool in hand in both JAM editors. */
 export function ModeKeys() {

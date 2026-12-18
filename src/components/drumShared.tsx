@@ -11,36 +11,9 @@ import { VoiceSoundPanel } from './VoiceSoundPanel'
 
 /** What the DRUMS page in the centre and the drum editor in the JAM tab both use. */
 
-/** Line icons on a 16 grid. */
-const ICONS = {
-  rec: <circle cx="8" cy="8" r="4.5" fill="currentColor" stroke="none" />,
-  stop: <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" stroke="none" />,
-  play: <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" stroke="none" />,
-  metronome: <path d="M5.6 2.5h4.8l2.1 11h-9zM8 10.5 11.2 4M4.4 10.5h7.2" />,
-  tap: <path d="M8 6.2a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zM3.8 11.4A5.9 5.9 0 0 1 3.8 4.6M12.2 4.6a5.9 5.9 0 0 1 0 6.8" />,
-  duplicate: (
-    <>
-      <rect x="1.8" y="5.2" width="5" height="5.6" rx="1.1" />
-      <rect x="9.2" y="5.2" width="5" height="5.6" rx="1.1" strokeDasharray="2 1.6" />
-    </>
-  ),
-  trash: <path d="M3 4.5h10M6.3 4.5V3h3.4v1.5M4.4 4.5l.6 8.5h6l.6-8.5M6.9 7v3.8M9.1 7v3.8" />,
-  arrx: <path d="M2 8h12M4.6 5.4 2 8l2.6 2.6M11.4 5.4 14 8l-2.6 2.6" />,
-  arry: <path d="M8 2v12M5.4 4.6 8 2l2.6 2.6M5.4 11.4 8 14l2.6-2.6" />,
-  copy: <path d="M7 5.5h5A1.5 1.5 0 0 1 13.5 7v5a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 12V7A1.5 1.5 0 0 1 7 5.5zM3 10.5a1.5 1.5 0 0 1-.5-1.2V4A1.5 1.5 0 0 1 4 2.5h5.3c.6 0 1 .3 1.2.7" />,
-  paste: <path d="M5 3.5h6A1.5 1.5 0 0 1 12.5 5v7.5A1.5 1.5 0 0 1 11 14H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5zM6 3.5V2.3h4v1.2" />,
-  undo: <path d="M5.5 3 2.8 5.8l2.7 2.8M3 5.8h6.5a3.6 3.6 0 0 1 0 7.2H7" />,
-  draw: <path d="M11 2.5 13.5 5 5.5 13H3v-2.5zM9.5 4 12 6.5" />,
-  select: <path d="M2.5 5V2.5H5M7 2.5h2M11 2.5h2.5V5M13.5 7v2M13.5 11v2.5H11M9 13.5H7M5 13.5H2.5V11M2.5 9V7" />,
-}
 
-export function Icon({ name, size = 12 }: { name: keyof typeof ICONS; size?: number }) {
-  return (
-    <svg className={'dm-ic dm-ic-' + name} width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICONS[name]}
-    </svg>
-  )
-}
+/** The same rows where there is room for three or four letters. */
+export const VOICE_SHORT = ['KICK', 'SNR', 'RIM', 'CLH', 'OPH', 'CLAP', 'PERC', 'SHK']
 
 /** The step and the bar under the playhead, marked every frame without re-rendering React: of `count` steps from `from`. */
 export function usePlayhead(root: React.RefObject<HTMLElement | null>, from: number, count: number) {

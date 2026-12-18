@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FACTORY, SURPRISE_PRESET, dubBox } from '../engine/dubbox'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
+import { Tag, namedIcon } from './icons'
 
 export type FireKey = 1 | 2
 
@@ -21,7 +22,7 @@ export function SoundChoices({ target, done }: { target: FireKey; done(): void }
   const pickPreset = (name: string) => choose(() => (second ? dubBox.setFire2(name) : dubBox.usePreset(name)))
   const item = (name: string) => (
     <button key={name} role="menuitemradio" aria-checked={isPreset(name)} className={isPreset(name) ? 'on' : ''} onClick={() => pickPreset(name)}>
-      {name}
+      <Tag opt icon={namedIcon(name, 'wave')}>{name}</Tag>
     </button>
   )
   return (
@@ -38,7 +39,7 @@ export function SoundChoices({ target, done }: { target: FireKey; done(): void }
             onClick={() => choose(() => (second ? dubBox.setFire2(SURPRISE_PRESET) : dubBox.useSurprise()))}
             title="The sound the last SURPRISE made. Save it under a name in the Dub Box tab to keep it for good"
           >
-            {SURPRISE_PRESET}
+            <Tag icon="dice">{SURPRISE_PRESET}</Tag>
           </button>
         )}
         {d.user.map((x) => item(x.name))}
@@ -56,22 +57,22 @@ export function SoundChoices({ target, done }: { target: FireKey; done(): void }
               className={on ? 'on' : ''}
               onClick={() => choose(() => void (second ? dubBox.setFire2Sfx(x.id) : dubBox.useSfx(x.id)))}
             >
-              {x.label}
+              <Tag icon="wave">{x.label}</Tag>
             </button>
           )
         })}
       </div>
       <div className="dbx-pop-foot">
         <button role="menuitem" onClick={() => picker.current?.click()}>
-          Your file…
+          <Tag icon="file">Your file…</Tag>
         </button>
         {second ? (
           <button role="menuitem" onClick={() => choose(() => dubBox.setFire2())} title="Keeps on FIRE 2 the sound FIRE 1 has now, knobs included">
-            Copy FIRE 1
+            <Tag icon="copy">Copy FIRE 1</Tag>
           </button>
         ) : (
           <button role="menuitem" onClick={() => choose(() => dubBox.surprise())}>
-            Surprise
+            <Tag icon="dice">Surprise</Tag>
           </button>
         )}
       </div>
@@ -95,7 +96,7 @@ export function DubSoundMenu({ target = 1 }: { target?: FireKey }) {
   const d = useStore(dubBox)
   const [open, setOpen] = useState(false)
   // The rack slides sideways (it clips what leaves it): the menu is placed on the page, under the button.
-  const [at, setAt] = useState<{ top: number; left: number } | null>(null)
+  const [at, setAt] = useState<{ top?: number; bottom?: number; left: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const current = target === 2 ? d.fire2.name : (d.preset ?? ((d.patch.voice === 'sample' && d.patch.sampleName) || 'Edited'))
 
@@ -122,7 +123,9 @@ export function DubSoundMenu({ target = 1 }: { target?: FireKey }) {
         aria-label={'FIRE ' + target + ' sound: ' + current}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
-          setAt({ top: r.bottom + 8, left: r.left + r.width / 2 })
+          // Low on the screen (the Dub Box tab) it opens upwards.
+          const up = r.bottom > window.innerHeight * 0.6
+          setAt({ ...(up ? { bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }), left: r.left + r.width / 2 })
           setOpen(!open)
         }}
         title={target === 2 ? 'Pick the FIRE 2 sound' : 'Pick the FIRE sound'}
@@ -138,7 +141,7 @@ export function DubSoundMenu({ target = 1 }: { target?: FireKey }) {
           role="menu"
           style={
             at
-              ? { position: 'fixed', top: at.top, left: Math.max(250, Math.min(window.innerWidth - 250, at.left)), bottom: 'auto' }
+              ? { position: 'fixed', top: at.top ?? 'auto', bottom: at.bottom ?? 'auto', left: Math.max(250, Math.min(window.innerWidth - 250, at.left)) }
               : undefined
           }
         >

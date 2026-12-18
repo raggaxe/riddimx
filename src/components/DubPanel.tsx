@@ -1,6 +1,7 @@
 import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, dubSettings, type DubSettings } from '../engine/dub'
 import { DECAY_BARS, decayBars } from '../engine/echoloop'
 import { useStore } from '../store'
+import { Tag, namedIcon } from './icons'
 
 type Numeric = keyof typeof DUB_LIMITS
 
@@ -62,7 +63,7 @@ export function DubPanel() {
               aria-pressed={active === p}
               onClick={() => dubSettings.update(p.settings)}
             >
-              {p.name}
+              <Tag opt icon={namedIcon(p.name)}>{p.name}</Tag>
             </button>
           ))}
         </div>

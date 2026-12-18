@@ -7,56 +7,81 @@ import { sampler, PADS } from './sampler'
 import { toWav } from './drops'
 
 /**
- * AUDIO IN looper. The sound lives in an AudioWorklet with its memory taken once, up front (64 s
- * stereo, plus as much again for UNDO), so nothing is allocated while it records.
+ * AUDIO IN looper: four loops (A B C D) on top of each other, each in its own AudioWorklet, made the first
+ * time it is used.
  *
- *   AUDIO IN (before or after the inserts) ─► looper ─► the AUDIO IN strip (with MONITOR off too)
+ *   AUDIO IN (before or after the effects) ─► A B C D ─► the AUDIO IN strip (with MONITOR off too)
  *
- * REC, OVR and PLAY start on the next bar of the JAM clock; REC takes exactly LEN bars and then plays.
+ * REC, OVR and PLAY start on the next bar of the JAM clock; REC takes exactly LENGTH bars and then plays.
+ * Pressed again while it waits for the bar, a key is called off, and the loop that was there is still there.
  * Every sample is written where it was played against, not where it arrived: the round trip measured
  * by CALIBRATE is taken off. OVR adds on top until pressed again (it ends on a bar); UNDO takes the last
- * OVR back (after a REC, it empties the loop). The loop has a fixed length in samples, so it stays on the clock while the
- * BPM it was made at stays.
+ * OVR back (after a REC, it empties the loop).
+ *
+ * The loops go with the JAM: STOP stops them, PLAY brings back the ones that were playing, and when the
+ * clock jumps (a deck comes in on the one) they start again on the new bar. A loop keeps the length in samples
+ * it was made with, so it stays on the clock only at the BPM it was made at (`bpm`).
+ *
+ * The memory of a take (its sound, and as much again for UNDO) is made here and handed over, so nothing is
+ * allocated on the audio thread.
  */
 export const LOOP_BARS = [1, 2, 4, 8, 16] as const
 export type LoopBars = (typeof LOOP_BARS)[number]
 export type LooperMode = 'empty' | 'armed' | 'rec' | 'play' | 'overdub' | 'stopped'
+export const LOOPS = ['A', 'B', 'C', 'D'] as const
 export const MAX_SECONDS = 64
 export const PEAKS = 256
 
-export interface LooperState {
+export interface LoopSlot {
   mode: LooperMode
-  /** What happens when the bar comes (armed). */
-  next: 'rec' | 'overdub' | 'play' | null
-  bars: LoopBars
-  /** Capture before the inserts (dry, default) or after them. */
-  post: boolean
+  /** What happens when the bar comes (armed). `end`: the overdub ends. */
+  next: 'rec' | 'overdub' | 'play' | 'end' | null
   canUndo: boolean
-  /** Loop length in seconds (0: none). */
+  /** Loop length in seconds (0: none), and the bars and tempo it was made with. */
   length: number
+  bars: LoopBars
+  bpm: number
   peaks: number[]
   level: number // 0..1.25
   /** Pad the last SAVE went to. */
   saved: number | null
   /** Goes up whenever the recorded sound changes (for the session autosave). */
   take: number
+}
+
+export interface LooperState {
+  slots: LoopSlot[]
+  /** The loop the keys work on. */
+  active: number
+  /** Bars the next REC takes. */
+  bars: LoopBars
+  /** Capture before the effects (dry, default) or after them. */
+  post: boolean
   error: string | null
 }
 
+export type Sound = { left: Float32Array; right: Float32Array }
+
 const LS = 'vx_jam_looper'
+const NO_PEAKS: number[] = Array(PEAKS).fill(0)
+const emptySlot = (take = 0): LoopSlot => ({ mode: 'empty', next: null, canUndo: false, length: 0, bars: 4, bpm: 0, peaks: NO_PEAKS, level: 1, saved: null, take })
+const isBars = (b: unknown): b is LoopBars => LOOP_BARS.includes(b as LoopBars)
+const cleanLevel = (v: unknown) => (Number.isFinite(v) ? Math.max(0, Math.min(1.25, v as number)) : 1)
 
 const WORKLET = `
 const CHUNK = 65536
+const EDGE = 0.02 // how fast playing opens and closes (about 1 ms), so it never clicks
 class VxLooper extends AudioWorkletProcessor {
-  constructor(o) {
+  constructor() {
     super()
-    const max = o.processorOptions.maxFrames
-    this.buf = [new Float32Array(max), new Float32Array(max)]
-    this.undo = [new Float32Array(max), new Float32Array(max)]
+    this.buf = null
+    this.undo = null
     this.len = 0
     this.start = 0          // frame of loop position 0
     this.playing = false
-    this.playFrom = 0       // playback (re)starts at this frame
+    this.playFrom = 0       // playback starts at this frame
+    this.launch = -1        // the loop starts again from its top at this frame
+    this.wait = null        // a REC waiting for its bar: { at, len, lat, buf, undo }
     this.rec = null         // { from, to, add } frames in input time
     this.lat = 0
     this.snap = null        // { at, left } undo copy in progress
@@ -64,54 +89,62 @@ class VxLooper extends AudioWorkletProcessor {
     this.peaks = new Float32Array(${PEAKS})
     this.gain = 1
     this.target = 1
+    this.amp = 0
     this.tick = 0
     this.port.onmessage = (e) => this.cmd(e.data)
   }
   cmd(m) {
     if (m.type === 'rec') {
-      // First take: a new loop of m.len frames from m.at.
-      this.len = m.len
-      this.start = m.at
-      this.lat = m.lat
-      this.playing = true
-      this.playFrom = m.at + m.len
-      this.rec = { from: m.at + m.lat, to: m.at + m.lat + m.len, add: false }
-      this.peaks.fill(0)
-      this.snap = null
+      this.wait = m
+    } else if (m.type === 'when') {
+      // The bar moved (the clock jumped) before what waits for it.
+      if (this.wait) this.wait.at = m.at
+      else if (this.rec && this.rec.add && this.rec.from > currentFrame) this.rec.from = m.at + this.lat
+      if (this.launch >= 0) this.launch = m.at
     } else if (m.type === 'overdub') {
+      if (!this.len) return
       this.lat = m.lat
       this.rec = { from: m.at + m.lat, to: Infinity, add: true }
       this.snap = { at: this.pos(m.at), left: this.len }
     } else if (m.type === 'end') {
       if (this.rec) this.rec.to = m.at + this.lat
     } else if (m.type === 'play') {
-      this.playing = true
-      this.playFrom = m.at
-      this.start = m.at   // the loop starts again on that bar
+      this.launch = m.at
+    } else if (m.type === 'cancel') {
+      // Called off before its bar: what was playing goes on.
+      this.wait = null
+      this.launch = -1
+      if (this.rec && this.rec.add && this.rec.from > currentFrame) this.rec = null
     } else if (m.type === 'stop') {
       this.playing = false
+      this.launch = -1
+      this.wait = null
       this.rec = null
     } else if (m.type === 'undo') {
       this.rec = null
       this.restore = { at: 0, left: this.len }
     } else if (m.type === 'clear') {
       this.rec = null
+      this.wait = null
+      this.launch = -1
       this.playing = false
+      this.snap = this.restore = this.recomputePeaks = null
       this.len = 0
+      this.buf = this.undo = null
       this.peaks.fill(0)
-      this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice(), len: 0 })
     } else if (m.type === 'level') {
       this.target = m.value
     } else if (m.type === 'export') {
-      this.exportJob = { at: 0, out: [new Float32Array(this.len), new Float32Array(this.len)] }
+      this.exportJob = { at: 0, out: m.out }
     } else if (m.type === 'load') {
-      // A saved loop coming back: copied in, a chunk per block, then its shape is measured.
-      this.rec = null
+      // A saved loop coming back: its memory as it is, then its shape is measured.
+      this.rec = this.wait = this.snap = this.restore = null
+      this.launch = -1
       this.playing = false
-      this.snap = null
-      this.restore = null
-      this.len = Math.min(m.left.length, this.buf[0].length)
-      this.loadJob = { at: 0, src: [m.left, m.right] }
+      this.buf = m.buf
+      this.undo = m.undo
+      this.len = m.buf[0].length
+      this.recomputePeaks = { at: 0 }
     }
   }
   pos(frame) {
@@ -155,34 +188,59 @@ class VxLooper extends AudioWorkletProcessor {
         if (v > this.peaks[b]) this.peaks[b] = v
       }
       job.at = end
-      if (end >= this.len) { this.recomputePeaks = null; this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice(), len: this.len }) }
-    }
-    if (this.loadJob) {
-      const j = this.loadJob
-      const end = Math.min(this.len, j.at + CHUNK)
-      for (let c = 0; c < 2; c++) this.buf[c].set(j.src[c].subarray(j.at, end), j.at)
-      j.at = end
-      if (end >= this.len) { this.loadJob = null; this.recomputePeaks = { at: 0 }; this.port.postMessage({ type: 'loaded' }) }
+      if (end >= this.len) { this.recomputePeaks = null; this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice() }) }
     }
     if (this.exportJob) {
       const j = this.exportJob
-      const end = Math.min(this.len, j.at + CHUNK)
-      for (let c = 0; c < 2; c++) j.out[c].set(this.buf[c].subarray(j.at, end), j.at)
+      const size = this.len ? Math.min(this.len, j.out[0].length) : 0
+      const end = Math.min(size, j.at + CHUNK)
+      for (let c = 0; c < 2 && size; c++) j.out[c].set(this.buf[c].subarray(j.at, end), j.at)
       j.at = end
-      if (end >= this.len) { this.port.postMessage({ type: 'export', left: j.out[0], right: j.out[1] }, [j.out[0].buffer, j.out[1].buffer]); this.exportJob = null }
+      if (end >= size) { this.port.postMessage({ type: 'export', left: j.out[0], right: j.out[1] }, [j.out[0].buffer, j.out[1].buffer]); this.exportJob = null }
     }
     for (let i = 0; i < n; i++) {
       const f = f0 + i
+      if (this.wait && f >= this.wait.at) {
+        // The bar of a REC: the new take takes the loop's place.
+        const w = this.wait
+        this.wait = null
+        this.launch = -1
+        this.snap = this.restore = this.recomputePeaks = null
+        this.buf = w.buf
+        this.undo = w.undo
+        this.len = w.len
+        this.start = w.at
+        this.lat = w.lat
+        this.playing = true
+        this.playFrom = w.at + w.len
+        this.amp = 0
+        this.rec = { from: w.at + w.lat, to: w.at + w.lat + w.len, add: false }
+        this.peaks.fill(0)
+        this.port.postMessage({ type: 'began' })
+      }
+      if (this.launch >= 0 && f >= this.launch) {
+        this.start = this.launch
+        this.playFrom = this.launch
+        this.launch = -1
+        this.playing = this.len > 0
+        this.port.postMessage({ type: 'began' })
+      }
       this.gain += (this.target - this.gain) * 0.002
-      if (this.len && this.playing && f >= this.playFrom) {
+      const open = this.playing && f >= this.playFrom
+      this.amp += ((open ? 1 : 0) - this.amp) * EDGE
+      if (this.len && this.amp > 0.0005) {
         const p = this.pos(f)
-        out[0][i] = this.buf[0][p] * this.gain
-        out[1][i] = this.buf[1][p] * this.gain
+        out[0][i] = this.buf[0][p] * this.gain * this.amp
+        out[1][i] = this.buf[1][p] * this.gain * this.amp
       } else {
         out[0][i] = 0
         out[1][i] = 0
       }
       const r = this.rec
+      if (r && r.add && !r.began && f >= r.from) {
+        r.began = true
+        this.port.postMessage({ type: 'began' })
+      }
       if (r && f >= r.from && f < r.to && inp && inp.length) {
         const p = this.pos(f - this.lat)
         const l = inp[0][i]
@@ -194,12 +252,12 @@ class VxLooper extends AudioWorkletProcessor {
       }
       if (r && f >= r.to) {
         this.rec = null
-        this.port.postMessage({ type: 'done', add: r.add })
-        this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice(), len: this.len })
+        this.port.postMessage({ type: 'done' })
+        this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice() })
       }
     }
     // While recording, the shape is sent ~10 times a second.
-    if (this.rec && ++this.tick % 37 === 0) this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice(), len: this.len })
+    if (this.rec && ++this.tick % 37 === 0) this.port.postMessage({ type: 'peaks', peaks: this.peaks.slice() })
     return true
   }
 }
@@ -208,7 +266,7 @@ registerProcessor('vx-looper', VxLooper)
 
 let ready: Promise<void> | null = null
 
-function saved(): Partial<LooperState> {
+function saved(): { bars?: LoopBars; post?: boolean } {
   try {
     return JSON.parse(localStorage.getItem(LS) || '{}')
   } catch {
@@ -216,184 +274,287 @@ function saved(): Partial<LooperState> {
   }
 }
 
-class Looper extends Store<LooperState> {
-  private node: AudioWorkletNode | null = null
-  private out: GainNode
-  private wired = false
-  private exportWait: ((d: { left: Float32Array; right: Float32Array }) => void) | null = null
-  private loadWait: (() => void) | null = null
-  /** Timer that flips the shown mode when the armed bar comes. */
-  private armTimer = 0
+/** What the state does not show of a loop. */
+interface Track {
+  node: AudioWorkletNode | null
+  /** Frame of the bar an armed key waits for, and what happens when the worklet says it has come. */
+  at: number
+  then: (() => void) | null
+  /** Mode to go back to when the armed key is called off. */
+  back: LooperMode
   /** What UNDO takes back. */
-  private last: 'rec' | 'overdub' | null = null
+  last: 'rec' | 'overdub' | null
+  /** Frame of the loop's top, for the playhead. */
+  start: number
+  /** The clock's epoch a take was recorded in. */
+  epoch: number
+  /** Playing when the JAM stopped: PLAY brings it back. */
+  resume: boolean
+  exports: ((s: Sound) => void)[]
+}
+
+class Looper extends Store<LooperState> {
+  private tracks: Track[]
+  private out: GainNode
+  private epoch = clock.get().epoch
+  private running = clock.get().playing
 
   constructor() {
     const s = saved()
     super({
-      mode: 'empty',
-      next: null,
-      bars: LOOP_BARS.includes(s.bars as LoopBars) ? (s.bars as LoopBars) : 4,
+      slots: LOOPS.map(() => emptySlot()),
+      active: 0,
+      bars: isBars(s.bars) ? s.bars : 4,
       post: s.post === true,
-      canUndo: false,
-      length: 0,
-      peaks: Array(PEAKS).fill(0),
-      level: Number.isFinite(s.level) ? Math.max(0, Math.min(1.25, s.level as number)) : 1,
-      saved: null,
       error: null,
-      take: 0,
     })
+    this.tracks = LOOPS.map(() => ({ node: null, at: 0, then: null, back: 'empty', last: null, start: 0, epoch: 0, resume: false, exports: [] }))
     this.out = mixer.ctx.createGain()
     this.out.connect(jam.strip.audioin.input)
+    clock.subscribe(() => this.clockMoved())
   }
 
-  /** The worklet is made the first time the looper is used (its memory is big). */
-  private async ensure(): Promise<AudioWorkletNode> {
-    if (this.node) return this.node
+  private slot(i: number): LoopSlot {
+    return this.state.slots[i]
+  }
+
+  private patch(i: number, change: Partial<LoopSlot>): void {
+    this.set({ slots: this.state.slots.map((s, k) => (k === i ? { ...s, ...change } : s)) })
+  }
+
+  /** A loop's worklet, made the first time it is used. */
+  private async ensure(i: number): Promise<AudioWorkletNode> {
+    const t = this.tracks[i]
+    if (t.node) return t.node
     const ctx = mixer.ctx
     if (!ready) {
       const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))
       ready = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url))
     }
     await ready
-    if (this.node) return this.node
-    const node = new AudioWorkletNode(ctx, 'vx-looper', {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      channelCount: 2,
-      channelCountMode: 'explicit',
-      processorOptions: { maxFrames: Math.ceil(MAX_SECONDS * ctx.sampleRate) },
-    })
-    node.port.onmessage = (e) => this.message(e.data)
+    if (t.node) return t.node
+    const node = new AudioWorkletNode(ctx, 'vx-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' })
+    node.port.onmessage = (e) => this.message(i, e.data)
     node.connect(this.out)
-    node.port.postMessage({ type: 'level', value: this.state.level })
-    this.node = node
-    this.wire()
+    node.port.postMessage({ type: 'level', value: this.slot(i).level })
+    t.node = node
+    this.tap.connect(node)
     return node
   }
 
-  private wire(): void {
-    if (!this.node) return
-    const from = this.state.post ? audioIn.preMonitor : audioIn.signal
-    const other = this.state.post ? audioIn.signal : audioIn.preMonitor
-    if (this.wired) {
-      try {
-        other.disconnect(this.node)
-      } catch {
-        /* was not connected */
-      }
-    }
-    from.connect(this.node)
-    this.wired = true
+  /** Where REC listens. */
+  private get tap(): AudioNode {
+    return this.state.post ? audioIn.preMonitor : audioIn.signal
   }
 
-  private message(m: { type: string; peaks?: Float32Array; len?: number; add?: boolean; left?: Float32Array; right?: Float32Array }): void {
-    if (m.type === 'peaks') {
+  private message(i: number, m: { type: string; peaks?: Float32Array; left?: Float32Array; right?: Float32Array }): void {
+    const s = this.slot(i)
+    if (m.type === 'began') {
+      const { then } = this.tracks[i]
+      this.tracks[i].then = null
+      then?.()
+    } else if (m.type === 'peaks') {
+      if (!s.length) return // cleared meanwhile
       const max = Math.max(0.05, ...m.peaks!)
-      this.set({ peaks: Array.from(m.peaks!, (v) => v / max), length: (m.len ?? 0) / mixer.ctx.sampleRate })
+      this.patch(i, { peaks: Array.from(m.peaks!, (v) => v / max) })
     } else if (m.type === 'done') {
-      this.set({ mode: 'play', next: null, take: this.state.take + 1 })
-    } else if (m.type === 'loaded') {
-      this.loadWait?.()
-      this.loadWait = null
-    } else if (m.type === 'export') {
-      this.exportWait?.({ left: m.left!, right: m.right! })
-      this.exportWait = null
-    }
+      if (!s.length) return
+      const t = this.tracks[i]
+      const waits = s.mode === 'armed' && s.next !== 'end' // another key is armed already
+      if (waits) t.back = 'play'
+      this.patch(i, waits ? { take: s.take + 1 } : { mode: 'play', next: null, take: s.take + 1 })
+      // The clock jumped during the take: onto the bars it has now.
+      if (t.epoch !== clock.get().epoch) this.relaunch(i)
+    } else if (m.type === 'export') this.tracks[i].exports.shift()?.({ left: m.left!, right: m.right! })
   }
+
+  // ───────────────────────── on the clock ─────────────────────────
 
   /** Frame of the next bar of the JAM clock, at least `lead` seconds away. */
-  private nextBar(lead = 0.05): { frame: number; time: number } {
+  private nextBar(lead = 0.05): number {
     const ctx = mixer.ctx
     const beat = clock.beatAt(ctx.currentTime + lead)
-    const bar = Math.ceil(beat / BEATS_PER_BAR - 1e-9) * BEATS_PER_BAR
-    const time = clock.timeOf(bar)
-    return { frame: Math.round(time * ctx.sampleRate), time }
+    const bar = Math.max(0, Math.ceil(beat / BEATS_PER_BAR - 1e-9)) * BEATS_PER_BAR
+    return Math.round(clock.timeOf(bar) * ctx.sampleRate)
   }
 
   private latencyFrames(): number {
     return Math.round(((audioIn.get().latency ?? 0) / 1000) * mixer.ctx.sampleRate)
   }
 
-  /** Shows `mode` when the bar comes. */
-  private arm(next: LooperState['next'], at: number, then: LooperMode): void {
-    window.clearTimeout(this.armTimer)
-    this.set({ mode: 'armed', next, error: null })
-    const wait = Math.max(0, (at - mixer.ctx.currentTime) * 1000)
-    this.armTimer = window.setTimeout(() => this.set({ mode: then, next: null }), wait)
+  /** Shows what waits for the bar, and does `then` when it comes. */
+  private arm(i: number, next: LoopSlot['next'], frame: number, then: () => void): void {
+    const t = this.tracks[i]
+    const s = this.slot(i)
+    if (s.mode !== 'armed') t.back = s.mode
+    t.at = frame
+    t.then = then
+    this.patch(i, { mode: 'armed', next })
+    this.set({ error: null })
+  }
+
+  /** The same key again before its bar: called off. */
+  private callOff(i: number): void {
+    const t = this.tracks[i]
+    t.then = null
+    t.node?.port.postMessage({ type: 'cancel' })
+    this.patch(i, { mode: t.back, next: null })
+  }
+
+  private clockMoved(): void {
+    const { playing, epoch } = clock.get()
+    const was = this.running
+    const jumped = epoch !== this.epoch
+    this.running = playing
+    this.epoch = epoch
+    if (was && !playing) return this.tracks.forEach((_, i) => this.halt(i, true))
+    if (!playing || !jumped) return
+    this.tracks.forEach((t, i) => {
+      const s = this.slot(i)
+      if (!was) {
+        if (t.resume && s.length) this.relaunch(i)
+        t.resume = false
+      } else if (s.mode === 'play') this.relaunch(i)
+      else if (s.mode === 'armed' && s.next !== 'end' && t.node) {
+        // What waits for a bar waits for the new one; a loop playing under it starts again there too.
+        t.at = this.nextBar(0.005)
+        if (t.back === 'play' && s.next === 'overdub') t.node.port.postMessage({ type: 'play', at: t.at })
+        t.node.port.postMessage({ type: 'when', at: t.at })
+        if (s.next !== 'rec') t.start = t.at
+      }
+    })
+  }
+
+  /** From the top of the loop on the next bar. What was playing goes on until there. */
+  private relaunch(i: number): void {
+    const t = this.tracks[i]
+    const frame = this.nextBar(0.005)
+    t.node?.port.postMessage({ type: 'play', at: frame })
+    t.start = frame
+    if (this.slot(i).mode !== 'play') this.patch(i, { mode: 'play', next: null })
+  }
+
+  /** Quiet now. A half-made take is thrown away; `keep`: PLAY of the JAM brings the loop back. */
+  private halt(i: number, keep: boolean): void {
+    const t = this.tracks[i]
+    const s = this.slot(i)
+    if (s.mode === 'empty' || s.mode === 'stopped') return
+    if (s.mode === 'rec' || (s.mode === 'armed' && t.back === 'rec')) return this.clear(i)
+    if (s.mode === 'armed' && s.next === 'rec' && !s.length) return this.callOff(i)
+    const sounding = s.mode !== 'armed' || t.back !== 'stopped' || s.next === 'play'
+    t.then = null
+    t.node?.port.postMessage({ type: 'stop' })
+    t.resume = keep && sounding
+    this.patch(i, { mode: 'stopped', next: null, take: s.mode === 'overdub' || s.next === 'end' ? s.take + 1 : s.take })
+  }
+
+  /** It is never opened from here: a microphone by the speakers would feed back. */
+  private needInput(): boolean {
+    if (audioIn.get().on) return true
+    this.set({ error: 'Turn INPUT on first.' })
+    return false
   }
 
   private needClock(): boolean {
     if (clock.get().playing) return true
-    this.set({ error: 'Start the JAM clock (PLAY) first: the looper starts on its bars.' })
+    this.set({ error: 'Press PLAY on the JAM first: loops start on its bars.' })
     return false
   }
 
-  /** REC: a new loop of LEN bars from the next bar (the one there is replaced; UNDO brings it back). */
-  async rec(): Promise<void> {
-    if (!this.needClock()) return
-    const node = await this.ensure()
+  // ───────────────────────── the keys ─────────────────────────
+
+  select(i: number): void {
+    this.set({ active: i })
+  }
+
+  /** REC: a new loop of LENGTH bars from the next bar, in place of the one there. */
+  async rec(i = this.state.active): Promise<void> {
+    const s = this.slot(i)
+    if (s.mode === 'armed' && s.next === 'rec') return this.callOff(i)
+    if (!this.needInput() || !this.needClock()) return
+    const { bars } = this.state
+    const { bpm } = clock.get()
     const ctx = mixer.ctx
-    const len = Math.round(((this.state.bars * BEATS_PER_BAR * 60) / clock.get().bpm) * ctx.sampleRate)
+    const len = Math.round(((bars * BEATS_PER_BAR * 60) / bpm) * ctx.sampleRate)
     if (len > MAX_SECONDS * ctx.sampleRate) {
-      this.set({ error: `${this.state.bars} bars at ${clock.get().bpm.toFixed(0)} BPM is longer than ${MAX_SECONDS} s: pick fewer bars.` })
+      this.set({ error: `${bars} bars at ${bpm.toFixed(0)} BPM is longer than ${MAX_SECONDS} s: pick fewer bars.` })
       return
     }
-    const { frame, time } = this.nextBar()
-    node.port.postMessage({ type: 'rec', at: frame, len, lat: this.latencyFrames() })
-    this.last = 'rec'
-    this.set({ canUndo: true, length: len / ctx.sampleRate, peaks: Array(PEAKS).fill(0), saved: null })
-    this.arm('rec', time, 'rec')
+    const node = await this.ensure(i)
+    if (!clock.get().playing) return
+    const mem = () => [new Float32Array(len), new Float32Array(len)]
+    const buf = mem()
+    const undo = mem()
+    const frame = this.nextBar()
+    node.port.postMessage({ type: 'rec', at: frame, len, lat: this.latencyFrames(), buf, undo }, [...buf, ...undo].map((x) => x.buffer))
+    this.arm(i, 'rec', frame, () => {
+      const t = this.tracks[i]
+      t.last = 'rec'
+      t.start = t.at
+      t.epoch = clock.get().epoch
+      this.patch(i, { mode: 'rec', next: null, canUndo: true, length: len / ctx.sampleRate, bars, bpm, peaks: NO_PEAKS, saved: null })
+    })
   }
 
   /** OVR: adds on top from the next bar; pressed again, it ends on the next bar. */
-  async overdub(): Promise<void> {
-    const node = await this.ensure()
-    if (this.state.mode === 'overdub') {
-      const { frame, time } = this.nextBar()
-      node.port.postMessage({ type: 'end', at: frame })
-      this.arm(null, time, 'play')
-      return
+  async overdub(i = this.state.active): Promise<void> {
+    const s = this.slot(i)
+    if (s.mode === 'armed' && s.next === 'overdub') return this.callOff(i)
+    if (!s.length || s.mode === 'rec' || (s.mode === 'armed' && s.next === 'end')) return
+    const t = this.tracks[i]
+    if (s.mode === 'overdub') {
+      const frame = this.nextBar()
+      t.node!.port.postMessage({ type: 'end', at: frame })
+      return this.arm(i, 'end', frame, () => undefined) // the worklet says when it is done
     }
-    if (!this.state.length || !this.needClock()) return
-    const { frame, time } = this.nextBar()
-    if (this.state.mode === 'stopped') node.port.postMessage({ type: 'play', at: frame })
+    if (!this.needInput() || !this.needClock()) return
+    const node = await this.ensure(i)
+    if (!clock.get().playing) return
+    if (s.mode === 'armed') this.callOff(i)
+    const frame = this.nextBar()
+    if (this.slot(i).mode === 'stopped') {
+      node.port.postMessage({ type: 'play', at: frame })
+      t.start = frame
+    }
     node.port.postMessage({ type: 'overdub', at: frame, lat: this.latencyFrames() })
-    this.last = 'overdub'
-    this.set({ canUndo: true, saved: null })
-    this.arm('overdub', time, 'overdub')
+    this.arm(i, 'overdub', frame, () => {
+      t.last = 'overdub'
+      t.epoch = clock.get().epoch
+      this.patch(i, { mode: 'overdub', next: null, canUndo: true, saved: null })
+    })
   }
 
-  /** PLAY / STOP: playing starts again from the top of the loop on the next bar. */
-  async togglePlay(): Promise<void> {
-    if (!this.state.length) return
-    const node = await this.ensure()
-    if (this.state.mode === 'play' || this.state.mode === 'overdub' || this.state.mode === 'rec') {
-      window.clearTimeout(this.armTimer)
-      node.port.postMessage({ type: 'stop' })
-      this.set({ mode: 'stopped', next: null })
-      return
-    }
+  /** PLAY: from the top of the loop on the next bar. Playing: stops now. */
+  async togglePlay(i = this.state.active): Promise<void> {
+    const s = this.slot(i)
+    if (!s.length) return
+    if (s.mode === 'armed' && s.next === 'play') return this.callOff(i)
+    if (s.mode !== 'stopped') return this.halt(i, false)
     if (!this.needClock()) return
-    const { frame, time } = this.nextBar()
+    const node = await this.ensure(i)
+    const frame = this.nextBar()
     node.port.postMessage({ type: 'play', at: frame })
-    this.arm('play', time, 'play')
+    this.tracks[i].start = frame
+    this.arm(i, 'play', frame, () => this.patch(i, { mode: 'play', next: null }))
   }
 
-  undo(): void {
-    if (!this.node || !this.state.canUndo) return
-    if (this.last === 'rec') return this.clear()
-    window.clearTimeout(this.armTimer)
-    this.node.port.postMessage({ type: 'undo' })
-    const mode = this.state.mode === 'armed' || this.state.mode === 'rec' || this.state.mode === 'overdub' ? 'play' : this.state.mode
-    this.set({ canUndo: false, mode, next: null, take: this.state.take + 1 })
+  undo(i = this.state.active): void {
+    const t = this.tracks[i]
+    const s = this.slot(i)
+    if (!t.node || !s.canUndo) return
+    if (s.mode === 'armed') this.callOff(i)
+    if (t.last === 'rec') return this.clear(i)
+    t.node.port.postMessage({ type: 'undo' })
+    this.patch(i, { canUndo: false, mode: this.slot(i).mode === 'stopped' ? 'stopped' : 'play', next: null, take: s.take + 1 })
   }
 
-  clear(): void {
-    window.clearTimeout(this.armTimer)
-    this.last = null
-    this.node?.port.postMessage({ type: 'clear' })
-    this.set({ mode: 'empty', next: null, canUndo: false, length: 0, peaks: Array(PEAKS).fill(0), saved: null, error: null, take: this.state.take + 1 })
+  clear(i = this.state.active): void {
+    const t = this.tracks[i]
+    t.then = null
+    t.last = null
+    t.resume = false
+    t.node?.port.postMessage({ type: 'clear' })
+    this.patch(i, { ...emptySlot(this.slot(i).take + 1), level: this.slot(i).level })
   }
 
   dismissError(): void {
@@ -406,101 +567,108 @@ class Looper extends Store<LooperState> {
   }
 
   setPost(post: boolean): void {
+    if (post === this.state.post) return
+    const from = this.tap
     this.set({ post })
-    this.wire()
+    for (const { node } of this.tracks) {
+      if (!node) continue
+      from.disconnect(node)
+      this.tap.connect(node)
+    }
     this.persist()
   }
 
-  setLevel(level: number): void {
-    this.set({ level })
-    this.node?.port.postMessage({ type: 'level', value: level })
-    this.persist()
+  setLevel(i: number, level: number): void {
+    this.patch(i, { level })
+    this.tracks[i].node?.port.postMessage({ type: 'level', value: level })
   }
 
-  /** Where playback is in the loop, 0..1 (for the playhead), or null. */
-  position(): number | null {
-    const s = this.state
-    if (!s.length || (s.mode !== 'play' && s.mode !== 'overdub')) return null
-    // The loop restarts on bars of the clock, so its place follows the clock's beat.
-    const beats = s.bars * BEATS_PER_BAR
-    const b = clock.beatAt(mixer.ctx.currentTime - (mixer.ctx.outputLatency || 0))
-    return (((b % beats) + beats) % beats) / beats
+  /** Where a loop is, 0..1 (for the playhead; the recording head during REC), or null. */
+  position(i: number): number | null {
+    const s = this.slot(i)
+    const t = this.tracks[i]
+    if (!s.length || s.mode === 'stopped' || (s.mode === 'armed' && (t.back === 'stopped' || t.back === 'empty'))) return null
+    const p = (mixer.ctx.currentTime - (s.mode === 'rec' ? 0 : mixer.ctx.outputLatency || 0) - t.start / mixer.ctx.sampleRate) / s.length
+    return p - Math.floor(p)
   }
 
-  /** The loop's sound (a copy), or null when there is none. */
-  async audio(): Promise<{ left: Float32Array; right: Float32Array } | null> {
-    if (!this.node || !this.state.length || this.state.mode === 'rec') return null
+  // ───────────────────────── kept and saved ─────────────────────────
+
+  /** A loop's sound (a copy), or null when there is none. */
+  async audio(i: number): Promise<Sound | null> {
+    const { node, exports } = this.tracks[i]
+    const s = this.slot(i)
+    if (!node || !s.length || s.mode === 'rec') return null
+    const size = Math.round(s.length * mixer.ctx.sampleRate)
+    const out = [new Float32Array(size), new Float32Array(size)]
     return new Promise((resolve) => {
-      this.exportWait = resolve
-      this.node!.port.postMessage({ type: 'export' })
+      exports.push(resolve)
+      node.port.postMessage({ type: 'export', out }, out.map((x) => x.buffer))
     })
   }
 
-  /** What a LIVE SESSION keeps besides the sound. */
-  snapshot() {
-    const { bars, post, level } = this.state
-    return { bars, post, level }
+  /** What a LIVE SESSION keeps besides the sounds. */
+  snapshot(): { bars: LoopBars; post: boolean; level: number; loops?: { bars: LoopBars; bpm: number; level: number }[] } {
+    const { bars, post, slots } = this.state
+    return { bars, post, level: slots[0].level, loops: slots.map((s) => ({ bars: s.bars, bpm: s.bpm, level: s.level })) }
   }
 
-  /** A LIVE SESSION opened: settings, and its loop (stopped: PLAY starts it on a bar) or none. */
-  async restore(s: Partial<ReturnType<Looper['snapshot']>>, sound: { left: Float32Array; right: Float32Array } | null): Promise<void> {
-    this.setBars(LOOP_BARS.includes(s.bars as LoopBars) ? (s.bars as LoopBars) : 4)
+  /** A LIVE SESSION opened: settings, and its loops (stopped: PLAY starts them on a bar) or none. */
+  async restore(s: Partial<ReturnType<Looper['snapshot']>>, sounds: (Sound | null)[]): Promise<void> {
+    const bars = isBars(s.bars) ? s.bars : 4
+    this.setBars(bars)
     this.setPost(s.post === true)
-    this.setLevel(Number.isFinite(s.level) ? Math.max(0, Math.min(1.25, s.level as number)) : 1)
-    if (!sound || !sound.left.length) {
-      if (this.state.length) this.clear()
-      return
+    this.set({ active: 0, error: null })
+    for (let i = 0; i < LOOPS.length; i++) {
+      if (this.slot(i).mode !== 'empty') this.clear(i)
+      const kept = s.loops?.[i]
+      this.setLevel(i, cleanLevel(kept?.level ?? (i === 0 ? s.level : 1)))
+      const sound = sounds[i]
+      if (!sound?.left.length) continue
+      const node = await this.ensure(i)
+      const size = Math.min(sound.left.length, MAX_SECONDS * mixer.ctx.sampleRate)
+      const buf = [sound.left.slice(0, size), sound.right.slice(0, size)]
+      const undo = [new Float32Array(size), new Float32Array(size)]
+      node.port.postMessage({ type: 'load', buf, undo }, [...buf, ...undo].map((x) => x.buffer))
+      const length = size / mixer.ctx.sampleRate
+      const made = isBars(kept?.bars) ? kept!.bars : bars
+      this.patch(i, { mode: 'stopped', length, bars: made, bpm: kept?.bpm || (made * BEATS_PER_BAR * 60) / length })
     }
-    const node = await this.ensure()
-    window.clearTimeout(this.armTimer)
-    this.last = null
-    const done = new Promise<void>((resolve) => (this.loadWait = resolve))
-    node.port.postMessage({ type: 'load', left: sound.left, right: sound.right })
-    await done
-    const len = Math.min(sound.left.length, Math.ceil(MAX_SECONDS * mixer.ctx.sampleRate))
-    this.set({ mode: 'stopped', next: null, canUndo: false, length: len / mixer.ctx.sampleRate, saved: null, error: null })
   }
 
-  /** SAVE: the loop as a WAV on the first free pad of the Sampler. */
-  async saveToSampler(): Promise<number | null> {
-    if (!this.node || !this.state.length) return null
-    const pads = sampler.get().pads
-    let pad = -1
-    for (let i = 0; i < PADS; i++)
-      if (pads[i]?.name === null) {
-        pad = i
-        break
-      }
+  /** SAVE: a loop as a WAV on the first free pad of the Sampler. */
+  async saveToSampler(i = this.state.active): Promise<number | null> {
+    const s = this.slot(i)
+    const pad = sampler.get().pads.slice(0, PADS).findIndex((p) => p?.name === null)
     if (pad < 0) {
       this.set({ error: 'Every Sampler pad is taken: clear one first.' })
       return null
     }
-    const data = await new Promise<{ left: Float32Array; right: Float32Array }>((resolve) => {
-      this.exportWait = resolve
-      this.node!.port.postMessage({ type: 'export' })
-    })
+    const data = await this.audio(i)
+    if (!data) return null
     const ctx = mixer.ctx
     const buffer = ctx.createBuffer(2, data.left.length, ctx.sampleRate)
     buffer.copyToChannel(data.left as Float32Array<ArrayBuffer>, 0)
     buffer.copyToChannel(data.right as Float32Array<ArrayBuffer>, 1)
-    const name = `JAM loop ${this.state.bars} bar${this.state.bars > 1 ? 's' : ''} ${clock.get().bpm.toFixed(0)} BPM`
+    const name = `JAM loop ${LOOPS[i]} ${s.bars} bar${s.bars > 1 ? 's' : ''} ${s.bpm.toFixed(0)} BPM`
     const ok = await sampler.load(pad, new File([toWav(buffer)], name + '.wav', { type: 'audio/wav' }), false)
-    this.set(ok ? { saved: pad, error: null } : { error: 'The Sampler could not take the loop.' })
+    if (ok) this.patch(i, { saved: pad })
+    else this.set({ error: 'The Sampler could not take the loop.' })
     return ok ? pad : null
   }
 
-  /** PANIC: the loop goes quiet (it stays; PLAY brings it back). */
+  /** PANIC: every loop goes quiet (they stay; PLAY brings them back). */
   panic(): void {
-    if (!this.node) return
-    window.clearTimeout(this.armTimer)
-    this.node.port.postMessage({ type: 'stop' })
-    if (this.state.length) this.set({ mode: 'stopped', next: null })
+    this.tracks.forEach((t, i) => {
+      this.halt(i, false)
+      t.resume = false
+    })
   }
 
   private persist(): void {
-    const { bars, post, level } = this.state
+    const { bars, post } = this.state
     try {
-      localStorage.setItem(LS, JSON.stringify({ bars, post, level }))
+      localStorage.setItem(LS, JSON.stringify({ bars, post }))
     } catch {
       /* not remembered */
     }

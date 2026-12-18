@@ -16,6 +16,7 @@ import { NotesButton } from './NotesPanel'
 import { panic } from '../panic'
 import { LiveBar } from './LiveBar'
 import { mic } from '../engine/mic'
+import { Tag } from './icons'
 
 /** Master level, left over right, as two thin horizontal bars. */
 function MasterMeter() {
@@ -219,7 +220,7 @@ export function TopBar() {
           disabled={pan.busy}
           title="PANIC: cuts every effect, tail and AI move at once (the four AUX stay on BYP until you lift them), then reopens the sound card on the same outputs (fixes a changed sample rate, crackle or silence). The music keeps its place. If the engine is still stuck, the window restarts and the tracks come back on their decks."
         >
-          {pan.busy ? 'RESETTING…' : 'PANIC'}
+          <Tag icon="panic">{pan.busy ? 'WAIT…' : 'PANIC'}</Tag>
         </button>
         <MicButton />
         <LiveBar />
@@ -262,7 +263,7 @@ export function TopBar() {
               onClick={() => ui.setMode('simple')}
               title="Simple: decks, a basic mixer, DUB and FIRE. Everything else stays where it is, out of sight"
             >
-              SIMPLE
+              <Tag icon="simple">SIMPLE</Tag>
             </button>
             <button
               role="radio"
@@ -271,7 +272,7 @@ export function TopBar() {
               onClick={() => ui.setMode('pro')}
               title="Pro: every unit on screen (isolator, sound system, mic, transitions, all pad modes and FX)"
             >
-              PRO
+              <Tag icon="pro">PRO</Tag>
             </button>
           </div>
           <button

@@ -6,6 +6,7 @@ import { ui } from '../ui'
 import { Knob } from './Knob'
 import { compGr, limGr } from './MasterPanel'
 import { LUFS_TARGET, masterLoudness } from '../engine/loudness'
+import { Tag } from './icons'
 
 /**
  * The master section of the mixer, the way a sound system desk has it: VU needles on top, the
@@ -90,7 +91,7 @@ export function MasterIsoColumn() {
             onClick={() => isolator.kill(b.key, !b.kill)}
             title={'KILL: cuts the ' + b.label.toLowerCase() + ' of the whole mix (press again to bring it back)'}
           >
-            KILL
+            <Tag icon="kill">KILL</Tag>
           </button>
         </div>
       ))}

@@ -10,6 +10,7 @@ import { DB_MARKS, Meter, Scale } from './Meter'
 import { Fader } from './StemDesk'
 import { isolator } from '../engine/isolator'
 import { outboard } from '../engine/outboard'
+import { Tag, namedIcon } from './icons'
 
 /** Value ↔ 0..1 on a log scale, for times and ratios (fine control where it matters). */
 const toLog = (v: number, lo: number, hi: number) => Math.log(v / lo) / Math.log(hi / lo)
@@ -193,7 +194,7 @@ function IsolatorUnit({ bands }: { bands: boolean }) {
                 onClick={() => isolator.kill(b.key, !b.kill)}
                 title={'KILL: cuts the ' + b.label.toLowerCase() + ' of the whole mix (press again to bring it back)'}
               >
-                KILL
+                <Tag icon="kill">KILL</Tag>
               </button>
             </div>
           ))}
@@ -243,7 +244,7 @@ function CompressorUnit() {
               title={p.hint}
               onClick={() => set({ ...p.set, preset: p.name, comp: true })}
             >
-              {p.name.toUpperCase()}
+              <Tag opt icon={namedIcon(p.name)}>{p.name === 'Sound system' ? 'SYSTEM' : p.name.toUpperCase()}</Tag>
             </button>
           ))}
         </div>
@@ -302,7 +303,7 @@ function CompressorUnit() {
             onClick={() => set({ autoGain: !d.autoGain, makeup: d.autoGain ? Math.round(autoGain * 10) / 10 : d.makeup })}
             title="Auto gain: the compressed mix stays as loud as it came in, so switching presets (Soft → Radio) never jumps in volume. Turning GAIN by hand switches it off"
           >
-            AUTO
+            <Tag icon="spark">AUTO</Tag>
           </button>
         </div>
       </div>
@@ -406,7 +407,7 @@ function MonitorUnit() {
       </div>
       {!m.hpDevice && (
         <button className="mr-key mr-pick" onClick={() => ui.openSettings('audio')} title="Settings › Audio">
-          PICK HEADPHONE OUTPUT
+          <Tag icon="phones">PHONES OUT</Tag>
         </button>
       )}
     </section>

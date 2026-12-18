@@ -4,6 +4,7 @@ import { useStore } from '../store'
 import { ui } from '../ui'
 import { DecayKeys } from './DecayKeys'
 import { Knob } from './Knob'
+import { Icon, Tag, namedIcon, type IconName } from './icons'
 
 /**
  * The controls of the DUB echo (the DUB key of both decks), the same on the DUB page (SETTINGS › DUB)
@@ -18,8 +19,8 @@ export function DubPresets() {
       {DUB_PRESETS.map((p) => {
         const on = (Object.keys(p.settings) as (keyof typeof p.settings)[]).every((k) => dub[k] === p.settings[k])
         return (
-          <button key={p.name} role="radio" aria-checked={on} className={'dx-key' + (on ? ' on' : '')} onClick={() => dubSettings.update({ ...p.settings })}>
-            {p.name}
+          <button key={p.name} role="radio" title={p.name} aria-checked={on} className={'dx-key' + (on ? ' on' : '')} onClick={() => dubSettings.update({ ...p.settings })}>
+            <Tag opt icon={namedIcon(p.name)}>{p.name.replace('Dry throw', 'Dry').replace('Old tape', 'Tape')}</Tag>
           </button>
         )
       })}
@@ -31,8 +32,8 @@ export function DubPresets() {
 export function DubReset() {
   return (
     <>
-      <button className="dx-key" onClick={() => dubSettings.update({ ...DUB_PRESETS[0].settings })} title="Back to the Classic DUB">
-        RESET
+      <button className="dx-key" onClick={() => dubSettings.update({ ...DUB_PRESETS[0].settings })} title="RESET: back to the Classic DUB" aria-label="Reset">
+        <Icon name="reset" />
       </button>
       <button className="dx-key dx-more" onClick={() => ui.openSettings('decks')} title="Every DUB setting (Settings › Decks)" aria-label="All DUB settings">
         ⋯
@@ -82,7 +83,7 @@ export function DubKnobs() {
   )
 }
 
-type Pair<K extends 'mode' | 'dry' | 'release'> = { label: string; hint: string; options: [DubSettings[K], string][] }
+type Pair<K extends 'mode' | 'dry' | 'release'> = { label: string; hint: string; options: [DubSettings[K], string, IconName][] }
 
 /** How the DUB key behaves: how it is held, what the music does meanwhile, and how it ends. */
 const CHOICES: { mode: Pair<'mode'>; dry: Pair<'dry'>; release: Pair<'release'> } = {
@@ -90,24 +91,24 @@ const CHOICES: { mode: Pair<'mode'>; dry: Pair<'dry'>; release: Pair<'release'> 
     label: 'Trigger mode',
     hint: 'Trigger mode: HOLD echoes while the DUB key is held, LATCH stays on until pressed again',
     options: [
-      ['hold', 'HOLD'],
-      ['latch', 'LATCH'],
+      ['hold', 'HOLD', 'hold'],
+      ['latch', 'LATCH', 'latch'],
     ],
   },
   dry: {
     label: 'Dry signal',
     hint: 'Dry signal: the music KEEPs playing under the echo, or CUTs out',
     options: [
-      ['keep', 'KEEP'],
-      ['cut', 'CUT'],
+      ['keep', 'KEEP', 'keep'],
+      ['cut', 'CUT', 'cut'],
     ],
   },
   release: {
     label: 'Release',
-    hint: 'Release: the echo rings out with its NATURAL TAIL for the DECAY bars, or FAST CUT',
+    hint: 'Release: the echo rings out with its TAIL for the DECAY bars, or is cut FAST',
     options: [
-      ['ring', 'NATURAL TAIL'],
-      ['fade', 'FAST CUT'],
+      ['ring', 'TAIL', 'tail'],
+      ['fade', 'FAST', 'fast'],
     ],
   },
 }
@@ -117,16 +118,16 @@ export function DubChoice({ of }: { of: 'mode' | 'dry' | 'release' }) {
   const c = CHOICES[of]
   return (
     <div className="dx-seg" role="radiogroup" aria-label={c.label} title={c.hint}>
-      {c.options.map(([value, label]) => (
+      {c.options.map(([value, label, icon]) => (
         <button key={value} role="radio" aria-checked={dub[of] === value} className={'dx-key' + (dub[of] === value ? ' on' : '')} onClick={() => dubSettings.update({ [of]: value })}>
-          {label}
+          <Tag icon={icon}>{label}</Tag>
         </button>
       ))}
     </div>
   )
 }
 
-const decayHint = (fade: boolean) => (fade ? 'DECAY works with NATURAL TAIL' : 'DECAY: after the DUB key is let go, the echo ends within these bars')
+const decayHint = (fade: boolean) => (fade ? 'DECAY works with TAIL' : 'DECAY: after the DUB key is let go, the echo ends within these bars')
 
 /** DECAY of the DUB echo: the keys, or where there is no room for them (`short`), a list. */
 export function DubDecay({ short }: { short?: boolean }) {

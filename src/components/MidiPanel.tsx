@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { actions, describeKey, midi, presets } from '../midi'
 import { useStore } from '../store'
+import { Tag, type IconName } from './icons'
+
+const GROUP_ICON: Record<string, IconName> = { Mixer: 'faders', Browser: 'library', 'Dub Box': 'siren', Rack: 'echo', Transitions: 'swap', 'Deck A': 'disc', 'Deck B': 'disc', Sampler: 'pads' }
 
 const TYPE_HINT = { button: 'button', hold: 'manter', fader: 'fader', center: 'knob', jog: 'jog' }
 const LS_GROUP = 'vx_midi_group'
@@ -63,7 +66,7 @@ export function MidiPanel() {
             aria-pressed={group === g}
             onClick={() => open(g)}
           >
-            {g}
+            <Tag icon={GROUP_ICON[g]}>{g}</Tag>
             <i>
               {count(g)}/{actions.filter((a) => a.group === g).length}
             </i>
@@ -79,7 +82,7 @@ export function MidiPanel() {
           </span>
           {!s.connected && (
             <button className="btn small" onClick={() => void midi.connect()}>
-              Turn MIDI on
+              <Tag icon="power">MIDI on</Tag>
             </button>
           )}
           <span className="mp-signal" title="Last signal from the controller" aria-live="polite">
@@ -99,7 +102,7 @@ export function MidiPanel() {
               onClick={() => midi.applyPreset(preset)}
               title="Replaces every current mapping with this one"
             >
-              Apply
+              <Tag icon="check">Apply</Tag>
             </button>
           </span>
         </div>
@@ -123,7 +126,7 @@ export function MidiPanel() {
                     }}
                     title="Learns, one by one, the functions of this group that have no control yet"
                   >
-                    {chain ? 'Stop sequence' : 'Learn in sequence'}
+                    <Tag icon={chain ? 'stop' : 'list'}>{chain ? 'Stop' : 'Learn in a row'}</Tag>
                   </button>
                 </th>
               </tr>
@@ -148,7 +151,7 @@ export function MidiPanel() {
                           midi.learn(a.id)
                         }}
                       >
-                        {learning ? 'Cancel' : key ? 'Mudar' : 'Learn'}
+                        <Tag icon={learning ? 'close' : 'target'}>{learning ? 'Cancel' : key ? 'Change' : 'Learn'}</Tag>
                       </button>
                       <button
                         className="row-btn show x"

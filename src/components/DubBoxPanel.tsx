@@ -31,6 +31,7 @@ import { SFX } from '../engine/soundsystem'
 import { clamp, useStore } from '../store'
 import { Knob } from './Knob'
 import { useToastError } from './Toaster'
+import { Icon, Tag, namedIcon, type IconName } from './icons'
 
 type Numeric = keyof typeof PATCH_LIMITS
 
@@ -46,11 +47,11 @@ const LOG: Numeric[] = ['pitch', 'tone', 'lfoRate', 'echoTone', 'sweepTime', 'at
 const LS_PAGE = 'vx_dbx_page'
 
 type Page = 'sound' | 'shape' | 'echo' | 'channel'
-const PAGES: { id: Page; label: string }[] = [
-  { id: 'sound', label: 'Sound' },
-  { id: 'shape', label: 'Shape' },
-  { id: 'echo', label: 'Echo & spring' },
-  { id: 'channel', label: 'Channel' },
+const PAGES: { id: Page; icon: IconName; label: string }[] = [
+  { id: 'sound', icon: 'wave', label: 'Sound' },
+  { id: 'shape', icon: 'shape', label: 'Shape' },
+  { id: 'echo', icon: 'echo', label: 'Echo' },
+  { id: 'channel', icon: 'channel', label: 'Channel' },
 ]
 
 /**
@@ -291,7 +292,9 @@ function DropFire() {
       onClick={() => dropKey.press()}
       title={name ? 'DROP: plays ' + name + ' (press again to stop)' : 'DROP: the bass out for one bar, back in on the one. Send a drop to it from the Drops tab'}
     >
-      <b>DROP</b>
+      <b>
+        <Tag icon="voice">DROP</Tag>
+      </b>
       <small>{waiting ? 'on the bar…' : (name ?? 'bass cut')}</small>
     </button>
   )
@@ -308,6 +311,7 @@ function DropPicker() {
       </button>
       <div className="dbx-menu">
         <button className="dbx-pick" onClick={() => ui.open('voice')} title="The drops are made and kept in the Drops tab">
+          <Icon name="voice" />
           <span>{name ?? 'no drop'}</span>
         </button>
       </div>
@@ -388,7 +392,7 @@ function DubSend() {
         <div className="dbn-seg" role="radiogroup" aria-label="Pads play while" title="The pads: HOLD sounds while pressed, LATCH stays on until pressed again">
           {(['hold', 'latch'] as const).map((m) => (
             <button key={m} role="radio" aria-checked={d.padMode === m} className={'dbn-key' + (d.padMode === m ? ' on' : '')} onClick={() => dubBox.setPadMode(m)}>
-              {m.toUpperCase()}
+              <Tag icon={m}>{m.toUpperCase()}</Tag>
             </button>
           ))}
         </div>
@@ -552,7 +556,7 @@ export function DubBoxPanel() {
           <div className="dbn-tabs" role="tablist" aria-label="Settings of the sound being edited">
             {PAGES.map((x) => (
               <button key={x.id} role="tab" aria-selected={page === x.id} className={'dbn-key' + (page === x.id ? ' on' : '')} onClick={() => open(x.id)}>
-                {x.label.toUpperCase()}
+                <Tag icon={x.icon}>{x.label.toUpperCase()}</Tag>
               </button>
             ))}
           </div>
@@ -678,7 +682,7 @@ export function DubBoxPanel() {
           <ColumnHead className="dbn-head" mark={ICONS.bank} title="DUB BANK" note="Your saved dubs">
             <input className="dbn-search" type="search" value={query} placeholder="Search…" aria-label="Search the sounds" onChange={(e) => setQuery(e.target.value)} />
             <button className="dbn-key dbn-cream" onClick={() => picker.current?.click()} title="Open an audio file from a folder as the sound being edited (or drop it on this page)">
-              FILE…
+              <Tag icon="file">FILE</Tag>
             </button>
             <button
               className="dbn-key"
@@ -689,7 +693,7 @@ export function DubBoxPanel() {
               }}
               title="A new sound of yours: choose its type"
             >
-              + NEW ⌄
+              <Tag icon="plus">NEW</Tag>
             </button>
             <input ref={picker} type="file" accept="audio/*" hidden onChange={(e) => void loadFile(e.target.files?.[0])} />
           </ColumnHead>
@@ -730,7 +734,7 @@ export function DubBoxPanel() {
                     onClick={() => edit(x.name)}
                     title="Click: open it to edit (FIRE keeps what it plays). Drag it onto the FIRE key or a SEND pad"
                   >
-                    {x.name}
+                    <Tag opt icon={namedIcon(x.name, 'wave')}>{x.name}</Tag>
                   </button>
                 )}
                 <span className="dbn-type">{VOICE_TAG[x.voice]}</span>

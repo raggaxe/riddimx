@@ -30,6 +30,7 @@ import { startPlayedWatch } from './playedWatch'
 
 import { SIMPLE_TABS, shownTab, ui, type Tab } from './ui'
 import { padModes } from './padmode'
+import { Tag, type IconName } from './components/icons'
 
 // Errors, warnings and new versions reach the DJ as toasts.
 startToastWatch()
@@ -75,10 +76,10 @@ export function App() {
     }
   }, [])
 
-  const tabButton = (id: Tab, label: string, on?: boolean) =>
+  const tabButton = (id: Tab, icon: IconName, label: string, on?: boolean) =>
     shownTab(id) && (!simple || SIMPLE_TABS.includes(id)) && (
     <button className={'tab' + (tab === id ? ' active' : '')} onClick={() => setTab(id)}>
-      {label}
+      <Tag icon={icon}>{label}</Tag>
       {on !== undefined && <i className={'dot' + (on ? ' on' : '')} />}
     </button>
   )
@@ -97,17 +98,17 @@ export function App() {
       <Splitter part="bottom" sign={-1} label="Library height" />
       <section className="bottom">
         <nav className="tabs">
-          {tabButton('library', 'Library')}
-          {tabButton('sampler', 'Sampler')}
-          {tabButton('dubbox', 'Dub Box')}
-          {tabButton('echo', 'Dub FX')}
-          {tabButton('voice', 'Drops')}
-          {tabButton('plugin', 'Stem Mixer')}
-          {tabButton('master', 'Master')}
-          {tabButton('spotify', 'Spotify', sp.loggedIn)}
-          {tabButton('download', 'Download')}
+          {tabButton('library', 'library', 'Library')}
+          {tabButton('sampler', 'pads', 'Sampler')}
+          {tabButton('dubbox', 'siren', 'Dub Box')}
+          {tabButton('echo', 'echo', 'Dub FX')}
+          {tabButton('voice', 'voice', 'Drops')}
+          {tabButton('plugin', 'layers', 'Stems')}
+          {tabButton('master', 'gauge', 'Master')}
+          {tabButton('spotify', 'disc', 'Spotify', sp.loggedIn)}
+          {tabButton('download', 'download', 'Download')}
           {/* The JAM's editors (drum grid and piano roll): shown while JAM is open (or the tab is). */}
-          {!simple && (centre === 'jam' || tab === 'roll') && tabButton('roll', 'Jam')}
+          {!simple && (centre === 'jam' || tab === 'roll') && tabButton('roll', 'keys', 'Jam')}
           {/* The open tab's own tools (search, add files…) sit here, on the tab row, not on a row of their own. */}
           <div className="tab-tools" id="tab-tools" />
         </nav>

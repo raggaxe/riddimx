@@ -1,6 +1,7 @@
 import { useStore } from '../store'
 import { DEFAULT_SETTINGS, ZOOM_MAX, ZOOM_MIN, settings, type Settings } from '../settings'
 import { updateText, updates } from '../updates'
+import { Tag } from './icons'
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
@@ -104,12 +105,12 @@ export function SettingsPanel() {
           <span className="ap2-info st-update">{updateText(up) || 'Checks by itself on start and every 6 hours'}</span>
           {up.status === 'ready' ? (
             <button className="ap2-btn st-go" onClick={() => updates.install()}>
-              RESTART AND UPDATE
+              <Tag icon="sync">RESTART</Tag>
             </button>
           ) : up.status === 'available' && !up.error ? (
             // Mac: downloads and checks it here. Windows: opens the release page to download it.
             <button className="ap2-btn st-go" onClick={() => updates.download()}>
-              DOWNLOAD {up.version}
+              <Tag icon="download">GET {up.version}</Tag>
             </button>
           ) : (
             <button
@@ -117,7 +118,7 @@ export function SettingsPanel() {
               onClick={() => updates.check()}
               disabled={up.status === 'dev' || up.status === 'checking' || up.status === 'downloading'}
             >
-              CHECK NOW
+              <Tag icon="sync">CHECK</Tag>
             </button>
           )}
         </div>
@@ -136,7 +137,7 @@ export function SettingsPanel() {
             onClick={() => settings.reset()}
             disabled={JSON.stringify(s) === JSON.stringify(DEFAULT_SETTINGS)}
           >
-            RESTORE ALL
+            <Tag icon="reset">RESET ALL</Tag>
           </button>
         </div>
       </section>

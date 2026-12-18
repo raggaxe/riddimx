@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { clamp, useStore } from '../store'
 import { clock } from '../engine/clock'
-import { BARS, QUANTS, ROLL_SPAN, TRACKS, instrument, type Note, type TrackId } from '../engine/instrument'
+import { mixer } from '../engine/mixer'
+import { ROLL_SPAN, TRACKS, instrument, type Note, type TrackId } from '../engine/instrument'
 import type { SmfFile } from '../engine/smf'
-import { jamEdit, MAX_ZOOM_Y } from './jamEdit'
+import { jamEdit, MAX_ZOOM_Y, MIN_ZOOM_Y } from './jamEdit'
+import { RowMenu, type RowMenuItem } from './RowMenu'
+import { Tag } from './icons'
 
-const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const isBlack = (p: number) => [1, 3, 6, 8, 10].includes(p % 12)
 export const QUANT_LABEL: Record<number, string> = { 0: 'OFF', 0.125: '1/32', 0.25: '1/16', 0.5: '1/8', 1: '1/4' }
 export const QUANT_TIP = (q: number) => (q ? `Quantize: notes you play (keys, MIDI controller) snap to the nearest ${QUANT_LABEL[q]}` : 'Quantize off: played notes stay exactly where you played them')
@@ -13,17 +15,60 @@ export const QUANT_TIP = (q: number) => (q ? `Quantize: notes you play (keys, MI
 /** The grid the roll shows and snaps drawing to: GRID, else QUANT, else 1/16. */
 const gridOf = (quant: number): number => jamEdit.get().grid || quant || 0.25
 
-/** ⌘C ⌘V ⌘D ⌘Z ⌘A, Delete and Esc on a roll. True when the key was used. */
+/** What can be done with the marked notes: the right-click menu of a roll and the ▾ key of the marked notes. `at`: the beat under the pointer. */
+export function noteItems(at?: number): RowMenuItem[] {
+  const n = jamEdit.marked().length
+  const none = !n
+  const { clip } = jamEdit.get()
+  const some = n === 1 ? '1 NOTE' : `${n} NOTES`
+  return [
+    ...(none ? [] : [{ label: `COPY ${some}`, run: () => jamEdit.copy(), hint: '⌘C' }, { label: 'CUT', run: () => jamEdit.cut(), hint: '⌘X' }]),
+    {
+      label: at === undefined ? 'PASTE' : 'PASTE HERE',
+      run: () => {
+        if (at !== undefined) jamEdit.setCursor(at)
+        jamEdit.paste()
+      },
+      disabled: !clip,
+      hint: clip ? '⌘V' : 'Nothing copied yet',
+    },
+    ...(none
+      ? []
+      : [
+          { label: 'DUPLICATE', run: () => jamEdit.duplicate(), hint: 'The marked notes again, right after them (⌘D). ⌥ and drag: a copy where you want it' },
+          { label: 'OCTAVE UP', run: () => jamEdit.nudge(0, 12), hint: '⇧↑ (↑ one semitone)' },
+          { label: 'OCTAVE DOWN', run: () => jamEdit.nudge(0, -12), hint: '⇧↓ (↓ one semitone)' },
+          { label: 'LENGTH ×2', run: () => jamEdit.scaleLength(2), hint: 'Twice as long' },
+          { label: 'LENGTH ½', run: () => jamEdit.scaleLength(0.5), hint: 'Half as long' },
+          { label: 'LOUDER', run: () => jamEdit.scaleVel(0.1), hint: 'Velocity up' },
+          { label: 'SOFTER', run: () => jamEdit.scaleVel(-0.1), hint: 'Velocity down' },
+          { label: 'QUANTIZE', run: () => void jamEdit.quantize(gridOf(instrument.get().quant)), hint: 'The starts of the marked notes go to the grid' },
+        ]),
+    { label: 'SELECT ALL', run: () => jamEdit.selectAll(), disabled: !instrument.get().tracks[instrument.get().active].notes.length, hint: '⌘A' },
+    ...(none ? [] : [{ label: `DELETE ${some}`, run: () => jamEdit.remove(), danger: true, hint: 'Delete. UNDO brings them back' }]),
+  ]
+}
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
+
+/** ⌘C ⌘X ⌘V ⌘D ⌘Z ⌘A, the arrows, Delete and Esc on a roll. True when the key was used. */
 export function rollKeys(e: React.KeyboardEvent): boolean {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return false
   const cmd = e.metaKey || e.ctrlKey
+  const arrow = ARROWS[e.key]
   const k = e.key.toLowerCase()
   if (cmd && !e.altKey && !e.shiftKey && k === 'c') jamEdit.copy()
+  else if (cmd && !e.altKey && !e.shiftKey && k === 'x') jamEdit.cut()
   else if (cmd && !e.altKey && !e.shiftKey && k === 'v') jamEdit.paste()
   else if (cmd && !e.altKey && !e.shiftKey && k === 'd') jamEdit.duplicate()
   else if (cmd && !e.altKey && !e.shiftKey && k === 'z') jamEdit.undo()
   else if (cmd && !e.altKey && !e.shiftKey && k === 'a') jamEdit.selectAll()
   else if (!cmd && (e.key === 'Delete' || e.key === 'Backspace')) jamEdit.remove()
-  else if (!cmd && e.key === 'Escape' && jamEdit.marked().length) jamEdit.mark([])
+  else if (!cmd && !e.altKey && arrow && jamEdit.marked().length) jamEdit.nudge(arrow[0] * (e.shiftKey ? 1 : gridOf(instrument.get().quant)), arrow[1] * (e.shiftKey ? 12 : 1))
+  else if (!cmd && e.key === 'Escape' && (jamEdit.marked().length || jamEdit.get().cursor !== null)) {
+    jamEdit.mark([])
+    jamEdit.setCursor(null)
+  }
   else return false
   e.preventDefault()
   e.stopPropagation()
@@ -52,6 +97,7 @@ const velColor = (vel: number): string => {
 const STEP_MIN = 1 / 16
 const EDGE = 8 // px from a note's right end that take its length
 const SEL = '#f7d35f'
+const KEY_MIN = 250 // ms
 
 interface Drag {
   mode: 'move' | 'len' | 'box'
@@ -66,27 +112,33 @@ interface Drag {
   added: boolean
   /** SHIFT on a box: what was marked before stays. */
   keep: Note[]
+  /** ⌥: the marked notes stay and a copy of them moves. */
+  copy: boolean
+  /** Moved back to where it began. */
+  home: boolean
 }
 
 /**
- * Piano roll of the active track, on a canvas. Keys on the left play (and record with REC). Press an empty
- * spot: a note of one grid step, drag to make it longer. A note: press to mark it (SHIFT adds), drag to
- * move the marked ones, drag its right end to resize them, double-click or right-click to delete.
+ * Piano roll of the active track, on a canvas, two octaves high until zoomed. Keys on the left play its sound
+ * (and record with REC); dragging over them plays each one. A note is heard as it is pressed. Drag from an
+ * empty spot: a box that marks every note it touches (SHIFT adds); a click there lets go of the marked ones,
+ * or writes a note of one grid step when none is. A note: press to mark it (SHIFT adds), drag to move the
+ * marked ones (⌥: a copy of them), drag its right end to resize them, double-click to delete. Right-click: the
+ * menu of all that can be done with them.
  *
- * `big` is the JAM editor's roll: SELECT marks a region by dragging and places PASTE, a velocity lane sits
- * under it, and it zooms and scrolls both ways (ZOOM keys, ⌘ or ⌥ with the wheel, two fingers to move).
+ * It zooms and scrolls both ways (ZOOM keys, ⌘ or ⌥ with the wheel, two fingers to move). `big` is the JAM
+ * editor's roll, with the tool picked: SELECT as above, its click places PASTE; DRAW writes, dragging makes the note longer.
  */
-export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?: number; keysW?: number; big?: boolean }) {
+export function PianoRoll({ keysW = 34, big = false }: { keysW?: number; big?: boolean }) {
   const KEYS_W = keysW
-  /** Up to `span` rows, as many whole octaves as fit at 7px or more a row (never under 24). */
-  const rowsFor = (h: number) => Math.max(ROLL_SPAN, Math.min(span, Math.floor(h / 7 / 12) * 12))
   const canvas = useRef<HTMLCanvasElement>(null)
   const velCanvas = useRef<HTMLCanvasElement>(null)
   const thumbX = useRef<HTMLDivElement>(null)
   const thumbY = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
+  const [menu, setMenu] = useState<{ anchor: DOMRect; items: RowMenuItem[] } | null>(null)
   const box = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
-  /** Where the big roll sits at zoom 1: the middle of the notes, found again on a new track, octave or FIT. */
+  /** Where the big roll sits at zoom 1: the middle of the notes, found again on a new track, octave, key, line or FIT. */
   const home = useRef({ key: '', center: 0 })
 
   const geometry = () => {
@@ -99,31 +151,19 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
     const loop = t.bars * 4
     const gridW = w - KEYS_W
     const { view, homeId } = jamEdit.get()
-    let rowH: number
-    let bottom: number // the pitch at the bottom edge (may be between two rows when zoomed or scrolled)
-    let zx = 1
-    let sx = 0
-    let ROWS: number
     // Both rolls open on the middle of the notes (the lowest rows of the octave when there are none) and share
-    // the scroll, found again on a new track, octave or FIT.
-    const key = `${s.active} ${t.oct} ${homeId}`
+    // the scroll, found again on a new track, octave, key, line or FIT.
+    const key = `${s.active} ${t.oct} ${homeId} ${s.key} ${t.line?.style} ${t.line?.take}`
     if (home.current.key !== key) {
       const low = Math.min(...t.notes.map((n) => n.pitch))
       const high = Math.max(...t.notes.map((n) => n.pitch))
       home.current = { key, center: t.notes.length ? Math.round((low + high + 1) / 2) : spec.base + t.oct * 12 + 12 }
     }
-    if (big) {
-      const R = clamp(Math.floor(h / 9), 14, 36)
-      rowH = (h / R) * view.zy
-      ROWS = h / rowH
-      bottom = clamp(home.current.center + view.sy - ROWS / 2, 0, 128 - ROWS)
-      zx = clamp(view.zx, 1, loop)
-      sx = clamp(view.sx, 0, loop - loop / zx)
-    } else {
-      ROWS = rowsFor(h)
-      bottom = clamp(home.current.center + view.sy - ROWS / 2, 0, 128 - ROWS)
-      rowH = h / ROWS
-    }
+    const ROWS = ROLL_SPAN / view.zy
+    const rowH = h / ROWS
+    const bottom = clamp(home.current.center + view.sy - ROWS / 2, 0, 128 - ROWS) // may be between two rows
+    const zx = clamp(view.zx, 1, loop)
+    const sx = clamp(view.sx, 0, loop - loop / zx)
     const shown = loop / zx
     return {
       w, h, s, t, loop, rowH, gridW, ROWS, bottom, sx, shown,
@@ -220,7 +260,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
         }
       }
     }
-    if (big) {
+    {
       // Where PASTE drops the copy.
       const at = edit.cursor
       if (at !== null) {
@@ -249,7 +289,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
         c.stroke()
       }
       const sel = g.t.notes.filter((n) => edit.notes.has(n))
-      if (edit.tool === 'select' && sel.length > 1 && sel.some((n) => n.beat < g.sx + g.shown && n.beat + n.length > g.sx)) {
+      if ((!big || edit.tool === 'select') && sel.length > 1 && sel.some((n) => n.beat < g.sx + g.shown && n.beat + n.length > g.sx)) {
         const from = Math.min(...sel.map((n) => n.beat))
         const top = Math.max(...sel.map((n) => n.pitch))
         tag(c, `${sel.length} NOTES · BAR ${Math.floor(from / 4) + 1}`, g.x(from), g.y(top) - 16, SEL, g.w)
@@ -258,7 +298,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
         const top = Math.max(...edit.clip.notes.map((n) => n.pitch))
         tag(c, `PASTE HERE · BAR ${Math.floor(at / 4) + 1}`, g.x(at) + 4, g.y(top) - 16, '#f3ecdc', g.w)
       }
-      for (let bar = Math.floor(g.sx / 4); bar * 4 < g.sx + g.shown; bar++) {
+      for (let bar = Math.floor(g.sx / 4); big && bar * 4 < g.sx + g.shown; bar++) {
         const x = g.x(bar * 4)
         if (x < KEYS_W) continue
         c.fillStyle = '#8d8574'
@@ -286,19 +326,31 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       c.lineTo(g.w - 5, g.h - 8)
       c.fill()
     }
-    // Keys: white and black, held ones in gold, C named.
+    // Keys as on a piano lying on its side: whites the full width, each reaching half under the blacks beside it.
     const held = new Set(g.s.held)
-    for (let pitch = first; pitch <= last; pitch++) {
-      const y = g.y(pitch)
-      c.fillStyle = held.has(pitch) ? SEL : isBlack(pitch) ? '#3a352d' : '#cfc8ba'
-      c.fillRect(0, y + 0.5, KEYS_W - 2, g.rowH - 1)
-      if (pitch % 12 === 0 && g.rowH >= 6) {
-        c.fillStyle = '#1a1814'
-        c.font = `600 ${KEYS_W > 20 ? 9 : 7}px ui-monospace, Menlo, monospace`
-        c.textBaseline = 'middle'
-        c.fillText(KEYS_W > 20 ? 'C' + (pitch / 12 - 1) : String(pitch / 12 - 1), 2, y + g.rowH / 2 + 0.5)
-      }
+    const W = KEYS_W - 2
+    for (let pitch = first - 1; pitch <= last + 1; pitch++) {
+      if (isBlack(pitch)) continue
+      const top = g.y(pitch) - (isBlack(pitch + 1) ? g.rowH / 2 : 0)
+      const end = g.y(pitch) + g.rowH + (isBlack(pitch - 1) ? g.rowH / 2 : 0)
+      c.fillStyle = held.has(pitch) ? SEL : '#d8d1c3'
+      c.fillRect(0, top, W, end - top)
+      c.fillStyle = '#6f685c'
+      c.fillRect(0, end - 0.75, W, 0.75)
     }
+    for (let pitch = first; pitch <= last; pitch++) {
+      if (!isBlack(pitch)) continue
+      c.fillStyle = held.has(pitch) ? SEL : '#211e19'
+      c.beginPath()
+      c.roundRect(0, g.y(pitch) + 0.25, W * 0.58, g.rowH - 0.5, [0, 2, 2, 0])
+      c.fill()
+    }
+    c.fillStyle = '#1a1814'
+    c.font = '700 9px -apple-system, BlinkMacSystemFont, sans-serif'
+    c.textBaseline = 'middle'
+    c.textAlign = 'right'
+    for (let pitch = first; pitch <= last; pitch++) if (pitch % 12 === 0) c.fillText('C' + (pitch / 12 - 1), W - 2, g.y(pitch) + g.rowH / 2)
+    c.textAlign = 'left'
     // Playhead.
     const pos = instrument.position()
     if (pos !== null && g.x(pos) >= KEYS_W) {
@@ -356,7 +408,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
           ty.style.height = (g.ROWS / 128) * 100 + '%'
         }
       }
-      if (big) {
+      {
         // Zoomed in, the view follows the playhead as it walks out of it.
         const pos = instrument.position()
         const visible = pos !== null && pos >= g.sx && pos < g.sx + g.shown
@@ -369,6 +421,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
         if (tx) {
           tx.style.left = (g.sx / g.loop) * 100 + '%'
           tx.style.width = (g.shown / g.loop) * 100 + '%'
+          if (!big) tx.parentElement!.hidden = g.shown >= g.loop
         }
       }
       drawRoll(g)
@@ -377,10 +430,10 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [span, keysW, big])
+  }, [keysW, big])
 
   // Two fingers move the view; a pinch (or ⌘ with the wheel) zooms across on the notes and up and down on the
-  // keys; ⌥ with the wheel zooms up and down. Zoom is about the pointer. The small roll only scrolls up and down.
+  // keys; ⌥ with the wheel zooms up and down. Zoom is about the pointer.
   useEffect(() => {
     const el = canvas.current
     if (!el) return
@@ -392,19 +445,19 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       const py = ((e.clientY - r.top) * el.clientHeight) / r.height
       const factor = clamp(Math.exp(-e.deltaY * 0.01), 0.8, 1.25)
       const pinch = e.ctrlKey || e.metaKey
-      if (big && pinch && px >= KEYS_W && !e.altKey) {
+      if (pinch && px >= KEYS_W && !e.altKey) {
         const zx = clamp((g.loop / g.shown) * factor, 1, g.loop)
         jamEdit.setView({ zx, sx: g.beatAt(px) - ((px - KEYS_W) / g.gridW) * (g.loop / zx) })
-      } else if (big && (pinch || e.altKey)) {
+      } else if (pinch || e.altKey) {
         const { view } = jamEdit.get()
-        const zy = clamp(view.zy * factor, 1, MAX_ZOOM_Y)
+        const zy = clamp(view.zy * factor, MIN_ZOOM_Y, MAX_ZOOM_Y)
         const rowH = (g.rowH / view.zy) * zy
         const rows = g.h / rowH
         const pitch = g.bottom + (g.h - py) / g.rowH
         jamEdit.setView({ zy, sy: pitch - (g.h - py) / rowH + rows / 2 - home.current.center })
-      } else if (!pinch) {
-        const dx = big ? (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) : 0
-        const dy = big && e.shiftKey && !e.deltaX ? 0 : e.deltaY
+      } else {
+        const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX
+        const dy = e.shiftKey && !e.deltaX ? 0 : e.deltaY
         const bottom = clamp(g.bottom - dy / g.rowH, 0, 128 - g.ROWS)
         jamEdit.setView({ sx: g.sx + (dx / g.gridW) * g.shown, sy: bottom + g.ROWS / 2 - home.current.center })
       }
@@ -444,6 +497,39 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
   }
 
   const keyHeld = useRef<number | null>(null)
+  const keyAt = useRef(0)
+  const letGo = useRef<{ timer: number; run: () => void } | null>(null)
+  /** The key under the pointer (null: let go). A quick click still rings for KEY_MIN; REC writes it as long as it was held. */
+  const pressKey = (pitch: number | null) => {
+    if (pitch === keyHeld.current) return
+    const { oct } = instrument.get().tracks[instrument.get().active]
+    if (letGo.current) {
+      window.clearTimeout(letGo.current.timer)
+      letGo.current.run()
+    }
+    const last = keyHeld.current
+    keyHeld.current = pitch
+    if (last !== null) {
+      const at = mixer.ctx.currentTime
+      const run = () => {
+        letGo.current = null
+        instrument.noteOff(last - oct * 12, at)
+      }
+      const left = pitch === null ? KEY_MIN - (performance.now() - keyAt.current) : 0
+      if (left > 0) letGo.current = { timer: window.setTimeout(run, left), run }
+      else run()
+    }
+    if (pitch !== null) {
+      keyAt.current = performance.now()
+      instrument.noteOn(pitch - oct * 12)
+    }
+  }
+  /** The note last heard while dragging, so each new pitch sounds once. */
+  const heard = useRef(-1)
+  const hear = (n: Note, pitch = n.pitch) => {
+    heard.current = pitch
+    instrument.hear(instrument.get().active, pitch, n.vel)
+  }
   /** Pointer in the canvas's own pixels: the app may be zoomed, and the rect is in screen pixels. */
   const point = (e: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }) => {
     const el = e.currentTarget
@@ -451,21 +537,19 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
     return { px: ((e.clientX - r.left) * el.clientWidth) / r.width, py: ((e.clientY - r.top) * el.clientHeight) / r.height }
   }
   const down = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.button !== 0 || e.ctrlKey) return // the menu: see `openMenu`
     const { px, py } = point(e)
     const g = geometry()
     const pitch = g.pitchAt(py)
     e.currentTarget.setPointerCapture(e.pointerId)
     if (px < KEYS_W) {
-      if (e.button !== 0) return
-      keyHeld.current = pitch
-      instrument.noteOn(pitch - g.t.oct * 12)
+      pressKey(clamp(pitch, 0, 127))
       return
     }
     const step = gridOf(g.s.quant)
     const found = hit(g, px, py)
-    const start = { x0: px, y0: py, base: g.t.notes, moved: false, added: false, keep: [] as Note[] }
+    const start = { x0: px, y0: py, base: g.t.notes, moved: false, added: false, keep: [] as Note[], copy: false, home: false }
     if (found) {
-      if (e.button === 2) return jamEdit.remove([found.note])
       const marked = jamEdit.marked()
       if (e.shiftKey) {
         jamEdit.mark(marked.includes(found.note) ? marked.filter((n) => n !== found.note) : [...marked, found.note])
@@ -473,21 +557,21 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       }
       const sel = marked.includes(found.note) ? marked : [found.note]
       jamEdit.mark(sel)
-      drag.current = { ...start, mode: found.edge ? 'len' : 'move', sel: new Set(sel), from: found.note }
+      hear(found.note)
+      drag.current = { ...start, mode: found.edge && !e.altKey ? 'len' : 'move', sel: new Set(sel), from: found.note, copy: e.altKey }
       return
     }
-    if (e.button !== 0) return
     const at = Math.max(0, Math.floor(g.beatAt(px) / step) * step)
     if (at >= g.loop) return
-    if (big && jamEdit.get().tool === 'select') {
+    if (!big || jamEdit.get().tool === 'select') {
       const keep = e.shiftKey ? jamEdit.marked() : []
-      jamEdit.mark(keep)
       drag.current = { ...start, mode: 'box', sel: new Set(), from: null, keep }
       return
     }
     const note: Note = { beat: at, length: step, pitch, vel: 0.85 }
     instrument.checkpoint()
     instrument.addNote(note)
+    hear(note)
     jamEdit.mark([note])
     drag.current = { ...start, mode: 'len', base: instrument.get().tracks[instrument.get().active].notes, sel: new Set([note]), from: note, added: true }
   }
@@ -496,8 +580,9 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
     const d = drag.current
     if (!d) {
       const g = geometry()
+      if (keyHeld.current !== null) return pressKey(clamp(g.pitchAt(clamp(py, 0, g.h - 1)), 0, 127))
       const found = px >= KEYS_W ? hit(g, px, py) : null
-      e.currentTarget.style.cursor = found ? (found.edge ? 'ew-resize' : 'grab') : big && jamEdit.get().tool === 'select' ? 'default' : 'crosshair'
+      e.currentTarget.style.cursor = px < KEYS_W ? 'pointer' : found ? (found.edge ? 'ew-resize' : 'grab') : 'crosshair'
       return
     }
     if (!d.moved && Math.abs(px - d.x0) < 3 && Math.abs(py - d.y0) < 3) return
@@ -512,6 +597,11 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       return
     }
     if (!d.moved && !d.added) instrument.checkpoint()
+    if (!d.moved && d.copy) {
+      const twins = d.base.filter((n) => d.sel.has(n)).map((n) => ({ ...n }))
+      d.base = [...d.base, ...twins]
+      d.sel = new Set(twins)
+    }
     d.moved = true
     const step = gridOf(g.s.quant)
     let db = Math.round((((px - d.x0) / g.gridW) * g.shown) / step) * step
@@ -522,6 +612,8 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       db = clamp(db, -Math.min(...sel.map((n) => n.beat)), g.loop - STEP_MIN - Math.max(...sel.map((n) => n.beat)))
       dp = clamp(dp, -Math.min(...sel.map((n) => n.pitch)), 127 - Math.max(...sel.map((n) => n.pitch)))
     }
+    d.home = !db && !dp
+    if (d.mode === 'move' && d.from && d.from.pitch + dp !== heard.current) hear(d.from, d.from.pitch + dp)
     const out = instrument.replaceNotes(
       d.base.map((n) => {
         if (!d.sel.has(n)) return n
@@ -531,19 +623,42 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
     jamEdit.mark(out.filter((_, i) => d.sel.has(d.base[i])))
   }
   const up = () => {
-    if (keyHeld.current !== null) {
-      instrument.noteOff(keyHeld.current - instrument.get().tracks[instrument.get().active].oct * 12)
-      keyHeld.current = null
-    }
+    pressKey(null)
     const d = drag.current
     drag.current = null
     box.current = null
-    // SELECT, a press that did not drag: PASTE goes there.
-    if (d && d.mode === 'box' && !d.moved) {
-      const g = geometry()
-      const step = gridOf(g.s.quant)
-      jamEdit.setCursor(clamp(Math.floor(g.beatAt(d.x0) / step) * step, 0, g.loop - step))
-    }
+    if (!d) return
+    if (d.copy && d.moved && d.home) return jamEdit.undo() // dropped on itself: no copy
+    // A click on one of several marked notes: that one alone.
+    if (d.mode === 'move' && !d.moved && d.from) return jamEdit.mark([d.from])
+    if (d.mode !== 'box' || d.moved) return
+    // An empty spot, not dragged. SELECT: PASTE goes there. The small roll: lets go of what is marked, else writes.
+    const g = geometry()
+    const step = gridOf(g.s.quant)
+    const at = clamp(Math.floor(g.beatAt(d.x0) / step) * step, 0, g.loop - step)
+    const had = jamEdit.marked().length > 0
+    jamEdit.mark(d.keep)
+    if (big || had) return jamEdit.setCursor(big || jamEdit.get().clip ? at : null)
+    if (jamEdit.get().cursor !== null) return jamEdit.setCursor(null)
+    const note: Note = { beat: at, length: step, pitch: g.pitchAt(d.y0), vel: 0.85 }
+    instrument.checkpoint()
+    instrument.addNote(note)
+    hear(note)
+  }
+  /** Right-click: on a note that is not marked, it alone is; then what can be done, with PASTE at the pointer. */
+  const openMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault()
+    const { px, py } = point(e)
+    if (px < KEYS_W) return
+    const g = geometry()
+    const found = hit(g, px, py)
+    if (found && !jamEdit.marked().includes(found.note)) jamEdit.mark([found.note])
+    const step = gridOf(g.s.quant)
+    setMenu({ anchor: new DOMRect(e.clientX, e.clientY, 0, 0), items: noteItems(clamp(Math.floor(g.beatAt(px) / step) * step, 0, g.loop - step)) })
+  }
+  const closeMenu = () => {
+    setMenu(null)
+    canvas.current?.closest<HTMLElement>('[tabindex]')?.focus() // ⌘V and the rest go on working
   }
   const twice = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const { px, py } = point(e)
@@ -603,21 +718,30 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
       onPointerUp={up}
       onPointerCancel={up}
       onDoubleClick={twice}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={openMenu}
       aria-label="Piano roll"
-      title="Keys: play. Empty spot: add a note (drag to lengthen). Note: press to mark, drag to move, drag its right end to resize, double-click to delete"
+      title={
+        big
+          ? 'Keys: play the instrument picked. DRAW: an empty spot adds a note (drag to lengthen). SELECT: drag a box over notes. Note: drag to move (⌥ copies), right end to resize, double-click to delete. Right-click: menu'
+          : 'Drag over an empty spot: select notes. Click: add a note. Note: drag to move (⌥ copies), right end to resize, double-click to delete. Right-click: menu'
+      }
     />
   )
+  const overlay = menu && <RowMenu anchor={menu.anchor} items={menu.items} onClose={closeMenu} />
   if (!big) {
     return (
       <div className="jam-roll-wrap">
-        <div className={'jam-roll' + (span > ROLL_SPAN ? ' big' : '')} tabIndex={-1} onKeyDown={rollKeys} onPointerDown={(e) => e.currentTarget.focus()}>
+        <div className="jam-roll" tabIndex={-1} onKeyDown={rollKeys} onPointerDown={(e) => e.currentTarget.focus()}>
           {main}
           <div className="je-bar y ov" title="Scroll up and down (the wheel or two fingers work too)">
             <div ref={thumbY} onPointerDown={scroll('y')} />
           </div>
+          <div className="je-bar x ov" style={{ left: KEYS_W + 2 }} hidden title="Scroll along the loop (two fingers, or SHIFT with the wheel, work too)">
+            <div ref={thumbX} onPointerDown={scroll('x')} />
+          </div>
         </div>
         <canvas ref={velCanvas} className="jam-velroll" onPointerDown={velDown} onPointerMove={velMove} onPointerUp={velUp} onPointerCancel={velUp} aria-label="Velocity" title="Velocity: drag a stem to set how hard a note plays (mark a note first to move it alone); drag across to paint" />
+        {overlay}
       </div>
     )
   }
@@ -633,47 +757,7 @@ export function PianoRoll({ span = ROLL_SPAN, keysW = 18, big = false }: { span?
         <div ref={thumbX} onPointerDown={scroll('x')} />
       </div>
       <canvas ref={velCanvas} className="je-velroll" onPointerDown={velDown} onPointerMove={velMove} onPointerUp={velUp} onPointerCancel={velUp} aria-label="Velocity" title="Drag a stem to set how hard a note plays; a marked one moves all the marked ones. Drag across to paint" />
-    </div>
-  )
-}
-
-/** LOOP 1–16 · QUANT · OCT − + · CLEAR of the active track (JAM page and bottom panel). */
-export function LoopTools({ children }: { children?: React.ReactNode }) {
-  const s = useStore(instrument)
-  const t = s.tracks[s.active]
-  const spec = TRACKS.find((x) => x.id === s.active)!
-  const name = (p: number) => NOTE_NAMES[p % 12] + (Math.floor(p / 12) - 1)
-  return (
-    <div className="jam-dr-tools">
-      <span className="jam-cap">LOOP</span>
-      <div className="cp-seg" role="radiogroup" aria-label="Loop length in bars">
-        {BARS.map((b) => (
-          <button key={b} role="radio" aria-checked={t.bars === b} className={t.bars === b ? 'on' : ''} onClick={() => instrument.setBars(b)} title={`${b} bar${b > 1 ? 's' : ''}`}>
-            {b}
-          </button>
-        ))}
-      </div>
-      <span className="jam-cap">QUANT</span>
-      <div className="cp-seg" role="radiogroup" aria-label="Quantize">
-        {QUANTS.filter((q) => q !== 0.125 || s.quant === q).map((q) => (
-          <button key={q} role="radio" aria-checked={s.quant === q} className={s.quant === q ? 'on' : ''} onClick={() => instrument.setQuant(q)} title={QUANT_TIP(q)}>
-            {QUANT_LABEL[q]}
-          </button>
-        ))}
-      </div>
-      <span className="jam-cap">OCT</span>
-      <button className="jam-key jam-inst-oct" onClick={() => instrument.setOct(t.oct - 1)} disabled={t.oct <= -3} aria-label="Octave down">
-        −
-      </button>
-      <span className="jam-inst-octv" title={`Lowest row: ${name(spec.base + t.oct * 12)}`}>
-        {t.oct > 0 ? '+' + t.oct : t.oct}
-      </span>
-      <button className="jam-key jam-inst-oct" onClick={() => instrument.setOct(t.oct + 1)} disabled={t.oct >= 3} aria-label="Octave up">
-        +
-      </button>
-      <button className="jam-key jam-inst-clear" onClick={() => instrument.clear()} title={`Clear every note of ${spec.label}`}>
-        CLEAR
-      </button>
+      {overlay}
     </div>
   )
 }
@@ -704,6 +788,7 @@ export function ImportList({ file, name, onDone }: { file: SmfFile; name: string
       const parts = file.parts.filter((_, i) => pick[i] === id)
       if (parts.length) instrument.setNotes(id, parts.flatMap((p) => p.notes).sort((a, b) => a.beat - b.beat))
     }
+    instrument.readKey()
     if (tempo && file.bpm) {
       clock.setSource('INT')
       clock.setBpm(file.bpm)
@@ -750,10 +835,10 @@ export function ImportList({ file, name, onDone }: { file: SmfFile; name: string
         )}
         <span className="roll-import-sub">The notes of the instruments picked are replaced.</span>
         <button className="jam-key" onClick={onDone}>
-          CANCEL
+          <Tag icon="close">CANCEL</Tag>
         </button>
         <button className="jam-key roll-import-go" disabled={!chosen} onClick={apply}>
-          IMPORT
+          <Tag icon="download">IMPORT</Tag>
         </button>
       </div>
     </div>

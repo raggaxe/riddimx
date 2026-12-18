@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import { live } from '../live'
+import { Tag } from './icons'
 
 const time = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 
@@ -114,7 +115,7 @@ export function GuestPanel() {
               title={d?.playing ? 'Pause your deck first' : it.ready ? 'Load on deck ' + name : 'Not ready on the host'}
               onClick={() => live.send({ t: 'load', d: name, id: it.id })}
             >
-              LOAD
+              <Tag icon="download">LOAD</Tag>
             </button>
           </li>
         ))}

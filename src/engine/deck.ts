@@ -322,6 +322,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   // ───────────────────────── loading ─────────────────────────
 
   private unload(): void {
+    this.held = false
     // A PLAY waiting for a new track survives the old one being cleared away (eject cancels it).
     const queued = this.wantPlay
     this.wantPlay = false
@@ -657,8 +658,11 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private gates: GainNode[] = [] // one after each source, for the hand-over from the original sound to the stems
   private leaving: AudioBufferSourceNode[] = [] // the original sound, fading out under the stems
 
-  /** `swapAt`: the sources come in then, faded up over what is already sounding (see takeStems). */
-  private startSource(offset: number, swapAt?: number): void {
+  /**
+   * `swapAt`: the sources come in then, faded up over what is already sounding (see takeStems).
+   * `at`: a start held for the JAM, on that moment exactly (see launch).
+   */
+  private startSource(offset: number, swapAt?: number, at = 0): void {
     if (!this.buffer) return
     const ctx = mixer.ctx
     const loop = this.state.loop
@@ -687,7 +691,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.extra = stems ? AI_PARTS.slice(1).map((part) => make(stems[part], this.aiIn[part])) : []
     // A start a few ms ahead is kept exactly, so the position stays true to the sample (the hand-over to
     // the stems counts on it); several sources also share it, which keeps them locked.
-    const when = swapAt ?? ctx.currentTime + (stems ? 0.01 : 0.006)
+    const when = swapAt ?? Math.max(at, ctx.currentTime + (stems ? 0.01 : 0.006))
     node.onended = () => {
       if (this.src !== node) return
       this.src = null
@@ -733,8 +737,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    */
   private takeStems(token: number, buffers: Record<AiPart, AudioBuffer>): void {
     if (token !== this.token) return
-    // A hand on the record or a rewind is playing the original: the stems wait for it to finish.
-    if (this.scratchState || this.rewinding) {
+    // A hand on the record or a rewind is playing the original: the stems wait for it to finish. The same
+    // for a start on the one that is set but not sounding yet (launch).
+    if (this.scratchState || this.rewinding || (this.src && this.anchorTime > mixer.ctx.currentTime)) {
       window.setTimeout(() => this.takeStems(token, buffers), 150)
       return
     }
@@ -847,9 +852,59 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   /** PLAY pressed while a track is still loading: it starts by itself as soon as it is ready. */
   private wantPlay = false
 
-  /** A PLAY is waiting for the track to finish loading. */
+  /** A PLAY is waiting: for the track to finish loading, or for the JAM to bring it in on the one. */
   get playQueued(): boolean {
-    return this.wantPlay
+    return this.wantPlay || this.held
+  }
+
+  /** The JAM clock's say on a PLAY pressed by the DJ: true = it holds the start and calls `launch` itself. */
+  onPress: (() => boolean) | null = null
+  private held = false
+
+  /** PLAY is held for the JAM's next one. */
+  get isHeld(): boolean {
+    return this.held
+  }
+
+  /** CUE held: a listen, not the track coming in. */
+  get previewing(): boolean {
+    return !!this.cueHold?.previewing
+  }
+
+  private letGo(): void {
+    if (!this.held) return
+    this.held = false
+    this.set({})
+  }
+
+  /** PLAY as pressed by the DJ: now, or on the one with the JAM when it is running (AUTO FILL). */
+  private press(): void {
+    const s = this.state
+    if (!s.loading && !s.playing && s.kind !== 'none' && this.onPress?.()) {
+      mixer.resume()
+      this.held = true
+      this.set({})
+    } else this.play()
+  }
+
+  /**
+   * Seconds between starting the stopped file here and hearing the next one of a bar; null if it cannot
+   * be told to the sample (no grid, or a stream). A position just past the one counts as on it.
+   */
+  toOne(): number | null {
+    const s = this.state
+    if (s.kind !== 'local' || !this.buffer || !s.bpm || s.anchor === null) return null
+    const bar = 240 / s.bpm
+    const since = (this.getPosition() - (s.barAt ?? s.anchor)) / bar
+    return ((Math.ceil(since - 0.03) - since) * bar) / (s.rate || 1) + this.shiftLag
+  }
+
+  /** The held PLAY starts at `when` (AudioContext time). */
+  launch(when: number): void {
+    this.held = false
+    if (this.state.kind !== 'local' || this.src || !this.buffer) return
+    this.startSource(this.anchorOffset, undefined, when)
+    this.set({ playing: true })
   }
 
   /**
@@ -868,11 +923,12 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (patch.error) this.wantPlay = false
     if (wasLoading && !this.state.loading && this.wantPlay) {
       this.wantPlay = false
-      queueMicrotask(() => this.play())
+      queueMicrotask(() => this.press())
     }
   }
 
   play(): void {
+    this.held = false
     const s = this.state
     if (s.loading) {
       this.wantPlay = true
@@ -933,11 +989,12 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   }
 
   pause(): void {
+    this.letGo()
     if (this.scratchState) this.scratchEnd() // let go of the record first, then stop it
     const s = this.state
     if (s.kind === 'local') {
       if (!this.src) return
-      const pos = this.getPosition()
+      const pos = Math.max(0, this.getPosition()) // a start still a moment ahead reads before the top
       this.stopSource()
       this.anchorOffset = pos
       this.set({ playing: false })
@@ -955,8 +1012,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       this.set({})
       return
     }
-    if (this.state.playing) this.pause()
-    else this.play()
+    if (this.state.playing || this.held) this.pause()
+    else this.press()
   }
 
   seek(time: number, keepLoop = false): void {
@@ -1017,6 +1074,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    * a moment, the track plays from it until let go (cue preview, as on a CDJ).
    */
   cueDown(): void {
+    this.letGo()
     const s = this.state
     if (s.kind === 'none') return
     if (s.playing) {
@@ -1152,6 +1210,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
 
   /** PANIC: DUB let go, the FX slot off, a THROW cut undone, and every tail of the deck thrown away. */
   panic(): void {
+    this.letGo()
     if (this.state.dubbing) this.dub(false)
     this.throwMute(false)
     this.set({ dubbing: false, fxOn: false })
@@ -1864,9 +1923,12 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   /** Position of what is being heard right now (the key lock delays the sound slightly). */
   heardPosition(): number {
     const s = this.state
-    const shifters = (this.shifting && this.pitchNode ? 1 : 0) + (s.voxShift && this.voxNode && this.stemBuffers ? 1 : 0)
-    const late = s.kind === 'local' && s.playing ? shifters * KEYLOCK_LATENCY * s.rate : 0
-    return this.getPosition() - late
+    return this.getPosition() - (s.kind === 'local' && s.playing ? this.shiftLag * s.rate : 0)
+  }
+
+  /** Seconds the pitch shifters in the way delay a file's sound. */
+  private get shiftLag(): number {
+    return ((this.shifting && this.pitchNode ? 1 : 0) + (this.state.voxShift && this.voxNode && this.stemBuffers ? 1 : 0)) * KEYLOCK_LATENCY
   }
 
   /** YouTube clips: take the key from the look-ahead scan or from the clip's own playback, whichever heard more. */

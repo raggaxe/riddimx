@@ -10,6 +10,7 @@ import { DubBoxStrip } from './MixerView'
 import { MixSection } from './MasterStrip'
 import { Meter } from './Meter'
 import { DecayKeys } from './DecayKeys'
+import { Tag } from './icons'
 
 const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -48,7 +49,7 @@ export function EchoUnit() {
                     : 'Hold: deck ' + d + ' goes into the echo; let go and the repeats end within DECAY'
                 }
               >
-                THROW {d}
+                <Tag icon="throw">THROW {d}</Tag>
               </button>
               <Knob label={'SEND ' + d} value={o.send[d]} min={0} max={1} reset={0} format={pct} onChange={(v) => outboard.setSend(d, v)} />
             </div>
@@ -77,9 +78,10 @@ export function EchoUnit() {
             className={'ru-tap' + (manual ? ' on' : '')}
             onClick={() => outboard.tap()}
             onDoubleClick={() => outboard.syncTime()}
-            title="Tap 2 or more times at the tempo you want. Double-click: follow the music again"
+            aria-label="Tap the echo time"
+            title="TAP: tap 2 or more times at the tempo you want. Double-click: follow the music again"
           >
-            TAP · {Math.round(outboard.echoTime * 1000)} ms
+            <Tag icon="tap">{Math.round(outboard.echoTime * 1000)} ms</Tag>
           </button>
           <div className="seg echo-mode" role="radiogroup" aria-label="THROW mode">
             <button
@@ -89,7 +91,7 @@ export function EchoUnit() {
               onClick={() => outboard.setThrowMode('bar')}
               title="THROW, one press: the music stops, the echo rings, the music returns on the next bar"
             >
-              TO BAR
+              <Tag icon="bars">BAR</Tag>
             </button>
             <button
               role="radio"
@@ -98,7 +100,7 @@ export function EchoUnit() {
               onClick={() => outboard.setThrowMode('hold')}
               title="THROW works while held; the music keeps playing under the echo"
             >
-              HOLD
+              <Tag icon="hold">HOLD</Tag>
             </button>
           </div>
         </div>
@@ -163,10 +165,10 @@ export function EchoUnit() {
             onClick={() => outboard.update({ springOn: !o.springOn })}
             title={o.springOn ? 'The echo goes through the spring. Click to take the spring off' : 'The spring is off the echo. Click to put it back'}
           >
-            ON
+            <Tag icon="spring">ON</Tag>
           </button>
           <button className="ru-crash" onClick={() => outboard.crash()} title="HIT: strike the spring, the crash of the spring reverb (sounds even with the spring off the echo)">
-            HIT
+            <Tag icon="burst">HIT</Tag>
           </button>
         </div>
       </MixSection>

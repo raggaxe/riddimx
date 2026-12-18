@@ -5,6 +5,7 @@ import { drums, type PatternId } from '../engine/drums'
 import { clock } from '../engine/clock'
 import { useStore } from '../store'
 import { toast } from '../toasts'
+import { Icon, Tag } from './icons'
 
 /**
  * GROOVES: the menu of drum styles by genre. Into one pattern (from the right-click menu of A B C D) it
@@ -69,7 +70,7 @@ export function GroovesPanel({ anchor, target, onClose }: { anchor: HTMLElement 
                 title="Two bars in the headphones only (CUE)"
                 aria-label={'Hear ' + s.name + ' in the headphones'}
               >
-                {hearing === s.id ? '■' : '▶'}
+                <Icon name={hearing === s.id ? 'stop' : 'play'} />
               </button>
               <div className="grv-what">
                 <b>{s.name}</b>
@@ -79,7 +80,7 @@ export function GroovesPanel({ anchor, target, onClose }: { anchor: HTMLElement 
                 {s.bpm} BPM · SW {Math.round(s.swing * 100)}%
               </span>
               <button className="grv-key grv-use" onClick={() => use(s.id, s.name)} title={target === 'all' ? 'Fill patterns A to D with this style' : `Put this style in pattern ${target}`}>
-                USE
+                <Tag icon="check">USE</Tag>
               </button>
             </li>
           ))}

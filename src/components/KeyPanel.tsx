@@ -3,6 +3,7 @@ import type { Deck } from '../engine/deck'
 import { useStore } from '../store'
 import { camelot, harmonic, transpose } from '../engine/key'
 import { EnginePanel } from './EnginePanel'
+import { Tag } from './icons'
 
 const st = (n: number) => (n === 0 ? '0 st' : `${n > 0 ? '+' : ''}${n} st`)
 const SEMIS = Array.from({ length: 13 }, (_, i) => i - 6)
@@ -328,7 +329,7 @@ export function KeyPanel({ anchor, deck, other, onClose }: { anchor: HTMLElement
               onClick={() => deck.toggleKeyLock()}
               title="On: the pitch fader changes the tempo only. Off: it changes the key too"
             >
-              {s.keyLock && local ? 'ON' : 'OFF'}
+              <Tag icon="lock">{s.keyLock && local ? 'ON' : 'OFF'}</Tag>
             </button>
             <small>{s.keyLock || !local ? 'Pitch fader: tempo only' : `Pitch fader: tempo and key${fader ? ` (${st(fader)})` : ''}`}</small>
           </div>
@@ -362,7 +363,7 @@ export function KeyPanel({ anchor, deck, other, onClose }: { anchor: HTMLElement
                   onClick={() => setTarget(t)}
                   title={t === 'track' ? 'A click on the wheel moves the whole track (KEY SHIFT)' : 'A click on the wheel moves the voice only (VOX)'}
                 >
-                  {t === 'track' ? 'TRACK' : 'VOX'}
+                  <Tag icon={t === 'track' ? 'disc' : 'mic'}>{t === 'track' ? 'TRACK' : 'VOX'}</Tag>
                 </button>
               ))}
             </div>
@@ -378,10 +379,10 @@ export function KeyPanel({ anchor, deck, other, onClose }: { anchor: HTMLElement
                   : `Load a track with a key on deck ${other.name}`
               }
             >
-              MATCH {other.name}
+              <Tag icon="target">MATCH {other.name}</Tag>
             </button>
             <button className="grv-key" disabled={!changed} onClick={() => (deck.setTranspose(0), deck.setVoxShift(0))} title="KEY SHIFT and VOX back to 0">
-              RESET
+              <Tag icon="reset">RESET</Tag>
             </button>
           </div>
         </div>

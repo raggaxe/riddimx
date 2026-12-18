@@ -1,6 +1,7 @@
 import { REWIND_LIMITS, REWIND_PRESETS, rewindSettings, type RewindSettings } from '../engine/rewind'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 type Numeric = keyof typeof REWIND_LIMITS
 
@@ -48,7 +49,7 @@ export function RewindPanel() {
               aria-pressed={active === p}
               onClick={() => rewindSettings.update(p.settings)}
             >
-              {p.name}
+              <Tag icon="back">{p.name}</Tag>
             </button>
           ))}
         </div>

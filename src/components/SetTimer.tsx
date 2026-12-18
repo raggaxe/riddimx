@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { formatSet, setTimer } from '../setTimer'
 import { useStore } from '../store'
+import { Tag } from './icons'
 
 /** Re-renders every half second while a set is running (the countdown reads the wall clock). */
 function useTick(on: boolean): void {
@@ -57,14 +58,14 @@ function SetControls({ onFloat }: { onFloat?: () => void }) {
       </div>
       <div className="st-row">
         <button className={'st-go' + (setTimer.running ? ' on' : '')} onClick={() => setTimer.toggle()}>
-          {setTimer.running ? 'PAUSE' : setTimer.active ? 'RESUME' : 'START'}
+          <Tag icon={setTimer.running ? 'pause' : 'play'}>{setTimer.running ? 'PAUSE' : setTimer.active ? 'RESUME' : 'START'}</Tag>
         </button>
         <button onClick={() => setTimer.reset()} disabled={!setTimer.active}>
-          RESET
+          <Tag icon="reset">RESET</Tag>
         </button>
         {onFloat && (
           <button onClick={onFloat} title={t.floating ? 'Put the countdown back on the top bar' : 'Show the countdown as a widget you can move'}>
-            {t.floating ? 'DOCK' : 'WIDGET'}
+            <Tag icon={t.floating ? 'pin' : 'expand'}>{t.floating ? 'DOCK' : 'WIDGET'}</Tag>
           </button>
         )}
       </div>
@@ -157,10 +158,10 @@ export function SetWidget() {
       <b className="sw-time">{formatSet(left)}</b>
       <div className="sw-row">
         <button className={setTimer.running ? 'on' : ''} onClick={() => setTimer.toggle()}>
-          {setTimer.running ? 'PAUSE' : setTimer.active ? 'RESUME' : 'START'}
+          <Tag icon={setTimer.running ? 'pause' : 'play'}>{setTimer.running ? 'PAUSE' : setTimer.active ? 'RESUME' : 'START'}</Tag>
         </button>
         <button onClick={() => setTimer.reset()} disabled={!setTimer.active}>
-          RESET
+          <Tag icon="reset">RESET</Tag>
         </button>
       </div>
     </div>

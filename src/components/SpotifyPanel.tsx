@@ -7,6 +7,7 @@ import { SpotifyFiles } from './SpotifyFiles'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { useToastError } from './Toaster'
+import { Tag } from './icons'
 
 interface Track {
   id: string
@@ -32,7 +33,7 @@ function CopyButton({ text }: { text: string }) {
         })
       }}
     >
-      {done ? 'Copied' : 'Copy'}
+      <Tag icon={done ? 'check' : 'copy'}>{done ? 'Copied' : 'Copy'}</Tag>
     </button>
   )
 }
@@ -152,10 +153,10 @@ export function SpotifyPanel() {
       <section className="spot-main">
         <div className="spot-views">
           <button className="btn small" aria-pressed={view === 'search'} onClick={() => setView('search')}>
-            Search
+            <Tag icon="search">Search</Tag>
           </button>
           <button className="btn small" aria-pressed={view === 'files'} onClick={() => setView('files')}>
-            My files
+            <Tag icon="folder">My files</Tag>
           </button>
         </div>
         {view === 'files' ? (
@@ -266,7 +267,7 @@ export function SpotifyPanel() {
           </span>
         </p>
         <button className="btn small" onClick={() => ui.openSettings('contas')}>
-          Account in Settings
+          <Tag icon="gear">Account</Tag>
         </button>
       </aside>
     </div>
@@ -302,7 +303,7 @@ export function SpotifyAccount() {
             </span>
           </p>
           <button className="btn small" onClick={() => spotify.logout()}>
-            Disconnect account
+            <Tag icon="close">Disconnect</Tag>
           </button>
           </section>
         <Limits />
@@ -360,7 +361,7 @@ export function SpotifyAccount() {
               onChange={(e) => setClientId(e.target.value)}
             />
             <button className="btn" disabled={!clientId.trim()}>
-              Connect account
+              <Tag icon="link">Connect</Tag>
             </button>
           </form>
           </section>

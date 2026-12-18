@@ -3,13 +3,8 @@ import { Knob } from './Knob'
 import { useStore } from '../store'
 import { drums, FLAT_SHAPE } from '../engine/drums'
 import { VOICES } from '../engine/drumkit'
-
-const pct = (v: number) => `${Math.round(v * 100)}%`
-const semis = (v: number) => (v === 0 ? '0 st' : `${v > 0 ? '+' : ''}${v} st`)
-const filter = (v: number) => (Math.abs(v) < 0.02 ? 'OFF' : v < 0 ? `LPF ${Math.round(-v * 100)}` : `HPF ${Math.round(v * 100)}`)
-/** As the deck's EQ: down to -30 dB (near kill), up to +8 dB. */
-const eqDb = (v: number) => (Math.abs(v) < 0.02 ? '0 dB' : `${v > 0 ? '+' : ''}${(v < 0 ? v * 30 : v * 8).toFixed(1)} dB`)
-const panTo = (v: number) => (Math.abs(v) < 0.02 ? 'C' : `${v < 0 ? 'L' : 'R'} ${Math.round(Math.abs(v) * 100)}`)
+import { eqDb, filter, panTo, pct, semis } from './voiceFormats'
+import { Tag } from './icons'
 
 /** The knobs of one voice: what EDIT SOUND shows, here and in the JAM editor. */
 export function VoiceKnobs({ voice }: { voice: number }) {
@@ -37,7 +32,7 @@ export function VoiceKnobs({ voice }: { voice: number }) {
           <Knob label="HIGH" value={sh.high} min={-1} max={1} reset={0} format={eqDb} onChange={(v) => set({ high: v })} />
           <Knob label="FILTER" value={sh.tone} min={-1} max={1} reset={0} format={filter} onChange={(v) => set({ tone: v })} />
           <button className={'grv-key vsd-rev' + (sh.reverse ? ' on' : '')} aria-pressed={sh.reverse} onClick={() => set({ reverse: !sh.reverse })} title={`${VOICES[voice]} played backwards`}>
-            REVERSE
+            <Tag icon="back">REV</Tag>
           </button>
         </div>
       </div>
@@ -71,11 +66,11 @@ export function VoiceSoundPanel({ anchor, voice, onClose }: { anchor: HTMLElemen
         <VoiceKnobs voice={voice} />
         <div className="vsd-foot">
           <button className="grv-key" onPointerDown={(e) => e.button === 0 && drums.pad(voice, false)} title={`Hear ${VOICES[voice]} as it is now`}>
-            ▶ HIT
+            <Tag icon="play">HIT</Tag>
           </button>
           <small>Turn a knob, then HIT. Double-click a knob: back to where it started.</small>
           <button className="grv-key vsd-reset" disabled={isFlat(voice)} onClick={() => drums.resetShape(voice)} title={`${VOICES[voice]} back as it came: every knob reset`}>
-            RESET
+            <Tag icon="reset">RESET</Tag>
           </button>
         </div>
       </div>

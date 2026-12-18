@@ -13,21 +13,23 @@ import { parseSpotifyTrack } from '../engine/spotify'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
 import { processingOf } from '../processing'
 import { ProcessDot } from './ProcessDot'
+import { Tag, type IconName } from './icons'
 
 const KIND_LABEL = { local: 'File', youtube: 'YouTube', spotify: 'Spotify' }
 const KIND_MARK = { local: 'F', youtube: 'YT', spotify: 'SP' }
 
 type Smart = 'match' | 'tempo' | 'key' | 'fresh' | 'played'
-const SMART: { id: Smart; label: string; hint: string }[] = [
+const SMART: { id: Smart; icon: IconName; label: string; hint: string }[] = [
   {
     id: 'match',
+    icon: 'target',
     label: 'Matches',
     hint: 'Tempo and key compatible with the deck on air, not played yet: the best ones to play next',
   },
-  { id: 'tempo', label: 'Same tempo', hint: 'Tempo within 6% of the deck on air (or half / double)' },
-  { id: 'key', label: 'Compatible key', hint: 'Key that mixes with the deck on air (Camelot wheel)' },
-  { id: 'fresh', label: 'Not played', hint: 'Not played yet in this set' },
-  { id: 'played', label: 'Played', hint: 'Already played on a deck in this set (✓), in the order they played' },
+  { id: 'tempo', icon: 'metronome', label: 'Tempo', hint: 'Tempo within 6% of the deck on air (or half / double)' },
+  { id: 'key', icon: 'key', label: 'Key', hint: 'Key that mixes with the deck on air (Camelot wheel)' },
+  { id: 'fresh', icon: 'spark', label: 'Fresh', hint: 'Not played yet in this set' },
+  { id: 'played', icon: 'check', label: 'Played', hint: 'Already played on a deck in this set (✓), in the order they played' },
 ]
 
 type Column = 'title' | 'artist' | 'bpm' | 'key' | 'duration' | 'kind'
@@ -412,7 +414,7 @@ export function LibraryPanel() {
             : 'Get a track playing first'
         }
       >
-        ✦ Suggest
+        <Tag icon="spark">Suggest</Tag>
       </button>
       <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : undefined}>
         <span className="lib-stat">
@@ -477,7 +479,7 @@ export function LibraryPanel() {
               library.showRiddim(null)
             }}
           >
-            All <i>{entries.length}</i>
+            <Tag icon="list">All</Tag> <i>{entries.length}</i>
           </button>
           {(['artists', 'albums'] as const).map((m) => (
             <button
@@ -493,7 +495,7 @@ export function LibraryPanel() {
               }}
               title={m === 'artists' ? 'Your tracks by artist' : 'Your tracks by album'}
             >
-              {m === 'artists' ? 'Artists' : 'Albums'}
+              <Tag icon={m === 'artists' ? 'person' : 'disc'}>{m === 'artists' ? 'Artists' : 'Albums'}</Tag>
               <i>{m === 'artists' ? artistCount : albumCount}</i>
             </button>
           ))}
@@ -513,7 +515,7 @@ export function LibraryPanel() {
               }}
               title={m.hint}
             >
-              {m.label}
+              <Tag icon={m.icon}>{m.label}</Tag>
               {m.id === 'played' && <i>{played.length}</i>}
             </button>
           ))}
@@ -523,7 +525,7 @@ export function LibraryPanel() {
               onClick={() => window.confirm('Start a new set? The ✓ marks on the played tracks are cleared.') && library.clearPlayed()}
               title="New set: clear the played marks"
             >
-              Clear played
+              <Tag icon="trash">Clear played</Tag>
             </button>
           )}
           <h6 className="lib-smart-head">Lists</h6>
@@ -563,7 +565,7 @@ export function LibraryPanel() {
           ))}
           {naming === null ? (
             <button className="lib-list new" onClick={() => setNaming('')}>
-              + List
+              <Tag icon="plus">List</Tag>
             </button>
           ) : (
             <input
@@ -647,10 +649,10 @@ export function LibraryPanel() {
                 {riddim.members.length} versions of the same instrumental: plays them one after another. If one isn't from this riddim, take it out with ×.
               </span>
               <button className="btn small" onClick={() => setRenaming(riddim.name)}>
-                Mudar nome
+                <Tag icon="draw">Rename</Tag>
               </button>
               <button className="btn small" onClick={() => library.showRiddim(null)}>
-                Back
+                <Tag icon="back">Back</Tag>
               </button>
             </div>
           )}

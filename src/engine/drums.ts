@@ -1,7 +1,8 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
-import { clock } from './clock'
+import { clock, type LandFill } from './clock'
 import { eachStep, scheduler } from './scheduler'
+import { Shaper } from './shaper'
 import { jam } from './jam'
 import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, renderKit } from './drumkit'
 import { toWav } from './drops'
@@ -156,20 +157,8 @@ export interface DrumsState {
   soundError: string | null
   /** Per voice: EDIT SOUND. */
   shape: VoiceShape[]
-}
-
-/** Soft saturation, level kept about the same: tanh(k·x) / tanh(k). */
-const curves = new Map<number, Float32Array<ArrayBuffer>>()
-function driveCurve(drive: number): Float32Array<ArrayBuffer> {
-  const key = Math.round(drive * 50)
-  let c = curves.get(key)
-  if (!c) {
-    const k = 1 + key * 0.2
-    c = new Float32Array(1025)
-    for (let i = 0; i < c.length; i++) c[i] = Math.tanh(k * ((i / 512) - 1)) / Math.tanh(k)
-    curves.set(key, c)
-  }
-  return c
+  /** The style last put in from the GROOVES menu: the one LINES offers for the instruments. */
+  groove: string | null
 }
 
 const cleanCustom = (c: unknown): (VoiceSound | null)[] =>
@@ -222,7 +211,7 @@ function saved(): Partial<DrumsState> {
 class Drums extends Store<DrumsState> {
   private out: GainNode
   private rows: GainNode[]
-  private shapers: { eq: BiquadFilterNode[]; tone: BiquadFilterNode; drive: WaveShaperNode; pan: StereoPannerNode }[]
+  private shapers: Shaper[]
   private buffers = new Map<string, AudioBuffer[]>()
   private openHat: { src: AudioBufferSourceNode; gain: GainNode } | null = null
   private voices = new Set<AudioBufferSourceNode>()
@@ -232,7 +221,7 @@ class Drums extends Store<DrumsState> {
    * UNDO_MAX). `edit`: a change by hand (step, length, paste, clear), undone without leaving what is on
    * screen. A GROOVE that took the style's tempo also keeps the kit, swing and BPM it replaced.
    */
-  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string; edit?: boolean }[] = []
+  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string; edit?: boolean; groove?: string | null }[] = []
   /**
    * Per pattern, the take VARY / FILL started from and what it last produced: pressing again while the
    * pattern is still that result makes another take from the same start (no drift), not a take of a take.
@@ -260,6 +249,7 @@ class Drums extends Store<DrumsState> {
       custom: cleanCustom(s.custom),
       soundError: null,
       shape: cleanShapes(s.shape),
+      groove: typeof s.groove === 'string' && findStyle(s.groove) ? s.groove : null,
     })
     const ctx = mixer.ctx
     this.out = ctx.createGain()
@@ -270,21 +260,7 @@ class Drums extends Store<DrumsState> {
       return g
     })
     // per voice: its hits ─► EQ low / mid / high ─► filter ─► drive ─► pan ─► row (level, mute)
-    this.shapers = this.rows.map((row) => {
-      const eq = (
-        [
-          ['lowshelf', 250],
-          ['peaking', 1000],
-          ['highshelf', 4000],
-        ] as const
-      ).map(([type, frequency]) => new BiquadFilterNode(ctx, { type, frequency, Q: type === 'peaking' ? 0.7 : 1 }))
-      const tone = ctx.createBiquadFilter()
-      const drive = ctx.createWaveShaper()
-      drive.oversample = '2x'
-      const pan = ctx.createStereoPanner()
-      eq[0].connect(eq[1]).connect(eq[2]).connect(tone).connect(drive).connect(pan).connect(row)
-      return { eq, tone, drive, pan }
-    })
+    this.shapers = this.rows.map((row) => new Shaper(ctx, row))
     this.applyRows()
     this.applyShapes()
     void this.loadKit(this.state.kit)
@@ -383,13 +359,13 @@ class Drums extends Store<DrumsState> {
     const style = findStyle(styleId)
     if (!style) return false
     const s = this.state
-    this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { kit: s.kit, swing: s.swing, bpm: clock.get().bpm } : undefined, what: 'GROOVE' })
+    this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { kit: s.kit, swing: s.swing, bpm: clock.get().bpm } : undefined, what: 'GROOVE', groove: s.groove })
     const bars = styleBars(style)
     const toPattern = (bar: number[][]): Pattern => ({ length: 16, steps: bar.map((row) => [...row, ...Array(MAX_STEPS - 16).fill(0)]), vel: emptySteps() })
     const patterns = { ...s.patterns }
     if (target === 'all') PATTERNS.forEach((id, i) => (patterns[id] = toPattern(bars[i])))
     else patterns[target] = toPattern(bars[0])
-    const change: Partial<DrumsState> = { patterns, queued: null, page: 0 }
+    const change: Partial<DrumsState> = { patterns, queued: null, page: 0, groove: styleId }
     if (target === 'all') change.current = 'A'
     if (tempo) {
       change.swing = style.swing
@@ -486,6 +462,7 @@ class Drums extends Store<DrumsState> {
       const current = this.state.current
       this.set({ patterns: b.patterns, page: this.state.page * 16 < b.patterns[current].length ? this.state.page : 0 })
     } else this.set({ patterns: b.patterns, current: b.current, queued: null, page: 0 })
+    if (b.groove !== undefined) this.set({ groove: b.groove })
     if (b.tempo) {
       this.set({ swing: b.tempo.swing, kit: b.tempo.kit, ready: this.buffers.has(b.tempo.kit) })
       void this.loadKit(b.tempo.kit)
@@ -494,19 +471,23 @@ class Drums extends Store<DrumsState> {
     this.persist()
   }
 
-  /** Two bars of a style's base in the headphones only (CUE), at its own tempo; the JAM is not touched. */
-  async previewGroove(styleId: string): Promise<void> {
+  /**
+   * Bars of a style's base in the headphones only (CUE), at its own tempo; the JAM is not touched.
+   * Returns when they start (AudioContext time), or null if they do not.
+   */
+  async previewGroove(styleId: string, bars = 2): Promise<number | null> {
     this.stopPreview()
     const style = findStyle(styleId)
-    if (!style) return
+    if (!style) return null
+    const asked = ++this.previewAsk
     await this.loadKit(style.kit)
     const kit = this.buffers.get(style.kit)
-    if (!kit) return
+    if (!kit || asked !== this.previewAsk) return null
     const ctx = mixer.ctx
     const step = 60 / style.bpm / 4
     const t0 = ctx.currentTime + 0.08
     const bar = styleBars(style)[0]
-    for (let n = 0; n < 32; n++) {
+    for (let n = 0; n < bars * 16; n++) {
       const i = n % 16
       const when = t0 + n * step + (i % 2 ? (style.swing - 0.5) * 2 * step : 0)
       bar.forEach((row, v) => {
@@ -524,9 +505,14 @@ class Drums extends Store<DrumsState> {
         }
       })
     }
+    return t0
   }
 
+  /** Raised by each preview asked for or stopped, so one still loading its kit does not start late. */
+  private previewAsk = 0
+
   stopPreview(): void {
+    this.previewAsk++
     const now = mixer.ctx.currentTime
     for (const src of this.previewing) {
       try {
@@ -569,7 +555,7 @@ class Drums extends Store<DrumsState> {
     } else src.playbackRate.value = rate
     const gain = ctx.createGain()
     gain.gain.value = velocity
-    src.connect(gain).connect(this.shapers[voice].eq[0])
+    src.connect(gain).connect(this.shapers[voice].input)
     src.start(when)
     if (sh.decay < 1) {
       // shorter: the sound fades out after part of its length
@@ -587,6 +573,20 @@ class Drums extends Store<DrumsState> {
     if (voice === OPEN_HAT) this.openHat = { src, gain }
   }
 
+  private landFill: { of: LandFill; steps: number[][] } | null = null
+
+  /** The bar that brings a deck in (AUTO FILL): the pattern's last bar with a fill at its end. Never written down. */
+  private fillBar(p: Pattern): { of: LandFill; steps: number[][] } | null {
+    const f = clock.fill
+    if (!f || !p.steps.some((row) => row.slice(0, p.length).some(Boolean))) return (this.landFill = null)
+    if (this.landFill?.of !== f) {
+      const first = f.beat / STEP_BEATS - 16
+      const bar = p.steps.map((row) => Array.from({ length: 16 }, (_, k) => row[(((first + k) % p.length) + p.length) % p.length]))
+      this.landFill = { of: f, steps: fill(bar, 16, f.span, f.seed) }
+    }
+    return this.landFill
+  }
+
   private schedule(from: number, to: number, timeOf: (b: number) => number): void {
     const now = mixer.ctx.currentTime
     eachStep(from, to, STEP_BEATS, timeOf, (i, when) => {
@@ -602,6 +602,15 @@ class Drums extends Store<DrumsState> {
       const stepTime = (timeOf((i + 1) * STEP_BEATS) - when)
       const swung = i % 2 === 1 ? when + (s.swing - 0.5) * 2 * stepTime : when
       if (swung < now) return
+      const land = this.fillBar(p)
+      const k = land ? i - land.of.beat / STEP_BEATS + 16 : -1
+      if (land && k >= 16 - land.of.span && k < 16) {
+        for (let v = 0; v < VOICE_COUNT; v++) {
+          const x = land.steps[v][k]
+          if (x && !s.mute[v]) this.hit(v, swung, x === 2 ? ACCENT : NORMAL)
+        }
+        return
+      }
       for (let v = 0; v < VOICE_COUNT; v++) {
         if (p.steps[v][pos] && !s.mute[v]) this.hit(v, swung, velocityOf(p, v, pos))
       }
@@ -636,21 +645,7 @@ class Drums extends Store<DrumsState> {
   }
 
   private applyShapes(): void {
-    const now = mixer.ctx.currentTime
-    this.state.shape.forEach((sh, v) => {
-      const { eq, tone, drive, pan } = this.shapers[v]
-      ;[sh.low, sh.mid, sh.high].forEach((x, b) => eq[b].gain.setTargetAtTime(x < 0 ? x * 30 : x * 8, now, 0.01))
-      pan.pan.setTargetAtTime(sh.pan, now, 0.01)
-      if (sh.tone < 0) {
-        tone.type = 'lowpass'
-        tone.frequency.setTargetAtTime(20000 * Math.pow(0.03, -sh.tone), now, 0.01)
-      } else {
-        tone.type = 'highpass'
-        tone.frequency.setTargetAtTime(sh.tone > 0 ? 20 * Math.pow(100, sh.tone) : 10, now, 0.01)
-      }
-      tone.Q.value = 0.7
-      drive.curve = sh.drive > 0 ? driveCurve(sh.drive) : null
-    })
+    this.state.shape.forEach((sh, v) => this.shapers[v].set(sh))
   }
 
   private applyRows(): void {
@@ -866,8 +861,8 @@ class Drums extends Store<DrumsState> {
 
   /** What a LIVE SESSION keeps of the drums. */
   snapshot() {
-    const { patterns, current, kit, swing, mute, level, custom, shape } = this.state
-    return { patterns, current, kit, swing, mute, level, custom, shape }
+    const { patterns, current, kit, swing, mute, level, custom, shape, groove } = this.state
+    return { patterns, current, kit, swing, mute, level, custom, shape, groove }
   }
 
   /** A LIVE SESSION opened: everything replaced, cleaned like a saved state. */
@@ -888,6 +883,7 @@ class Drums extends Store<DrumsState> {
       custom: cleanCustom(s.custom),
       soundError: null,
       shape: cleanShapes(s.shape),
+      groove: typeof s.groove === 'string' && findStyle(s.groove) ? s.groove : null,
     })
     this.applyRows()
     this.applyShapes()
@@ -917,9 +913,9 @@ class Drums extends Store<DrumsState> {
   }
 
   private persist(): void {
-    const { patterns, current, kit, swing, mute, level, custom, shape } = this.state
+    const { patterns, current, kit, swing, mute, level, custom, shape, groove } = this.state
     try {
-      localStorage.setItem(LS, JSON.stringify({ patterns, current, kit, swing, mute, level, custom, shape }))
+      localStorage.setItem(LS, JSON.stringify({ patterns, current, kit, swing, mute, level, custom, shape, groove }))
     } catch {
       /* not remembered */
     }

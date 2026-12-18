@@ -241,34 +241,33 @@ export async function heardTempo(src: AudioBuffer, at: number, bpm: number): Pro
 export let lastTempoMargin = 0
 
 /**
- * Reads `bars` bars of a deck's drums. Throws with a reason when the deck cannot be read, and a
- * GridDoubt when its grid does not fit the music (unless `force`). With `tempo`, the deck first takes
- * that tempo and a beat grid found for it (the BPM it remembers for the track, too).
+ * Before a reading: throws a GridDoubt when the deck's grid does not fit its music (unless `force`). With
+ * `tempo`, the deck first takes that tempo and a beat grid found for it (the BPM it remembers for the
+ * track, too); with `shift`, its grid moves by that much.
  */
-export async function readDeck(deckId: 'A' | 'B', bars: ReadBars, sens = SENS_DEFAULT, force = false, tempo?: number, shift?: number): Promise<DrumRead> {
+export async function settleGrid(deckId: 'A' | 'B', force = false, tempo?: number, shift?: number): Promise<void> {
   const deck = deckById(deckId)
-  const why = cannotRead(deckId)
-  if (why) throw new Error(why)
   const s = deck.get()
+  const full = deck.clipSource('full')!
   if (tempo) {
-    // the deck takes the tempo heard, with a beat grid found again for it
-    const full = deck.clipSource('full')!
     const anchor = detectBeatAnchor(full, tempo)
     deck.setGrid(tempo, anchor, detectDownbeat(full, tempo, anchor) ?? anchor)
-    return readDeck(deckId, bars, sens, true)
-  }
-  if (shift) {
-    // the grid moves onto the beat of the music here
-    deck.shiftGrid(shift)
-    return readDeck(deckId, bars, sens, true)
-  }
-  if (!force) {
-    const full = deck.clipSource('full')!
+  } else if (shift) deck.shiftGrid(shift)
+  else if (!force) {
     const heard = await heardTempo(full, deck.getPosition(), s.bpm!)
     if (heard) throw new GridDoubt(s.bpm!, heard)
     const off = s.anchor !== null ? gridShift(full, deck.getPosition(), s.bpm!, s.anchor) : null
     if (off !== null) throw new GridDoubt(s.bpm!, s.bpm!, off)
   }
+}
+
+/** Reads `bars` bars of a deck's drums. Throws with a reason when the deck cannot be read; the rest as `settleGrid`. */
+export async function readDeck(deckId: 'A' | 'B', bars: ReadBars, sens = SENS_DEFAULT, force = false, tempo?: number, shift?: number): Promise<DrumRead> {
+  const deck = deckById(deckId)
+  const why = cannotRead(deckId)
+  if (why) throw new Error(why)
+  await settleGrid(deckId, force, tempo, shift)
+  const s = deck.get()
   const stem = deck.clipSource('drums')
   const fromStems = stem !== null && stem !== deck.clipSource('full')
   return readBuffer(stem ?? deck.clipSource('full')!, s.bpm!, s.barAt ?? s.anchor!, deck.getPosition(), bars, sens, fromStems)
