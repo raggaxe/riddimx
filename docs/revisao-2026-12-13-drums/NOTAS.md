@@ -146,6 +146,8 @@ Agora (`RollTools` em `JamEditor.tsx`, classes `je-grp`, `je-val`, `je-zi` em `s
 
 A aba FX do menu central repetia o que já existe em outro lugar: o efeito de cada deck (ECHO, REVERB, FLANGE, WAH, AMOUNT, THROW) está na linha FX do próprio deck, e o efeito dos AUX com os envios por stem está na aba Stem Mixer de baixo. Saíram: a aba, `FxPage`, `FxSide`, `DeckFx`, `AuxBands` e `AuxStrip` (esta já não era usada) em `CentrePages.tsx`, os blocos `centre === 'fx'` em `MixerView.tsx` e o `'fx'` de `Centre` e `SIMPLE_CENTRES` em `ui.ts`. Um endereço ou ajuste guardado com `centre=fx` (ou `aux`) abre o MIXER. No modo Simple o centro passa a ter MIXER e DUB. O CSS `.cp-fxside`, `.cp-deckfx`, `.cp-auxband` etc. em `styles.css` ficou como está (sem uso); limpar depois, junto com o aviso ao Rafael. As páginas do celular (`PANELS.fx` em `remotePanels.ts`) não foram tocadas.
 
-## Próximo: bancos de sons (em andamento, ainda não está no git)
+## Bancos de sons (18/12)
 
-Henrique pediu 4 sons de baixo, B3, piano, clavinet e escaleta nas teclas, e 4 kits de bateria, tudo sintetizado. Está sendo feito e ouvido antes de entrar. Mexe em `src/engine/synth.ts`, `drumkit.ts`, `instrument.ts` (som por faixa) e numa tecla SOUND na página INSTRUMENT. Rafael: se for mexer nesses arquivos, combine antes.
+- **Bateria: 4 kits** em `src/engine/drumkit.ts`: ROOTS 808, STEPPERS, DIGITAL e ROCKERS, todos sintetizados (nenhuma amostra no git). Escolhe-se no KIT do deck de bateria. A receita de cada kit aceita campos opcionais (`kick.wave/sweep/click`, `snare.bp/body`, `hats`, `rim`, `clap`, `percKind`, `shaker`).
+- **Instrumentos (baixo, teclas, lead):** ficam os sons do Rafael (`PATCHES` em `synth.ts`, 19 sons, EDIT SOUND). A versão do Henrique (ROOTS/SUB/808/PLUCK, B3, PIANO, CLAV, MELODICA) foi deixada de lado para não duplicar o seletor; ficou guardada num stash local do Henrique.
+- Amostras do Splice não entram no git nem no instalador (licença). Um kit do usuário, lendo uma pasta do Mac em tempo de execução como o `mySounds.ts`, fica como ideia.
