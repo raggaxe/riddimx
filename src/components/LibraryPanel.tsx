@@ -17,6 +17,8 @@ import { Tag, type IconName } from './icons'
 
 const KIND_LABEL = { local: 'File', youtube: 'YouTube', spotify: 'Spotify' }
 const KIND_MARK = { local: 'F', youtube: 'YT', spotify: 'SP' }
+// From YouTube: a YouTube link, or a file downloaded from it (MeTube names it "Title [videoId].m4a").
+const fromYouTube = (e: Entry): boolean => e.kind === 'youtube' || (e.kind === 'local' && /\[[\w-]{11}\]\.\w+$/.test(e.path ?? ''))
 
 type Smart = 'match' | 'tempo' | 'key' | 'fresh' | 'played'
 const SMART: { id: Smart; icon: IconName; label: string; hint: string }[] = [
@@ -130,6 +132,7 @@ export function LibraryPanel() {
   const a = useStore(deckA)
   const b = useStore(deckB)
   const [list, setList] = useState<string | null>(null) // null = every track
+  const [onlyYouTube, setOnlyYouTube] = useState(false)
   // Smart lists, worked out from what is playing now: they need nothing set up.
   const [smart, setSmart] = useState<Smart | null>(null)
   // Artists / Albums: cards first; one opened shows its tracks in the normal table.
@@ -170,6 +173,7 @@ export function LibraryPanel() {
       : list === null
         ? entries
         : entries.filter((e) => e.list === list)
+    if (onlyYouTube && !riddim) rows = rows.filter(fromYouTube)
     if (group && !riddim) rows = rows.filter((e) => inGroup(e, group))
     // Smart lists (on top of the chosen list): the decks themselves are never offered.
     if (smart) {
@@ -219,8 +223,9 @@ export function LibraryPanel() {
       return (p < q ? -1 : 1) * dir
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, list, query, sort, bpm, analyzing, lyr.lines, riddim, smart, played, onDeck, liveBpm, liveKey, group])
+  }, [entries, list, query, sort, bpm, analyzing, lyr.lines, riddim, smart, played, onDeck, liveBpm, liveKey, group, onlyYouTube])
 
+  const youTubeCount = useMemo(() => entries.filter(fromYouTube).length, [entries])
   const artistCount = useMemo(() => new Set(entries.flatMap((e) => artistsOf(e).map((n) => n.toLowerCase()))).size, [entries])
   const albumCount = useMemo(() => new Set(entries.map(albumKeyOf).filter(Boolean)).size, [entries])
   const total = shown.reduce((sum, e) => sum + (e.duration ?? 0), 0)
@@ -471,9 +476,10 @@ export function LibraryPanel() {
       <div className="lib-body">
         <nav className="lib-lists" aria-label="Lists">
           <button
-            className={'lib-list' + (list === null && !riddim && !view ? ' active' : '')}
+            className={'lib-list' + (list === null && !riddim && !view && !onlyYouTube ? ' active' : '')}
             onClick={() => {
               setList(null)
+              setOnlyYouTube(false)
               setView(null)
               setGroup(null)
               library.showRiddim(null)
@@ -488,6 +494,7 @@ export function LibraryPanel() {
               aria-pressed={view === m}
               onClick={() => {
                 setList(null)
+                setOnlyYouTube(false)
                 setSmart(null)
                 setGroup(null)
                 setView(m)
@@ -499,6 +506,20 @@ export function LibraryPanel() {
               <i>{m === 'artists' ? artistCount : albumCount}</i>
             </button>
           ))}
+          <button
+            className={'lib-list browse' + (onlyYouTube && !riddim ? ' active' : '')}
+            aria-pressed={onlyYouTube}
+            onClick={() => {
+              setList(null)
+              setView(null)
+              setGroup(null)
+              setOnlyYouTube(true)
+              library.showRiddim(null)
+            }}
+            title="Only YouTube: links and the files downloaded from YouTube"
+          >
+            YouTube <i>{youTubeCount}</i>
+          </button>
           <h6 className="lib-smart-head" title={live ? 'Compared with deck ' + (live === a ? 'A' : 'B') : 'Get a track playing'}>
             Smart{live ? ' · deck ' + (live === a ? 'A' : 'B') : ''}
           </h6>
@@ -543,6 +564,7 @@ export function LibraryPanel() {
               <button
                 onClick={() => {
                   setList(name)
+                  setOnlyYouTube(false)
                   setView(null)
                   setGroup(null)
                   library.showRiddim(null)
@@ -604,6 +626,7 @@ export function LibraryPanel() {
                     onClick={() => {
                       setView(null)
                       setGroup(null)
+                      setOnlyYouTube(false)
                       library.showRiddim(r.key)
                     }}
                     title={'See the ' + r.members.length + ' versions of this riddim'}
