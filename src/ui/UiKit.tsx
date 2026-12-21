@@ -123,7 +123,7 @@ export function UiKit() {
       {view === 'parts' && (
         <div className="ui-kit-grid">
           <Section title="Colours">
-            {['bg', 'well', 'surface', 'surface-2', 'line', 'dim', 'text', 'on-bg', 'on-ink', 'deck-a', 'deck-b', 'fire', 'ok'].map((c) => (
+            {['bg', 'well', 'surface', 'surface-2', 'line', 'dim', 'text', 'nav', 'on-bg', 'on-ink', 'deck-a', 'deck-b', 'fire', 'ok'].map((c) => (
               <span key={c} className="ui-kit-swatch">
                 <i style={{ background: `var(--ui-${c})` }} />
                 {c}

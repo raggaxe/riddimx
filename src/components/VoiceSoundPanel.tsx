@@ -5,6 +5,7 @@ import { drums, FLAT_SHAPE } from '../engine/drums'
 import { VOICES } from '../engine/drumkit'
 import { eqDb, filter, panTo, pct, semis } from './voiceFormats'
 import { Tag } from './icons'
+import { SoundPresetRow } from './SoundPresets'
 
 /** The knobs of one voice: what EDIT SOUND shows, here and in the JAM editor. */
 export function VoiceKnobs({ voice }: { voice: number }) {
@@ -64,6 +65,7 @@ export function VoiceSoundPanel({ anchor, voice, onClose }: { anchor: HTMLElemen
     >
       <div className="vsd">
         <VoiceKnobs voice={voice} />
+        <SoundPresetRow target={{ kind: 'drum', voice }} />
         <div className="vsd-foot">
           <button className="grv-key" onPointerDown={(e) => e.button === 0 && drums.pad(voice, false)} title={`Hear ${VOICES[voice]} as it is now`}>
             <Tag icon="play">HIT</Tag>

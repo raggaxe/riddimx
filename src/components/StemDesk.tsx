@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AUX_FX, faderGroup, linkTop, plugin, type AuxFx } from '../engine/plugin'
 import { decks, type Deck } from '../engine/deck'
-import { STEMS, type Stem } from '../engine/stems'
+import { STEMS, STEM_VIEW, type Stem } from '../engine/stems'
 import { clamp, useStore } from '../store'
 import { useEngineValue } from '../useEngineValue'
 import { Knob } from './Knob'
@@ -15,7 +15,7 @@ const LS_EDIT = 'vx_desk_edit' // the AUX shown in the effect column
 type OnFader = Record<DeckName, number | null>
 type DeckName = 'A' | 'B'
 type Pages = Record<DeckName, boolean>
-const STEM_NAME: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HATS' }
+const STEM_NAME: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HATS', backing: 'BACKING' }
 
 const CAP = 26 // height of the fader cap, as in .desk-cap
 /** A point of the fader's travel, measured to the middle of the cap. */
@@ -128,7 +128,9 @@ function Strip({ deck, stem, meter, fxAll, fallback, onFader }: { deck: Deck; st
   const s = useStore(deck)
   const p = useStore(plugin)
   const d = deck.name as DeckName
-  const can = deck.canStems
+  // BACKING plays only once the AI has split the voice (VOCAL is then the lead singer alone).
+  const can = deck.canStems && (stem !== 'backing' || s.vox === 'ready')
+  const name = stem === 'vocal' && s.vox === 'ready' ? 'LEAD' : STEM_NAME[stem]
   const muted = !s.stems[stem]
   const cued = s.stemCue === stem
   return (
@@ -161,7 +163,8 @@ function Strip({ deck, stem, meter, fxAll, fallback, onFader }: { deck: Deck; st
         onClick={() => deck.toggleStem(stem)}
         title={muted ? STEM_NAME[stem] + ' is off: click to bring it back' : STEM_NAME[stem] + ' is on: click to mute it (same as the deck pad)'}
       >
-        <Tag icon={STEM_ICON[stem]}>{STEM_NAME[stem]}</Tag>
+        {/* BACKING is the longest name: on the narrow plate it goes without its icon. */}
+        <Tag icon={stem === 'backing' ? undefined : STEM_ICON[stem]}>{name}</Tag>
       </button>
       <button
         className={'desk-cue' + (cued ? ' lit' : '')}
@@ -271,7 +274,7 @@ function DeckStrips({ deck, fxAll, onPage, onAux, name, fallback, onFader }: { d
             ))}
           </span>
         </div>
-        {STEMS.map((st) => (
+        {STEM_VIEW.map((st) => (
           <Strip key={st} deck={deck} stem={st} fxAll={fxAll} fallback={fallback} onFader={onFader} meter={(el) => (bars.current[st] = el)} />
         ))}
       </div>

@@ -109,7 +109,7 @@ function deckActions(deck: Deck, other: Deck): Action[] {
 
 /**
  * A pad, by the deck's pad mode. CUE: hot cue (2nd: delete it). LOOP: 4 beats, 8 beats, in, out
- * (2nd: ½, ×2, 1 beat, 16 beats). STEMS: voice, instruments, bass, kick on / off (2nd: hear only that part).
+ * (2nd: ½, ×2, 1 beat, 16 beats). STEMS: voice, instruments, bass, kick, hat, backing vocals on / off (2nd: hear only that part).
  * RIDDIM: version, acapella, drum & bass, all (2nd: same).
  */
 function pad(deck: Deck, i: number, alt: boolean): void {

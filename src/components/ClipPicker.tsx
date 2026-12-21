@@ -19,6 +19,8 @@ const clock = (t: number) => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padS
 const CLIP_PARTS: [ClipPart, string, string][] = [
   ['full', 'Full', 'The whole track, as it plays'],
   ['vocals', 'Vocals', 'The voice alone (AI stem)'],
+  ['lead', 'Lead', 'The lead singer alone (AI vocal split)'],
+  ['backing', 'Backing', 'The backing vocals alone (AI vocal split)'],
   ['drums', 'Drums', 'The drums alone (AI stem)'],
   ['bass', 'Bass', 'The bass alone (AI stem)'],
   ['other', 'Music', 'Everything else: keys, guitar, horns… (AI stem)'],
@@ -73,7 +75,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
   const source = onDeck
     ? deck.clipSource(stemsReady ? part : 'full')
     : track
-      ? stemsReady && part !== 'full'
+      ? stemsReady && part !== 'full' && part !== 'lead' && part !== 'backing'
         ? track.stems![part]
         : track.buffer
       : null
@@ -261,7 +263,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
       </div>
       {/* Which part of the track the phrase is cut from: the whole mix or one of the four AI stems. */}
       <div className="dr-seg dr-clip-parts" role="group" aria-label="Cut from">
-        {CLIP_PARTS.map(([id, label, hint]) => {
+        {CLIP_PARTS.filter(([id]) => (id !== 'lead' && id !== 'backing') || (onDeck && s.vox === 'ready')).map(([id, label, hint]) => {
           const off = id !== 'full' && !stemsReady
           return (
             <button

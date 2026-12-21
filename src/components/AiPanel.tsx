@@ -64,7 +64,7 @@ export function AiPanel() {
       <section className="mx-sec ap2-unit" aria-label="Stems IA">
         <header className="ap2-head">
           <b>Stems IA</b>
-          <span>vocals, drums, bass and instruments apart</span>
+          <span>vocals (lead and backing), drums, bass and instruments apart</span>
         </header>
         <div className="ap2-body">
           <span className="ap2-info">
@@ -76,11 +76,12 @@ export function AiPanel() {
               : waiting
                 ? waiting + ' queued'
                 : 'Library up to date'}
+            {lib.voxWaiting.length > 0 && ' · ' + lib.voxWaiting.length + ' to split into lead + backing'}
             {upgrading > 0 && ' · ' + upgrading + ' to redo with the new model'}
           </span>
         </div>
         <p className="ap2-hint">
-          Every new track is split in the background as it enters the library. It plays at once with its original sound, and the deck moves on to the AI stems when they are ready. Stems are kept on the Mac: the same track is never split twice.
+          Every new track is split in the background as it enters the library. It plays at once with its original sound, and the deck moves on to the AI stems when they are ready. The voice is then split into lead and backing vocals. Stems are kept on the Mac: the same track is never split twice.
         </p>
       </section>
     </div>

@@ -15,6 +15,8 @@ import { detectKey } from './engine/key'
 import { groupRiddims, riddimPrint, type RiddimPrint } from './engine/riddim'
 import { Cancelled, fileId, setUrgent, stemsModel, stemsFor, warmStems } from './engine/ai/stems'
 import { MODEL } from './engine/ai/demucs'
+import { KARAOKE_MODEL } from './engine/ai/karaoke'
+import { canSplitVox, hasVox, splitVox } from './engine/ai/vocalsplit'
 
 export interface Entry {
   id: string
@@ -37,6 +39,7 @@ export interface Entry {
   albumArtist?: string // local files: the album's own artist, when the tags give one
   tagged?: boolean | number // local files: tags read (TAGS = title, artist, album and cover picture)
   stems?: string // local files, desktop app: the model that separated its AI stems, or 'error' (until then it plays its original sound)
+  vox?: string // its AI vocal split into LEAD and BACKING: the model that did it, or 'error'
 }
 
 /** Versions of the same instrumental, found by listening (see engine/riddim.ts). */
@@ -62,6 +65,7 @@ interface LibraryState {
   progress: Record<string, number> // id → 0..1 of every separation under way (one overtaken by a deck waits)
   stemsWaiting: string[] // ids of files not checked yet or with no stems yet, in order
   stemsUpgrade: string[] // ids of files playing with stems by an older model, to separate again when nothing waits
+  voxWaiting: string[] // ids of files with stems whose vocal is not split into LEAD and BACKING yet
   missing: string[] // ids of files no longer where they were on disk (moved, renamed or deleted)
 }
 
@@ -144,6 +148,7 @@ class Library extends Store<LibraryState> {
       progress: {},
       stemsWaiting: [],
       stemsUpgrade: [],
+      voxWaiting: [],
       missing: [],
     })
     this.regroup()
@@ -170,6 +175,9 @@ class Library extends Store<LibraryState> {
     const local = this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems !== MODEL)
     this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
     this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
+    // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
+    // their stems are done.
+    this.splitVoices(this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems && e.stems !== 'error' && e.vox !== KARAOKE_MODEL).map((e) => e.id))
     // Find the BPM of every saved clip up front, so it is known before the clip reaches a deck.
     for (const e of this.state.entries) this.lookup(e)
     // Files saved without their measurements (added before this existed) are measured in the background.
@@ -370,6 +378,39 @@ class Library extends Store<LibraryState> {
     if (!this.splitting) void this.splitAll()
   }
 
+  /** Files whose voice is split into LEAD and BACKING after their stems: in the same queue, after the files with no stems. */
+  private splitVoices(ids: string[]): void {
+    if (!canSplitVox()) return
+    const fresh = ids.filter((id) => !this.state.voxWaiting.includes(id))
+    if (!fresh.length) return
+    this.set({ voxWaiting: [...this.state.voxWaiting, ...fresh] })
+    if (!this.splitting) void this.splitAll()
+  }
+
+  /** One file's LEAD and BACKING (split from its stored VOCAL stem and stored, or already there). */
+  private async splitVoice(id: string): Promise<void> {
+    const entry = this.byId(id)
+    if (!entry || entry.kind !== 'local' || !entry.stems || entry.stems === 'error' || entry.vox === KARAOKE_MODEL || this.isMissing(entry)) return
+    let result = 'error'
+    try {
+      const bytes = await this.bytesOf(entry)
+      if (!bytes) return
+      const sha = await fileId(bytes)
+      if (!(await hasVox(sha))) {
+        const files = await desktop?.stemsCached(sha)
+        if (!files) return // its stems are not stored (any more): split again with them
+        const vocals = await mixer.ctx.decodeAudioData(files.vocals.slice().buffer)
+        await splitVox(sha, vocals, (p) => this.progressed(id, p))
+      }
+      if (await hasVox(sha)) result = KARAOKE_MODEL
+    } catch (e) {
+      console.warn('Vocal split failed', entry.title, e)
+    } finally {
+      this.progressed(id, null)
+    }
+    if (this.byId(id)) this.patchEntry(id, { vox: result })
+  }
+
   private splitting = false
   private checked = new Set<string>() // waiting files already looked at and found without stems
 
@@ -380,7 +421,14 @@ class Library extends Store<LibraryState> {
    */
   private async splitAll(): Promise<void> {
     this.splitting = true
-    while (this.state.stemsWaiting.length || this.state.stemsUpgrade.length) {
+    while (this.state.stemsWaiting.length || this.state.stemsUpgrade.length || this.state.voxWaiting.length) {
+      // LEAD and BACKING come after the files with no stems, before the ones made again by a newer model.
+      if (!this.state.stemsWaiting.length && this.state.voxWaiting.length) {
+        const [next, ...others] = this.state.voxWaiting
+        this.set({ voxWaiting: others })
+        await this.splitVoice(next)
+        continue
+      }
       const upgrading = !this.state.stemsWaiting.length
       const [id, ...rest] = upgrading ? this.state.stemsUpgrade : this.state.stemsWaiting
       this.set(upgrading ? { stemsUpgrade: rest } : { stemsWaiting: rest })
@@ -411,7 +459,10 @@ class Library extends Store<LibraryState> {
       }
       this.checked.delete(id)
       if (!this.byId(id)) continue // removed meanwhile
-      this.patchEntry(id, { stems: result })
+      // New stems replace the stored ones, LEAD and BACKING with them: made again from the new VOCAL.
+      const fresh = result !== entry.stems
+      this.patchEntry(id, fresh ? { stems: result, vox: undefined } : { stems: result })
+      if (result !== 'error' && (fresh || this.byId(id)?.vox !== KARAOKE_MODEL)) this.splitVoices([id])
     }
     this.splitting = false
   }
@@ -487,6 +538,7 @@ class Library extends Store<LibraryState> {
       this.set({ stemsWaiting: this.state.stemsWaiting.filter((x) => x !== entry.id) })
       this.patchEntry(entry.id, { stems: result })
       if (stored && stored !== MODEL) this.upgrade([entry.id])
+      if (result !== 'error') this.splitVoices([entry.id])
     } catch (e) {
       console.warn('AI stems failed', entry.title, e) // stays in the queue
     }
@@ -833,6 +885,7 @@ class Library extends Store<LibraryState> {
     this.set({
       stemsWaiting: this.state.stemsWaiting.filter((x) => x !== id),
       stemsUpgrade: this.state.stemsUpgrade.filter((x) => x !== id),
+      voxWaiting: this.state.voxWaiting.filter((x) => x !== id),
     })
     queueMicrotask(() => this.regroup()) // a removed version leaves its riddim
     this.commit(this.state.entries.filter((e) => e.id !== id))

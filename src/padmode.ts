@@ -33,19 +33,19 @@ export const RIDDIM_PADS: { label: string; short: string; hint: string; stems: S
     label: 'INST',
     short: 'INST',
     hint: 'Instrumental: everything but the vocals',
-    stems: { ...ALL_STEMS, vocal: false },
+    stems: { ...ALL_STEMS, vocal: false, backing: false },
   },
   {
     label: 'ACAPELLA',
     short: 'ACAP',
     hint: 'Acapella: vocals only',
-    stems: { vocal: true, instr: false, bass: false, kick: false, hat: false },
+    stems: { vocal: true, instr: false, bass: false, kick: false, hat: false, backing: true },
   },
   {
     label: 'D&B',
     short: 'D&B',
     hint: 'Bass and drums only: no vocals or instruments',
-    stems: { vocal: false, instr: false, bass: true, kick: true, hat: true },
+    stems: { vocal: false, instr: false, bass: true, kick: true, hat: true, backing: false },
   },
   {
     label: 'ALL',

@@ -4,7 +4,7 @@ import { useStore } from '../store'
 import { ui } from '../ui'
 import { ENTRY_DRAG, RIDDIMS_ON, library } from '../library'
 import { bpmStore } from '../engine/bpm'
-import { STEMS, type Stem } from '../engine/stems'
+import { STEM_VIEW, type Stem } from '../engine/stems'
 import { FX, type FxType } from '../engine/fx'
 import { camelot, harmonic } from '../engine/key'
 import { Waveform } from './Waveform'
@@ -25,7 +25,7 @@ import { Tag, namedIcon } from './icons'
 import { RIDDIM_ICON, STEM_ICON } from './stemIcons'
 
 const SOURCE_LABEL = { none: 'EMPTY', local: 'FILE', youtube: 'YOUTUBE', spotify: 'SPOTIFY' }
-const STEM_LABEL: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HAT' }
+const STEM_LABEL: Record<Stem, string> = { vocal: 'VOCAL', instr: 'INSTR', bass: 'BASS', kick: 'KICK', hat: 'HAT', backing: 'BACKING' }
 const FX_LABEL: Record<FxType, string> = { echo: 'ECHO', reverb: 'REVERB', flanger: 'FLANGER', wah: 'WAH' }
 const FX_NAME: Record<FxType, string> = { echo: 'Echo', reverb: 'Reverb', flanger: 'Flanger', wah: 'Wah' }
 const FX_HINT: Record<FxType, string> = {
@@ -520,11 +520,11 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                       </button>
                     ))}
                   {mode === 'stems' &&
-                    STEMS.map((st) => (
+                    STEM_VIEW.map((st) => (
                       <button
                         key={st}
                         className={'pad stem' + (s.stems[st] ? ' set' : '')}
-                        disabled={!deck.canStems}
+                        disabled={!deck.canStems || (st === 'backing' && s.vox !== 'ready')}
                         aria-pressed={s.stems[st]}
                         onClick={(e) => (e.shiftKey ? deck.soloStem(st) : deck.toggleStem(st))}
                         onContextMenu={(e) => {
@@ -532,6 +532,13 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                           deck.soloStem(st)
                         }}
                         title={
+                          st === 'backing' && s.vox !== 'ready'
+                            ? s.vox === 'working'
+                              ? `Backing vocals: splitting the voice with AI, ${Math.round(s.voxProgress * 100)}%`
+                              : s.vox === 'error'
+                                ? 'Backing vocals: the AI could not split this voice'
+                                : 'Backing vocals: they come with the AI stems (desktop app, files)'
+                            : (st === 'vocal' && s.vox === 'ready' ? 'Lead vocal (backing vocals on their own pad). ' : '') +
                           (s.aiStems === 'ready'
                             ? 'Stems IA. '
                             : s.aiStems === 'working'
@@ -541,7 +548,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                                 : '') + 'Click: take out / put back. Right-click or Shift+click: solo this part'
                         }
                       >
-                        <Tag icon={STEM_ICON[st]}>{STEM_LABEL[st]}</Tag>
+                        <Tag icon={STEM_ICON[st]}>{st === 'vocal' && s.vox === 'ready' ? 'LEAD' : STEM_LABEL[st]}</Tag>
                       </button>
                     ))}
                 </div>

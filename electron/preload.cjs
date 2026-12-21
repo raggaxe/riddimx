@@ -91,6 +91,14 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   },
   stemsCached: (id) => ipcRenderer.invoke('vx:stems-cached', id),
   stemsSave: (id, stems, rate) => ipcRenderer.invoke('vx:stems-save', id, stems, rate),
+  // LEAD and BACKING of a track (its VOCAL stem split again): stored beside its stems.
+  voxHas: (id) => ipcRenderer.invoke('vx:vox-has', id),
+  voxCached: (id) => ipcRenderer.invoke('vx:vox-cached', id),
+  voxSave: (id, parts, rate) => ipcRenderer.invoke('vx:vox-save', id, parts, rate),
+  // EXPORT STEMS: pick a folder, write WAV files into it (pcm = interleaved stereo float32), show one in Finder.
+  exportFolder: () => ipcRenderer.invoke('vx:export-folder'),
+  exportWrite: (dir, name, pcm, rate, bits) => ipcRenderer.invoke('vx:export-write', dir, name, pcm, rate, bits),
+  exportReveal: (file) => ipcRenderer.invoke('vx:export-reveal', file),
   // Lyrics transcribed on this Mac (whisper.cpp, when installed): pcm = mono float32 at 16 kHz.
   lyricsAvailable: () => ipcRenderer.invoke('vx:lyrics-available'),
   // The lyrics model: whether it is installed, and downloading it (about 550 MB) when the DJ asks.

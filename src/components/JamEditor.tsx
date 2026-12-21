@@ -97,10 +97,10 @@ function RollTools() {
         <span className="je-zi" title="Zoom up and down (⌥ + wheel)">
           <Icon name="arry" size={13} />
         </span>
-        <button className="jam-key je-sq" disabled={zy <= MIN_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1 / 1.5)} title="Zoom out up and down (⌥ + wheel)" aria-label="Zoom out vertically">
+        <button className="jam-key je-sq" disabled={zy <= MIN_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1 / 1.25)} title="Zoom out up and down (⌥ + wheel)" aria-label="Zoom out vertically">
           −
         </button>
-        <button className="jam-key je-sq" disabled={zy >= MAX_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1.5)} title="Zoom in up and down (⌥ + wheel)" aria-label="Zoom in vertically">
+        <button className="jam-key je-sq" disabled={zy >= MAX_ZOOM_Y} onClick={() => jamEdit.zoom('y', 1.25)} title="Zoom in up and down (⌥ + wheel)" aria-label="Zoom in vertically">
           +
         </button>
         <button className="jam-key je-fit" onClick={() => jamEdit.fit()} title="FIT: the whole loop again, on the rows of the notes">

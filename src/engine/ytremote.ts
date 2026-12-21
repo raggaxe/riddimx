@@ -98,6 +98,12 @@ interface DesktopBridge {
   stemsCached(id: string): Promise<StemFiles | null>
   stemsSave(id: string, stems: Record<StemPart, Float32Array>, rate: number): Promise<StemFiles | null>
   onStemsProgress(callback: (id: string, progress: number) => void): () => void
+  voxHas?(id: string): Promise<string | null> // the model that made the stored LEAD and BACKING
+  voxCached?(id: string): Promise<{ lead: Uint8Array; backing: Uint8Array } | null>
+  voxSave?(id: string, parts: { lead: Float32Array; backing: Float32Array }, rate: number): Promise<boolean | null>
+  exportFolder?(): Promise<string | null>
+  exportWrite?(dir: string, name: string, pcm: Float32Array, rate: number, bits: 16 | 24): Promise<string | null>
+  exportReveal?(file: string): Promise<void>
   lyricsAvailable?(): Promise<boolean>
   micAccess?(): Promise<'granted' | 'denied' | 'restricted' | 'not-determined' | 'unknown'>
   micSettings?(): Promise<void>
