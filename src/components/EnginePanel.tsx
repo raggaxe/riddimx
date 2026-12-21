@@ -88,7 +88,13 @@ export function EnginePanel({
     }
     place()
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    // A panel that grows after it opens (content still loading) is placed again, so it stays on screen.
+    const grow = new ResizeObserver(place)
+    if (box.current) grow.observe(box.current)
+    return () => {
+      window.removeEventListener('resize', place)
+      grow.disconnect()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchor, moved])
 

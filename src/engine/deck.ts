@@ -22,11 +22,14 @@ import { sampler } from './sampler'
 import { spotify, type SpotifyOwner } from './spotify'
 import { bpmStore } from './bpm'
 import { stemsFor } from './ai/stems'
-import { ALL_STEMS, AUX_COUNT, FULL_LEVELS, STEMS, createStems, setStems, type Stem, type StemLevels, type StemState } from './stems'
+import { ALL_STEMS, AUX_COUNT, DSP_STEMS, FULL_LEVELS, STEMS, createStems, setStems, type Stem, type StemLevels, type StemState } from './stems'
+import { cachedVox, canSplitVox, splitVox, type VoxPart } from './ai/vocalsplit'
 
 export type AiPart = 'vocals' | 'drums' | 'bass' | 'other'
 /** What a cut for a drop is taken from: the whole track or one AI stem. */
-export type ClipPart = 'full' | AiPart
+export type ClipPart = 'full' | AiPart | VoxPart
+/** The AI stems a deck plays: the four of the model, and LEAD + BACKING once the voice is split too. */
+type DeckStems = Record<AiPart, AudioBuffer> & Partial<Record<VoxPart, AudioBuffer>>
 const AI_PARTS: AiPart[] = ['vocals', 'drums', 'bass', 'other']
 /** Seconds the original sound and the stems cross over when the stems arrive under a playing track. */
 const STEM_SWAP = 0.08
@@ -77,6 +80,8 @@ export interface DeckState {
   cover: string | null // picture embedded in the file
   dubbing: boolean
   aiStems: 'off' | 'working' | 'ready' | 'error' // files, desktop app: stems separated by the Demucs model
+  vox: 'off' | 'working' | 'ready' | 'error' // the AI vocal split into LEAD (the VOCAL pad) and BACKING
+  voxProgress: number // 0..1 while the vocal is being split
   aiProgress: number // 0..1 while the separation runs
 }
 
@@ -101,6 +106,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private srcBus: GainNode // file playback enters here; routed straight on, or through the pitch shifter
   private pitchNode: AudioWorkletNode | null = null
   private voxNode: AudioWorkletNode | null = null // VOX: the vocal stem's own pitch shifter
+  private voxNode2: AudioWorkletNode | null = null // VOX for BACKING, so both voices move together
   private voxLag: DelayNode[] = [] // the other AI stems wait as long as the vocal shifter delays the voice
   // The stem taps (AUX sends, stem headphones, meters, DUB AI) leave before the deck's pitch shifter, so
   // they get one of their own: all stems side by side in one node, shifted like the deck's sound.
@@ -138,8 +144,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private buffer: AudioBuffer | null = null
   private src: AudioBufferSourceNode | null = null
   private extra: AudioBufferSourceNode[] = [] // the other AI stems, started together with src
-  private stemBuffers: Record<AiPart, AudioBuffer> | null = null
-  private aiIn!: Record<AiPart, GainNode> // where each AI stem source plugs in
+  private stemBuffers: DeckStems | null = null
+  private aiIn!: Record<AiPart | 'backing', GainNode> // where each AI stem source plugs in (LEAD in vocals)
   private aiOut!: Record<Stem, GainNode> // one level per stem pad
   // Each stem alone, as heard (pads applied), for the Plugin tab's AUX sends: from the AI stems when the
   // track has them, else from the filter splitter. Sends go through auxPost, which follows the fader.
@@ -246,6 +252,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       dubbing: false,
       aiStems: 'off',
       aiProgress: 0,
+      vox: 'off',
+      voxProgress: 0,
     })
     this.wave = new ClipWave(name, (chunk, envRate, position, rate) => this.onScanChunk(chunk, envRate, position, rate))
     const ctx = mixer.ctx
@@ -280,10 +288,12 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         this.routeSource()
       })
       .catch(() => undefined)
-    void createPitchShifter(ctx)
-      .then((node) => {
-        this.voxNode = node
-        node.connect(this.aiOut.vocal)
+    void Promise.all([createPitchShifter(ctx), createPitchShifter(ctx)])
+      .then(([lead, backing]) => {
+        this.voxNode = lead
+        this.voxNode2 = backing
+        lead.connect(this.aiOut.vocal)
+        backing.connect(this.aiOut.backing)
         this.routeVox()
       })
       .catch(() => undefined)
@@ -307,7 +317,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         this.input.disconnect()
         this.input.connect(node)
         node.connect(this.eq.low, 0)
-        STEMS.forEach((stem, k) => node.connect(this.tapDsp[stem], k + 1))
+        DSP_STEMS.forEach((stem, k) => node.connect(this.tapDsp[stem], k + 1))
         this.pushStems()
       })
       .catch(() => undefined)
@@ -386,6 +396,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       stemVol: { ...FULL_LEVELS },
       aiStems: 'off',
       aiProgress: 0,
+      vox: 'off',
+      voxProgress: 0,
       lufs: null,
     })
     this.pushStems()
@@ -687,8 +699,10 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     }
     this.gates = []
     const stems = this.stemBuffers
-    const node = stems ? make(stems.vocals, this.aiIn.vocals) : make(this.buffer, this.srcBus)
+    // With the voice split, the VOCAL pad plays the lead singer and BACKING the rest of the voices.
+    const node = stems ? make(stems.lead ?? stems.vocals, this.aiIn.vocals) : make(this.buffer, this.srcBus)
     this.extra = stems ? AI_PARTS.slice(1).map((part) => make(stems[part], this.aiIn[part])) : []
+    if (stems?.lead && stems.backing) this.extra.push(make(stems.backing, this.aiIn.backing))
     // A start a few ms ahead is kept exactly, so the position stays true to the sample (the hand-over to
     // the stems counts on it); several sources also share it, which keeps them locked.
     const when = swapAt ?? Math.max(at, ctx.currentTime + (stems ? 0.01 : 0.006))
@@ -735,8 +749,10 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    * The stems of the loaded file are ready. Under a playing track they take over from the original
    * sound on the same sample position, the two crossing over: no gap, no jump, no change of level.
    */
-  private takeStems(token: number, buffers: Record<AiPart, AudioBuffer>): void {
+  private takeStems(token: number, buffers: DeckStems): void {
     if (token !== this.token) return
+    // Stems already playing (the voice split arrives): only the sources change, the AUX taps stay on them.
+    const already = this.stemBuffers !== null
     // A hand on the record or a rewind is playing the original: the stems wait for it to finish. The same
     // for a start on the one that is set but not sounding yet (launch).
     if (this.scratchState || this.rewinding || (this.src && this.anchorTime > mixer.ctx.currentTime)) {
@@ -753,6 +769,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (!this.src || pos > this.state.duration - 0.25) {
       this.set({ aiStems: 'ready', aiProgress: 1 })
       this.pushStems()
+      if (!already) void this.loadVox(token)
       return
     }
     const old = this.sources
@@ -771,6 +788,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       const level = this.state.stems[stem] ? this.state.stemVol[stem] : 0
       this.aiOut[stem].gain.cancelScheduledValues(now)
       this.aiOut[stem].gain.setValueAtTime(level, now)
+      if (already) continue
       for (const [tap, from, to] of [[this.tapAi[stem], 0, 1], [this.tapDsp[stem], 1, 0]] as const) {
         tap.gain.cancelScheduledValues(now)
         tap.gain.setValueAtTime(from, at)
@@ -780,6 +798,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.startSource(pos, at)
     this.leaving = old
     this.set({ aiStems: 'ready', aiProgress: 1 })
+    if (!already) void this.loadVox(token)
     // The filter-based splitter lets everything through once the original has left.
     window.setTimeout(
       () => {
@@ -801,7 +820,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    */
   clipSource(part: ClipPart = 'full'): AudioBuffer | null {
     if (this.state.kind !== 'local' || !this.buffer) return null
-    return part !== 'full' && this.stemBuffers ? this.stemBuffers[part] : this.buffer
+    if (part === 'full' || !this.stemBuffers) return this.buffer
+    return this.stemBuffers[part] ?? null
   }
 
   /** This deck's sound after its fader and the crossfader: what the rack's echo throws take. */
@@ -1886,6 +1906,11 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.aiIn.vocals.disconnect()
     this.aiIn.vocals.connect(on ? this.voxNode : this.aiOut.vocal)
     setPitch(this.voxNode, 2 ** (this.state.voxShift / 12))
+    if (this.voxNode2) {
+      this.aiIn.backing.disconnect()
+      this.aiIn.backing.connect(on ? this.voxNode2 : this.aiOut.backing)
+      setPitch(this.voxNode2, 2 ** (this.state.voxShift / 12))
+    }
     const now = mixer.ctx.currentTime
     for (const lag of this.voxLag) lag.delayTime.setTargetAtTime(on ? KEYLOCK_LATENCY : 0, now, 0.02)
   }
@@ -2066,9 +2091,10 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       f.Q.value = Math.SQRT1_2
       return f
     }
-    this.aiIn = { vocals: gain(), drums: gain(), bass: gain(), other: gain() }
-    this.aiOut = { vocal: gain(), instr: gain(), bass: gain(), kick: gain(), hat: gain() }
+    this.aiIn = { vocals: gain(), drums: gain(), bass: gain(), other: gain(), backing: gain() }
+    this.aiOut = { vocal: gain(), instr: gain(), bass: gain(), kick: gain(), hat: gain(), backing: gain() }
     this.aiIn.vocals.connect(this.aiOut.vocal)
+    this.aiIn.backing.connect(this.aiOut.backing)
     // The rest waits as long as the VOX shifter delays the voice, so they stay together (0 while VOX is off).
     const lag = (): DelayNode => new DelayNode(ctx, { maxDelayTime: 0.1, delayTime: 0 })
     const [lagO, lagB, lagD] = [lag(), lag(), lag()]
@@ -2195,7 +2221,32 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (!files || token !== this.token) return
     const parts = await Promise.all(AI_PARTS.map((part) => mixer.ctx.decodeAudioData(files[part].slice().buffer)))
     if (token !== this.token) return
-    this.takeStems(token, Object.fromEntries(AI_PARTS.map((part, i) => [part, parts[i]])) as Record<AiPart, AudioBuffer>)
+    this.takeStems(token, Object.fromEntries(AI_PARTS.map((part, i) => [part, parts[i]])) as DeckStems)
+  }
+
+  /**
+   * LEAD and BACKING of the loaded file, once its stems play: from the store at once, or the VOCAL stem
+   * split now by the karaoke model (about 10 s a minute). They then take over from VOCAL with no gap.
+   */
+  private async loadVox(token: number): Promise<void> {
+    const id = this.fileId
+    const vocals = this.stemBuffers?.vocals
+    if (!id || !vocals || token !== this.token || !canSplitVox()) return
+    try {
+      let vox = await cachedVox(id)
+      if (!vox && token === this.token) {
+        this.set({ vox: 'working', voxProgress: 0 })
+        vox = await splitVox(id, vocals, (p) => token === this.token && this.set({ voxProgress: p }))
+      }
+      if (!vox || token !== this.token || !this.stemBuffers) return
+      // BACKING was idle until now: it starts as VOCAL is (a muted voice stays muted), at its level.
+      const { stems, stemVol } = this.state
+      this.set({ vox: 'ready', voxProgress: 1, stems: { ...stems, backing: stems.vocal }, stemVol: { ...stemVol, backing: stemVol.vocal } })
+      this.takeStems(token, { ...this.stemBuffers, ...vox })
+    } catch (e) {
+      console.warn('Vocal split failed', e)
+      if (token === this.token) this.set({ vox: 'error' })
+    }
   }
 
   setFilter(v: number): void {

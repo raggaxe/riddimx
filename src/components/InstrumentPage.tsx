@@ -71,7 +71,7 @@ export function InstrumentPage() {
                   title={`${tr.label}: ${name} · ${line ? `${findStyle(line.style)?.name} line${line.edited ? ', edited' : ''}` : notes.length ? 'a line of your own' : 'no notes yet'}. Press to hear it, play and edit it, and set its level. Right-click: change or edit the sound`}
                   aria-pressed={s.active === tr.id}
                 >
-                  <InstIcon sound={plays} size={18} />
+                  <InstIcon sound={plays} size={15} />
                   <span>
                     <b>{tr.label}</b>
                     <small>{name}</small>
@@ -94,7 +94,7 @@ export function InstrumentPage() {
             </button>
           </div>
           <select className="jam-inst-dev" value={s.device ?? ''} onChange={(e) => instrument.setDevice(e.target.value || null)} title="MIDI IN: the keyboard that plays the instruments (its keys stop triggering mapped actions)" aria-label="MIDI keyboard for the instruments">
-            <option value="">MIDI IN: none</option>
+            <option value="">MIDI: off</option>
             {[...new Set([...devices, ...(s.device ? [s.device] : [])])].map((d) => (
               <option key={d} value={d}>
                 {d}

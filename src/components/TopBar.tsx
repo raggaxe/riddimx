@@ -182,15 +182,16 @@ export function TopBar() {
   const busy: string[] = []
   ;[a, b].forEach((s, i) => {
     if (s.aiStems === 'working') busy.push('Stems ' + 'AB'[i] + ' ' + Math.round(s.aiProgress * 100) + '%')
+    else if (s.vox === 'working') busy.push('Backing ' + 'AB'[i] + ' ' + Math.round(s.voxProgress * 100) + '%')
   })
   for (const [name, p] of Object.entries(lyr.working)) busy.push('Lyrics ' + name + ' ' + Math.round(p * 100) + '%')
   if (lib.analyzing) busy.push('Measuring BPM and key')
   if (lib.separating)
     busy.push(
-      'Library stems ' +
+      'Library AI ' +
         Math.round(lib.sepProgress * 100) +
         '%' +
-        (lib.stemsWaiting.length ? ' (+' + lib.stemsWaiting.length + ')' : ''),
+        (lib.stemsWaiting.length + lib.voxWaiting.length ? ' (+' + (lib.stemsWaiting.length + lib.voxWaiting.length) + ')' : ''),
     )
   if (bpm.looking.length) busy.push('Looking for BPM of ' + bpm.looking.length)
 

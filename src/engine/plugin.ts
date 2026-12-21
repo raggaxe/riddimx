@@ -103,7 +103,7 @@ export const DUB_SCENES: {
       { fx: 'dubecho', a: 0.2, b: 0.55, ret: 0.8 },
       { fx: 'spring', a: 0.45, b: 0.45, ret: 0.7 },
     ],
-    send: [{ vocal: 0.55 }, { hat: 0.5, instr: 0.2 }],
+    send: [{ vocal: 0.55, backing: 0.55 }, { hat: 0.5, instr: 0.2 }],
   },
   {
     id: 'skank',
@@ -113,7 +113,7 @@ export const DUB_SCENES: {
       { fx: 'dubecho', a: 0.4, b: 0.45, ret: 0.75 },
       { fx: 'plate', a: 0.25, b: 0.6, ret: 0.6 },
     ],
-    send: [{ instr: 0.65 }, { vocal: 0.3 }],
+    send: [{ instr: 0.65 }, { vocal: 0.3, backing: 0.3 }],
   },
   {
     id: 'space',
@@ -123,7 +123,7 @@ export const DUB_SCENES: {
       { fx: 'plate', a: 0.75, b: 0.55, ret: 0.7 },
       { fx: 'sweep', a: 0.3, b: 0.6, ret: 0.65 },
     ],
-    send: [{ vocal: 0.45, instr: 0.3 }, { hat: 0.7 }],
+    send: [{ vocal: 0.45, backing: 0.45, instr: 0.3 }, { hat: 0.7 }],
   },
   { id: 'dry', label: 'DRY', hint: 'Every send closed; the effects stay as they are', send: [{}, {}] },
 ]

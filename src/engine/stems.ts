@@ -5,14 +5,20 @@
  *   vocal = centre (mid) of the 180 Hz–6.5 kHz band
  *   instr = sides of that band (whatever is panned away from the centre)
  *   hat   = everything above 6.5 kHz
+ * BACKING (backing vocals) exists only with the AI stems split once more (ai/vocalsplit.ts): VOCAL is then
+ * the lead singer alone. The filters can't tell the two voices apart, so BACKING stays silent without it.
  * The crossovers are Linkwitz-Riley, so with every stem on the level is flat across the spectrum.
  */
-export const STEMS = ['vocal', 'instr', 'bass', 'kick', 'hat'] as const
+export const STEMS = ['vocal', 'instr', 'bass', 'kick', 'hat', 'backing'] as const
+/** The stems the filter splitter makes (its outputs 1..5), in its order. */
+export const DSP_STEMS = ['vocal', 'instr', 'bass', 'kick', 'hat'] as const
 /** AUX buses on the FX tab's desk: each stem of each deck has a send into every one. */
 export const AUX_COUNT = 4
 export type Stem = (typeof STEMS)[number]
 export type StemState = Record<Stem, boolean>
-export const ALL_STEMS: StemState = { vocal: true, instr: true, bass: true, kick: true, hat: true }
+export const ALL_STEMS: StemState = { vocal: true, instr: true, bass: true, kick: true, hat: true, backing: true }
+/** The order the pads and the desk show them in: the two voices side by side. */
+export const STEM_VIEW: Stem[] = ['vocal', 'backing', 'instr', 'bass', 'kick', 'hat']
 
 const WORKLET = `
 function biquad(type, freq) {
@@ -110,8 +116,8 @@ export async function createStems(ctx: BaseAudioContext): Promise<AudioWorkletNo
 
 /** Each stem's level, 0..1 (a muted stem is 0); the worklet glides there in a few ms, no click. */
 export function setStems(node: AudioWorkletNode, levels: Record<Stem, number>): void {
-  node.port.postMessage(STEMS.map((s) => levels[s]))
+  node.port.postMessage(DSP_STEMS.map((s) => levels[s]))
 }
 
 export type StemLevels = Record<Stem, number>
-export const FULL_LEVELS: StemLevels = { vocal: 1, instr: 1, bass: 1, kick: 1, hat: 1 }
+export const FULL_LEVELS: StemLevels = { vocal: 1, instr: 1, bass: 1, kick: 1, hat: 1, backing: 1 }

@@ -406,7 +406,8 @@ export async function readDeckNotes(
   const deck = deckById(deckId)
   const s = deck.get()
   const full = deck.clipSource('full')!
-  const stem = part === 'full' ? null : deck.clipSource(part)
+  // A melody from the voice reads the lead singer alone when the voice is split (no harmonies in the way).
+  const stem = part === 'full' ? null : deck.clipSource(part === 'vocals' && s.vox === 'ready' ? 'lead' : part)
   const fromStem = stem !== null && stem !== full
   const bar = 240 / s.bpm!
   const one = s.barAt ?? s.anchor!
