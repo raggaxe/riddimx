@@ -12,6 +12,7 @@ import { SettingsPanel } from './SettingsPanel'
 import { PhonePanel } from './PhonePanel'
 import { remote } from '../remote'
 import { Tag, type IconName } from './icons'
+import { UiKit } from '../ui/UiKit'
 
 const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string }[] = [
   { id: 'geral', icon: 'gear', label: 'General', hint: 'Size, colours, jog and track' },
@@ -21,6 +22,8 @@ const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string
   { id: 'celular', icon: 'phone', label: 'Phone', hint: 'The phone becomes a wireless controller' },
   { id: 'contas', icon: 'person', label: 'Accounts', hint: 'Spotify' },
   { id: 'ia', icon: 'spark', label: 'AI', hint: 'AI stems' },
+  // Dev builds only: the design system reference and audit.
+  ...(import.meta.env.DEV ? [{ id: 'kit' as const, icon: 'grid' as const, label: 'UI KIT', hint: 'Components, skins, worst data, scan' }] : []),
 ]
 // Accounts only holds Spotify: away while Spotify is.
 const PAGES = ALL_PAGES.filter((p) => p.id !== 'contas' || FEATURES.spotify)
@@ -95,6 +98,7 @@ export function SettingsModal() {
             {page === 'celular' && <PhonePanel />}
             {page === 'contas' && FEATURES.spotify && <SpotifyAccount />}
             {page === 'ia' && <AiPanel />}
+            {page === 'kit' && import.meta.env.DEV && <UiKit />}
           </div>
         </section>
       </div>

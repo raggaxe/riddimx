@@ -9,6 +9,7 @@ import { useStore } from '../store'
 import { FLAT_INST, TRACKS, instrument, type InstShape, type TrackId } from '../engine/instrument'
 import { PATCHES } from '../engine/synth'
 import { Tag } from './icons'
+import { SoundPresetRow } from './SoundPresets'
 
 const labelOf = (id: TrackId) => TRACKS.find((t) => t.id === id)!.label
 
@@ -67,6 +68,7 @@ function InstSoundPanel({ anchor, id, onClose }: { anchor: HTMLElement | null; i
             <Knob label="PAN" value={sh.pan} min={-1} max={1} reset={0} format={panTo} onChange={(v) => set({ pan: v })} />
           </div>
         </div>
+        <SoundPresetRow target={{ kind: 'inst', track: id }} />
         <div className="vsd-foot">
           <button className="grv-key" onPointerDown={(e) => e.button === 0 && instrument.hit(id)} title={`Hear ${name} as it is now`}>
             <Tag icon="play">HIT</Tag>

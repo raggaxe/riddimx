@@ -13,6 +13,8 @@ import { parseSpotifyTrack } from '../engine/spotify'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
 import { processingOf } from '../processing'
 import { ProcessDot } from './ProcessDot'
+import { RowMenu } from './RowMenu'
+import { ExportStemsPanel } from './ExportStemsPanel'
 import { Tag, type IconName } from './icons'
 
 const KIND_LABEL = { local: 'File', youtube: 'YouTube', spotify: 'Spotify' }
@@ -133,6 +135,9 @@ export function LibraryPanel() {
   const b = useStore(deckB)
   const [list, setList] = useState<string | null>(null) // null = every track
   const [onlyYouTube, setOnlyYouTube] = useState(false)
+  // Right-click on a track: its menu (EXPORT STEMS…), and the export panel it opens.
+  const [rowMenu, setRowMenu] = useState<{ at: DOMRect; anchor: HTMLElement; entry: Entry } | null>(null)
+  const [exporting, setExporting] = useState<{ anchor: HTMLElement; entry: Entry } | null>(null)
   // Smart lists, worked out from what is playing now: they need nothing set up.
   const [smart, setSmart] = useState<Smart | null>(null)
   // Artists / Albums: cards first; one opened shows its tracks in the normal table.
@@ -750,6 +755,12 @@ export function LibraryPanel() {
                         e.dataTransfer.effectAllowed = 'copy'
                       }}
                       onClick={() => setSelected(entry.id)}
+                      onContextMenu={(e) => {
+                        e.preventDefault()
+                        setSelected(entry.id)
+                        const r = new DOMRect(e.clientX, e.clientY, 0, 0)
+                        setRowMenu({ at: r, anchor: e.currentTarget, entry })
+                      }}
                       onDoubleClick={() => !stale && library.loadFree(entry, deckA, deckB)}
                       title={
                         library.isMissing(entry)
@@ -893,6 +904,21 @@ export function LibraryPanel() {
           )}
         </div>
       </div>
+      {rowMenu && (
+        <RowMenu
+          anchor={rowMenu.at}
+          items={[
+            {
+              label: 'EXPORT STEMS…',
+              disabled: rowMenu.entry.kind !== 'local',
+              hint: rowMenu.entry.kind === 'local' ? 'Save this track without the stems you mute, or each stem as its own file (WAV)' : 'Only files have stems (not YouTube or Spotify)',
+              run: () => setExporting({ anchor: rowMenu.anchor, entry: rowMenu.entry }),
+            },
+          ]}
+          onClose={() => setRowMenu(null)}
+        />
+      )}
+      {exporting && <ExportStemsPanel key={exporting.entry.id} anchor={exporting.anchor} entry={exporting.entry} onClose={() => setExporting(null)} />}
     </div>
   )
 }

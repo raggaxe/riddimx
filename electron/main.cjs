@@ -189,6 +189,32 @@ function wav16(pcm, rate) {
   return out
 }
 
+/** A PCM WAV file (16 or 24 bit) from interleaved stereo float32: EXPORT STEMS in the library. */
+function wavPcm(pcm, rate, bits) {
+  const bytes = bits === 24 ? 3 : 2
+  const n = pcm.length
+  const out = Buffer.alloc(44 + n * bytes)
+  out.write('RIFF', 0)
+  out.writeUInt32LE(36 + n * bytes, 4)
+  out.write('WAVEfmt ', 8)
+  out.writeUInt32LE(16, 16)
+  out.writeUInt16LE(1, 20)
+  out.writeUInt16LE(2, 22)
+  out.writeUInt32LE(rate, 24)
+  out.writeUInt32LE(rate * 2 * bytes, 28)
+  out.writeUInt16LE(2 * bytes, 32)
+  out.writeUInt16LE(bits, 34)
+  out.write('data', 36)
+  out.writeUInt32LE(n * bytes, 40)
+  const top = bits === 24 ? 8388607 : 32767
+  for (let i = 0; i < n; i++) {
+    const v = Math.round(Math.max(-1, Math.min(1, pcm[i])) * top)
+    if (bytes === 3) out.writeIntLE(v, 44 + i * 3, 3)
+    else out.writeInt16LE(v, 44 + i * 2)
+  }
+  return out
+}
+
 /**
  * Stores the 4 stems the app separated (interleaved stereo float32 each) as AAC files for this track,
  * so the next time it loads they are there at once. afconvert comes with every Mac; elsewhere they stay WAV.
@@ -221,6 +247,41 @@ async function saveStems(id, stems, rate) {
     throw e
   }
   return readStems(final)
+}
+
+// LEAD and BACKING: the VOCAL stem split by the karaoke model (src/engine/ai/karaoke.ts), kept beside the
+// other stems of the track. New stems (saveStems) replace the folder, and these go with the old VOCAL.
+const VOX_NAMES = ['lead', 'backing']
+const VOX_MODEL = 'UVR_MDXNET_KARA_2'
+
+function readVox(dir) {
+  try {
+    if (fs.readFileSync(path.join(dir, 'vox.txt'), 'utf8').trim() !== VOX_MODEL) return null
+  } catch {
+    return null
+  }
+  const file = (name) => ['.m4a', '.wav'].map((ext) => path.join(dir, name + ext)).find((f) => fs.existsSync(f))
+  const files = VOX_NAMES.map(file)
+  if (files.some((f) => !f)) return null
+  return Object.fromEntries(VOX_NAMES.map((name, i) => [name, fs.readFileSync(files[i])]))
+}
+
+async function saveVox(id, parts, rate) {
+  const dir = stemsDir(id)
+  if (!stemsModel(dir)) return null // the stems themselves are not there (any more)
+  fs.rmSync(path.join(dir, 'vox.txt'), { force: true })
+  await Promise.all(
+    VOX_NAMES.map(async (name) => {
+      const wav = path.join(dir, name + '.wav')
+      await fs.promises.writeFile(wav, wav16(parts[name], rate))
+      if (process.platform !== 'darwin') return
+      await run('/usr/bin/afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', wav, path.join(dir, name + '.part')])
+      await fs.promises.rename(path.join(dir, name + '.part'), path.join(dir, name + '.m4a'))
+      await fs.promises.rm(wav)
+    }),
+  )
+  fs.writeFileSync(path.join(dir, 'vox.txt'), VOX_MODEL)
+  return true
 }
 
 app.on('second-instance', () => {
@@ -453,6 +514,47 @@ app.whenReady().then(async () => {
     if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !stems) return null
     if (!STEM_NAMES.every((name) => stems[name] instanceof Float32Array)) return null
     return saveStems(id, stems, Number(rate) || 44100)
+  })
+
+  ipcMain.handle('vx:vox-has', (event, id) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return null
+    const dir = stemsDir(id)
+    try {
+      if (fs.readFileSync(path.join(dir, 'vox.txt'), 'utf8').trim() !== VOX_MODEL) return null
+    } catch {
+      return null
+    }
+    const there = (name) => ['.m4a', '.wav'].some((ext) => fs.existsSync(path.join(dir, name + ext)))
+    return VOX_NAMES.every(there) ? VOX_MODEL : null
+  })
+  ipcMain.handle('vx:vox-cached', (event, id) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return null
+    return readVox(stemsDir(id))
+  })
+  ipcMain.handle('vx:vox-save', (event, id, parts, rate) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !parts) return null
+    if (!VOX_NAMES.every((name) => parts[name] instanceof Float32Array)) return null
+    return saveVox(id, parts, Number(rate) || 44100)
+  })
+  // EXPORT STEMS: the DJ picks a folder, then each file is written there (only into the folder picked).
+  let exportDir = null
+  ipcMain.handle('vx:export-folder', async (event) => {
+    if (event.sender !== win.webContents) return null
+    const r = await dialog.showOpenDialog(win, { title: 'Export stems to', buttonLabel: 'Export here', properties: ['openDirectory', 'createDirectory'] })
+    exportDir = r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+    return exportDir
+  })
+  ipcMain.handle('vx:export-write', async (event, dir, name, pcm, rate, bits) => {
+    if (event.sender !== win.webContents || !exportDir || dir !== exportDir || !(pcm instanceof Float32Array)) return null
+    const base = String(name).replace(/[\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'stems'
+    let file = path.join(exportDir, base + '.wav')
+    for (let i = 2; fs.existsSync(file); i++) file = path.join(exportDir, `${base} (${i}).wav`)
+    await fs.promises.writeFile(file, wavPcm(pcm, Number(rate) || 44100, bits === 24 ? 24 : 16))
+    return file
+  })
+  ipcMain.handle('vx:export-reveal', (event, file) => {
+    if (event.sender !== win.webContents || !exportDir || typeof file !== 'string' || path.dirname(file) !== exportDir) return
+    shell.showItemInFolder(file)
   })
 
   // Lyrics: timed lines transcribed on this Mac by whisper.cpp, cached per track and language.

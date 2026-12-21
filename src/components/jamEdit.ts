@@ -14,10 +14,11 @@ export interface RollView {
 }
 
 export const FIT: RollView = { zx: 1, zy: 1, sx: 0, sy: 0 }
-/** Up and down: 1 is two octaves, 0.5 is four, 4 is half an octave. */
+/** Up and down: 1 is two octaves, 0.5 is four, 2 is one octave (past that the notes are too big to use). */
 export const MIN_ZOOM_Y = 0.5
-export const MAX_ZOOM_Y = 4
-const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 3, 4]
+export const MAX_ZOOM_Y = 2
+/** The centre's ZOOM steps: small, even ones (about 10-15% each) where the roll is used. */
+const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2]
 
 interface State {
   /** The bottom JAM tab shows the drum grid (else the roll of the instrument picked). */

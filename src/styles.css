@@ -8323,17 +8323,9 @@ button.ru-ear:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-/* STEMS: three over two (voice, instruments, bass · kick, hats). */
+/* STEMS: three over three (lead, backing, instruments · bass, kick, hats). */
 .deck .pad-set.grid2.g5 {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.deck .pad-set.g5 .pad:nth-child(-n + 3) {
-  grid-column: span 2;
-}
-
-.deck .pad-set.g5 .pad:nth-child(n + 4) {
-  grid-column: span 3;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 /* Full word when it fits; a narrow deck shows the short one. */
@@ -33027,7 +33019,7 @@ body {
 }
 /* Tracks as the voice rows of DRUMS: meter, name (icon, instrument), mute. */
 .ip-side {
-  width: 122px;
+  width: 92px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -33369,4 +33361,139 @@ body {
 .sm-tab .ic-tag,
 .side-item .ic-tag {
   gap: 5px;
+}
+
+/* INSTR: a narrow column of instruments, so the piano roll gets the room. */
+.app .jam .dm .ip-line .ip-name {
+  gap: 4px;
+  padding: 0 3px 0 4px;
+}
+.ip-side .jam-inst-dev {
+  width: 100%;
+  min-width: 0;
+}
+
+/* EDIT SOUND · MY SOUNDS: SAVE, then the sounds saved, each loads with a click. */
+.sp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.sp-row .grv-key {
+  height: 24px;
+  padding: 0 9px;
+}
+.sp-none {
+  color: var(--dim);
+  font-size: 9px;
+}
+.sp-chip {
+  display: inline-flex;
+  gap: 1px;
+}
+.sp-chip > .grv-key:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .sp-chip > .sp-x {
+  width: 22px;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.sp-name {
+  display: inline-flex;
+  gap: 3px;
+}
+.sp-name input {
+  width: 130px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid #4a4438;
+  border-radius: 6px;
+  background: #15130f;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+}
+
+/* EXPORT STEMS (library, right-click on a track): a knob and MUTE per stem, then the file. */
+.xs-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--dim);
+  font-size: 11px;
+}
+.xs-note p {
+  margin: 0;
+}
+.xs-parts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px 4px;
+}
+.xs-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.xs-part.muted .knob {
+  opacity: 0.35;
+}
+.xs-part .xs-mute {
+  width: 58px;
+  height: 22px;
+}
+.xs-opts {
+  display: flex;
+  gap: 10px;
+}
+.xs-seg {
+  display: flex;
+  gap: 3px;
+}
+.xs-seg .grv-key {
+  height: 24px;
+  padding: 0 10px;
+}
+.app .xs .xs-go {
+  margin-left: auto;
+}
+/* EDIT SOUND and EXPORT STEMS: room between each knob's dots and its label. */
+.app .vsd .knob,
+.vsd .knob {
+  gap: 7px;
+}
+.xs-busy {
+  align-self: center;
+  color: var(--sel-ink);
+  font-size: 10px;
+}
+.xs-opts {
+  align-items: center;
+}
+/* EXPORT STEMS: PREVIEW key, the track's position and the time. */
+.xs-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.xs-preview input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+.xs-preview small {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  white-space: nowrap;
 }

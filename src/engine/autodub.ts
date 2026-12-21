@@ -17,17 +17,17 @@ interface Scene {
   stems: Partial<StemState>
 }
 
-const ALL: StemState = { vocal: true, instr: true, bass: true, kick: true, hat: true }
+const ALL: StemState = { vocal: true, instr: true, bass: true, kick: true, hat: true, backing: true }
 
 /** The desk moves, from the full song down to the bare riddim. */
 const SCENES: Record<string, Scene> = {
   full: { name: 'All', stems: ALL },
-  riddim: { name: 'No vocals', stems: { ...ALL, vocal: false } },
-  drumbass: { name: 'Bass and drums', stems: { vocal: false, instr: false, bass: true, kick: true, hat: true } },
-  bass: { name: 'Bass and kick only', stems: { vocal: false, instr: false, bass: true, kick: true, hat: false } },
-  drums: { name: 'Drums only', stems: { vocal: false, instr: false, bass: false, kick: true, hat: true } },
-  skank: { name: 'Instruments and drums', stems: { vocal: false, instr: true, bass: false, kick: true, hat: true } },
-  voice: { name: 'Vocals with the bass', stems: { vocal: true, instr: false, bass: true, kick: true, hat: false } },
+  riddim: { name: 'No vocals', stems: { ...ALL, vocal: false, backing: false } },
+  drumbass: { name: 'Bass and drums', stems: { vocal: false, instr: false, bass: true, kick: true, hat: true, backing: false } },
+  bass: { name: 'Bass and kick only', stems: { vocal: false, instr: false, bass: true, kick: true, hat: false, backing: false } },
+  drums: { name: 'Drums only', stems: { vocal: false, instr: false, bass: false, kick: true, hat: true, backing: false } },
+  skank: { name: 'Instruments and drums', stems: { vocal: false, instr: true, bass: false, kick: true, hat: true, backing: false } },
+  voice: { name: 'Vocals with the bass', stems: { vocal: true, instr: false, bass: true, kick: true, hat: false, backing: true } },
 }
 
 /** Which scenes each level uses, and how often it changes (in bars). */

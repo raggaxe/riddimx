@@ -11,6 +11,10 @@ App de DJ para reggae, dub e sound system (macOS). Electron, React, TypeScript, 
      mkdir -p public/models && (cd public/models && ../../node_modules/.bin/asar extract-file /Applications/RiddimX.app/Contents/Resources/app.asar dist/models/htdemucs.onnx)
      ```
    - Sem a app instalada, gere o modelo como o `README.md` explica ("Modelo de stems").
+3. Modelo de voz principal / coro (LEAD + BACKING do EXPORT STEMS) em `public/models/UVR_MDXNET_KARA_2.onnx` (50 MB, fora do git, do projeto UVR; licença do modelo não declarada):
+   ```bash
+   curl -L -o public/models/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
+   ```
 
 ## Rodar e conferir
 
