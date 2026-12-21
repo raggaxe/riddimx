@@ -11,7 +11,8 @@ import { Waveform } from './Waveform'
 import { Jog } from './Jog'
 import { processingOf } from '../processing'
 import { ProcessDot, overallState } from './ProcessDot'
-import { PitchColumn } from './PitchColumn'
+import { NEEDS_TRACK, PitchColumn } from './PitchColumn'
+import { DeckLoad } from './DeckLoad'
 import { KeyPanel } from './KeyPanel'
 import { Scale } from './Meter'
 import { Knob } from './Knob'
@@ -67,6 +68,9 @@ const loopLabel = (b: number): string =>
 
 const BAR_LOOPS = [4, 8, 16, 32] // 1, 2, 4, 8 bars
 
+/** Beat jump sizes, in beats: 1 beat, then 1, 2, 4, 8 and 16 bars. */
+const JUMP_SIZES = [1, 4, 8, 16, 32, 64]
+
 /** Bar loop: the button starts / ends a loop of the bars picked in the menu beside it. */
 function BarLoop({ deck, beats, disabled }: { deck: Deck; beats: number | null; disabled: boolean }) {
   const key = 'vx_loop_bars_' + deck.name
@@ -89,10 +93,14 @@ function BarLoop({ deck, beats, disabled }: { deck: Deck; beats: number | null; 
   }
   return (
     <div className={'pad loop bar-loop' + (beats === bars ? ' set' : '')}>
-      <button disabled={disabled} onClick={() => deck.toggleLoop(bars)} title={'Loop of ' + loopLabel(bars).toLowerCase() + '. Click again to exit'}>
+      <button
+        disabled={disabled}
+        onClick={() => deck.toggleLoop(bars)}
+        title={disabled ? NEEDS_TRACK : 'Loop of ' + loopLabel(bars).toLowerCase() + '. Click again to exit'}
+      >
         {loopLabel(bars)}
       </button>
-      <select value={bars} disabled={disabled} aria-label="Bar loop length" onChange={(e) => pick(Number(e.target.value))}>
+      <select value={bars} disabled={disabled} title={disabled ? NEEDS_TRACK : undefined} aria-label="Bar loop length" onChange={(e) => pick(Number(e.target.value))}>
         {BAR_LOOPS.map((b) => (
           <option key={b} value={b}>
             {loopLabel(b)}
@@ -137,7 +145,7 @@ function LoopSize({ deck, beats, disabled }: { deck: Deck; beats: number | null;
         disabled={disabled || shown === LOOP_SIZES[0]}
         onClick={() => step(-1)}
         aria-label="Shorter loop"
-        title="Shorter (halves)"
+        title={disabled ? NEEDS_TRACK : 'Shorter (halves)'}
       >
         ‹
       </button>
@@ -145,7 +153,7 @@ function LoopSize({ deck, beats, disabled }: { deck: Deck; beats: number | null;
         className={'pad loop' + (running !== null && beats === shown ? ' set' : '')}
         disabled={disabled}
         onClick={() => deck.toggleLoop(shown)}
-        title={'Auto loop of ' + loopLabel(shown).toLowerCase() + '. Click again to exit'}
+        title={disabled ? NEEDS_TRACK : 'Auto loop of ' + loopLabel(shown).toLowerCase() + '. Click again to exit'}
       >
         {loopLabel(shown)}
       </button>
@@ -154,7 +162,7 @@ function LoopSize({ deck, beats, disabled }: { deck: Deck; beats: number | null;
         disabled={disabled || shown === LOOP_SIZES[LOOP_SIZES.length - 1]}
         onClick={() => step(1)}
         aria-label="Longer loop"
-        title="Longer (doubles)"
+        title={disabled ? NEEDS_TRACK : 'Longer (doubles)'}
       >
         ›
       </button>
@@ -195,6 +203,30 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
   const tempoGap = s.bpm && o.bpm && o.kind !== 'none' ? s.bpm * s.rate - o.bpm * o.rate : null
   const shift = deck.keyShift
   const fits = harmonic(heard, other.heardKey)
+  // Beat jump: back or forward by whole beats, so the phrase stays in time. The size is picked on the label
+  // (a tap steps through the sizes) and remembered per deck.
+  const [jumpBeats, setJumpBeats] = useState(() => {
+    try {
+      const saved = Number(localStorage.getItem('vx_jump_' + deck.name))
+      return JUMP_SIZES.includes(saved) ? saved : 4
+    } catch {
+      return 4
+    }
+  })
+  const nextJump = () => {
+    const next = JUMP_SIZES[(JUMP_SIZES.indexOf(jumpBeats) + 1) % JUMP_SIZES.length]
+    setJumpBeats(next)
+    try {
+      localStorage.setItem('vx_jump_' + deck.name, String(next))
+    } catch {
+      /* not remembered */
+    }
+  }
+  const jumpLen = s.bpm ? (jumpBeats * 60) / s.bpm : 0
+  const jump = (dir: -1 | 1) => jumpLen && deck.seek(deck.getPosition() + dir * jumpLen)
+  const jumpName = loopLabel(jumpBeats).toLowerCase()
+  const jumpHint = (dir: -1 | 1) =>
+    empty ? NEEDS_TRACK : !s.bpm ? 'Needs the BPM (TAP or wait for it)' : (dir < 0 ? 'Back ' : 'Forward ') + jumpName
 
   // One line at most, most important first.
   let message: React.ReactNode = null
@@ -249,9 +281,9 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
             <div className="deck-title">
               {/* Keyed by the title: a new track fades in instead of swapping in place. */}
               <strong key={empty ? '' : s.title}>{empty ? 'No track' : s.title}</strong>
-              <span>
+              <span title={empty ? 'Drag from the library or double-click a track' : undefined}>
                 {empty ? (
-                  'Drag from the library or double-click a track'
+                  'Drag a track here'
                 ) : (
                   <>
                     {/* With other versions of its riddim, that matters more than where the file came from. */}
@@ -280,12 +312,13 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                 )}
               </span>
             </div>
+            <DeckLoad deck={deck} other={other} />
             <button
               className="eject"
               disabled={empty || s.playing}
               onClick={() => deck.eject()}
               aria-label={'Eject the track from deck ' + deck.name}
-              title={s.playing ? 'Stop the track to eject it' : 'Eject: take the track off the deck'}
+              title={empty ? NEEDS_TRACK : s.playing ? 'Stop the track to eject it' : 'Eject: take the track off the deck'}
             >
               <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
                 <path d="M6 2l4 5H2z M2 9h8v1.5H2z" fill="currentColor" />
@@ -341,17 +374,37 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                 >
                   {heard ? heard + ' · ' + camelot(heard) : '—'}
                 </em>
+                <span className="dk-jump" role="group" aria-label="Beat jump">
+                  <button onClick={() => jump(-1)} disabled={!jumpLen} aria-label={'Back ' + jumpName} title={jumpHint(-1)}>
+                    <svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true">
+                      <path d="M7.5 2.5 4 6l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                  <button
+                    className="dk-jump-size"
+                    onClick={nextJump}
+                    aria-label={'Jump size: ' + jumpName + '. Tap for the next size'}
+                    title={'Jump size: ' + jumpName + '. Tap: 1 beat, 1, 2, 4, 8, 16 bars'}
+                  >
+                    {loopLabel(jumpBeats)}
+                  </button>
+                  <button onClick={() => jump(1)} disabled={!jumpLen} aria-label={'Forward ' + jumpName} title={jumpHint(1)}>
+                    <svg viewBox="0 0 12 12" width="9" height="9" aria-hidden="true">
+                      <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </span>
                 <button
                   onClick={(e) => (e.shiftKey ? deck.markBar() : deck.tap())}
                   disabled={empty}
-                  title="Tap the tempo in time with the music. Shift+click: this is the one of the bar"
+                  title={empty ? NEEDS_TRACK : 'Tap the tempo in time with the music. Shift+click: this is the one of the bar'}
                 >
                   <Tag icon="tap">TAP</Tag>
                 </button>
-                <button onClick={() => deck.scaleBpm(0.5)} disabled={!s.bpm} title="Half the BPM">
+                <button onClick={() => deck.scaleBpm(0.5)} disabled={!s.bpm} title={empty ? NEEDS_TRACK : 'Half the BPM'}>
                   ½
                 </button>
-                <button onClick={() => deck.scaleBpm(2)} disabled={!s.bpm} title="Double the BPM">
+                <button onClick={() => deck.scaleBpm(2)} disabled={!s.bpm} title={empty ? NEEDS_TRACK : 'Double the BPM'}>
                   ×2
                 </button>
               </div>
@@ -381,7 +434,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         disabled={empty}
                         aria-pressed={mode === m}
                         onClick={() => setMode(m)}
-                        title={MODE_HINT[m]}
+                        title={empty ? NEEDS_TRACK : MODE_HINT[m]}
                       >
                         {MODE_ICON[m]}
                         <span>{MODE_LABEL[m]}</span>
@@ -411,7 +464,9 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                           deck.clearHotcue(i)
                         }}
                         title={
-                          at !== null
+                          empty
+                            ? NEEDS_TRACK
+                            : at !== null
                             ? 'Hot cue ' + (i + 1) + ' at ' + clock(at) + '. Click: jump. Right-click or Shift+click: delete'
                             : 'Hot cue ' + (i + 1) + ' free. Click: set it here'
                         }
@@ -426,7 +481,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         className={'pad loop' + (s.loopIn !== null ? ' set' : '')}
                         disabled={empty}
                         onClick={() => deck.loopIn()}
-                        title="Loop IN: mark where the loop starts"
+                        title={empty ? NEEDS_TRACK : 'Loop IN: mark where the loop starts'}
                       >
                         <Tag icon="one">IN</Tag>
                       </button>
@@ -434,7 +489,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         className={'pad loop' + (s.loop ? ' set' : '')}
                         disabled={empty || (s.loopIn === null && !s.loop)}
                         onClick={() => deck.loopOut()}
-                        title="Loop OUT: close the loop here. While looping: exit"
+                        title={empty ? NEEDS_TRACK : 'Loop OUT: close the loop here. While looping: exit'}
                       >
                         <Tag icon="loop">OUT</Tag>
                       </button>
@@ -505,7 +560,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && (e.preventDefault(), deck.cueDown())}
                   onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && deck.cueUp()}
                   title={
-                    s.playing ? 'CUE: back to the cue point and stop' : 'CUE: set the cue here. Hold: play from it until released'
+                    empty ? NEEDS_TRACK : s.playing ? 'CUE: back to the cue point and stop' : 'CUE: set the cue here. Hold: play from it until released'
                   }
                 >
                   <Tag icon="pin">CUE</Tag>
@@ -515,7 +570,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   disabled={empty || s.loading}
                   onClick={() => deck.toggle()}
                   aria-label={s.playing ? 'Pause' : 'Play'}
-                  title={s.playing ? 'Pause' : deck.isHeld ? 'Coming in on the one, after the JAM fill (press again to cancel)' : 'Play'}
+                  title={empty ? NEEDS_TRACK : s.playing ? 'Pause' : deck.isHeld ? 'Coming in on the one, after the JAM fill (press again to cancel)' : 'Play'}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     {s.playing ? (
@@ -531,7 +586,9 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   aria-pressed={s.syncOn}
                   onClick={() => deck.sync(other)}
                   title={
-                    !s.bpm || !other.get().bpm
+                    empty
+                      ? NEEDS_TRACK
+                      : !s.bpm || !other.get().bpm
                       ? 'SYNC needs the BPM of both decks'
                       : s.syncOn
                         ? 'Following deck ' + other.name + '. Click to release'
@@ -545,7 +602,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                   disabled={empty}
                   onClick={() => deck.rewind()}
                   aria-label="Rewind"
-                  title="Rewind (pull up). Settings in Settings › Decks"
+                  title={empty ? NEEDS_TRACK : 'Rewind (pull up). Settings in Settings › Decks'}
                 >
                   <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                     <path d="M8 3.5v9L1.5 8zM14.5 3.5v9L8 8z" fill="currentColor" />
@@ -579,7 +636,13 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
           }}
           onPointerUp={() => deck.dubPress(false)}
           onPointerCancel={() => s.dubbing && deck.dubPress(false)}
-          title="DUB: throws this deck into a long echo. TIME, FDBK, TONE and SPRING change that echo live"
+          title={
+            empty
+              ? NEEDS_TRACK
+              : !deck.canFx
+                ? 'Effects work on files, and on YouTube clips in the desktop app'
+                : 'DUB: throws this deck into a long echo. TIME, FDBK, TONE and SPRING change that echo live'
+          }
         >
           <Tag icon="echo">DUB</Tag>
         </button>
@@ -677,7 +740,9 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
           onPointerUp={() => outboard.throwPress(deck.name as 'A' | 'B', false)}
           onPointerCancel={() => outboard.throwPress(deck.name as 'A' | 'B', false)}
           title={
-            echo.throwMode === 'bar'
+            empty
+              ? NEEDS_TRACK
+              : echo.throwMode === 'bar'
               ? 'THROW into the tape echo: the music drops out, its last beat rings, it comes back on the next bar'
               : 'THROW into the tape echo while held'
           }

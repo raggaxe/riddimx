@@ -5,7 +5,7 @@ import { clock } from '../engine/clock'
 import { mic } from '../engine/mic'
 import { jam, JAM_MODULES, type JamModule, type JamPageId } from '../engine/jam'
 import { DESTS } from '../engine/livestrip'
-import { Meter } from './Meter'
+import { FADER_MARKS, Meter, Scale } from './Meter'
 import { Knob } from './Knob'
 import { AudioInPage } from './AudioInPage'
 import { DrumsPage } from './DrumsPage'
@@ -105,6 +105,7 @@ function ModuleChannel({ id, label }: { id: JamModule; label: string }) {
         </div>
         <div className="md-fader">
           <Meter node={jam.strip[id].post} label={label + ' level'} />
+          <Scale marks={FADER_MARKS} bare />
           <input
             className="vfader"
             type="range"
@@ -116,6 +117,7 @@ function ModuleChannel({ id, label }: { id: JamModule; label: string }) {
             onChange={(e) => (isMic ? mic.update({ level: Number(e.target.value) }) : jam.update(id, { level: Number(e.target.value) }))}
             onDoubleClick={() => (isMic ? mic.update({ level: 1 }) : jam.update(id, { level: 0.8 }))}
           />
+          <Scale marks={FADER_MARKS} className="right" bare />
         </div>
       </div>
       <footer className="jm-foot">

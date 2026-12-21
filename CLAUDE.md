@@ -61,11 +61,21 @@ Desligados no código, ver `docs/ROADMAP.md`: letras (`LYRICS_ON`) e auto dub no
 
 ## Design
 
+- Design system em `src/ui/`: `tokens.css` (primitivo → semântico → componente; escalas fechadas de fonte 9/10/11/13/16/20, espaço 2/4/6/8/12/16/24, canto 0/6/redondo), `kit.tsx` + `ui.css` (componentes base `.ui-*`) e skins por `data-skin` (classic, roots, dubplate). Tela nova usa esses componentes; tela antiga migra aos poucos.
+- UI KIT: Settings → UI KIT (só em dev) mostra cada componente em cada estado e skin, dados extremos e uma varredura da tela. `npm run ui:audit` conta cor solta, fonte fora da escala e label abaixo de 9px; `src/ui/` fica em 0.
 - Teclas com cantos de 6px.
+- Abas sempre em maiúsculas com espaçamento (como MIXER / DUB / JAM / MIC).
+- Tecla desligada é neutra; ação (ADD, + LIST) também é neutra. Dourado só no que está ligado.
+- Contagem zero não aparece; item desligado diz o que falta para ligar.
 - Painéis com moldura só no centro do mixer. Exceção: a trilha do fader de pitch tem moldura, para não ser confundida com o volume (que fica sem).
 - Deck A vermelho, deck B azul.
-- Pouca cor: teclas neutras. Amarelo sólido é só das abas de navegação; função ligada ou opção escolhida = tecla escura com dourado discreto (tokens `--sel-*`). Botão novo com estado ligado entra no bloco "Navigation tab vs function that is on" do `styles.css`.
-- Vermelho: FIRE e o KILL do isolador ligado (pulsando).
+- Pouca cor: teclas neutras. Aba de navegação (centro e páginas de baixo) escolhida = tecla neutra mais clara, sem cor.
+- Cor por função: tecla ligada, arco do knob e opção escolhida usam a cor da família, como tinta escura com texto colorido. MIX (mixer, master, stems, JAM, MIC, biblioteca) ciano `--fam-mix`, FX (Dub FX, echo, plug-ins) laranja `--fam-fx`, DUB (centro DUB, Dub Box, sampler, drops) verde `--fam-dub`. A área define `--fam` (bloco "Colour by function" no fim do `styles.css`); botão novo com estado ligado entra no bloco "Navigation tab vs function that is on". Amarelo só nos medidores de nível.
+- Chave de modo (2 ou 3 opções: HOLD/LATCH, KEEP/CUT…) = trilho fundo com a opção em uso em relevo (bloco "Switches" no fim do `styles.css`). Preset (Classic, Dry…) e página continuam teclas soltas: nunca parecer igual a chave.
+- Knobs: arco com trilho visível e ponteiro branco; label sempre 6px abaixo; nunca menor que 24px; no centro do mixer 34px (30px em janela estreita).
+- Barra de cima em zonas: SHOW (REC, PANIC, MIC, nível), contador de compasso, SET (relógio, notas), APP (modo, ajustes).
+- Vermelho: FIRE, o KILL do isolador ligado (pulsando) e o mic no ar (TALK = ON AIR, degradê vermelho).
+- Exceção de cor: os 4 AUX do STEMS são grupos e têm cor própria (`--aux1…4`: creme, ciano, verde, laranja, as cores da paleta), a mesma em cada envio, retorno e número.
 - Labels de no mínimo 9px.
 - Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900 e 1280×800).
 - Centro (em cima) é acesso rápido: só o que se usa ao vivo ou tem atalho. O que é detalhe ou ajuste fino fica nas abas de baixo; não repetir no centro o que já existe nelas ou no deck.

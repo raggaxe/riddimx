@@ -1,0 +1,161 @@
+/* ═════════ RiddimX design tokens ═════════
+   Three layers. Components only read the last two.
+   1. Primitive  (--p-*)   raw values: the palette and the scales. Skins swap these.
+   2. Semantic   (--ui-*)  what a value is for: surface, line, text, nav, on, fire.
+   3. Component  (--key-*, --tab-*, ...)  one place per component, built from semantic tokens.
+
+   Scales are closed: a value that is not on a scale is a finding (npm run ui:audit).
+   type   9 10 11 13 16 20        (labels never below 9px)
+   space  2 4 6 8 12 16 24
+   radius 0 (panels) 6 (keys) round (dots, knobs)
+   Skins: [data-skin="classic" | "roots" | "dubplate"] on any wrapper. Deck A red, deck B blue and
+   FIRE red stay the same in every skin. */
+
+:root,
+[data-skin='classic'] {
+  /* 1. Primitive: warm dark neutrals, sound-system gold, reggae red / green. */
+  --p-n0: #0a0907;
+  --p-n1: #0e0d0a;
+  --p-n2: #161410;
+  --p-n3: #1e1b15;
+  --p-n4: #2c281f;
+  --p-n5: #3a352d;
+  --p-n6: #5e574a;
+  --p-n7: #958c7a;
+  --p-n8: #c9c1b0;
+  --p-n9: #ece6d8;
+  --p-accent: #f2c230;
+  --p-accent-hi: #f7d35f;
+  --p-accent-lo: #c4a74e;
+  --p-accent-ink: #1a1c1e;
+}
+
+[data-skin='roots'] {
+  /* Deep bush green with gold: the flag colours kept quiet. */
+  --p-n0: #070a08;
+  --p-n1: #0b0f0c;
+  --p-n2: #111813;
+  --p-n3: #18211a;
+  --p-n4: #243026;
+  --p-n5: #304033;
+  --p-n6: #4f6553;
+  --p-n7: #87998a;
+  --p-n8: #bccbbe;
+  --p-n9: #e6eee5;
+  --p-accent: #e9b949;
+  --p-accent-hi: #f3cd6e;
+  --p-accent-lo: #b79a52;
+  --p-accent-ink: #14170f;
+}
+
+[data-skin='dubplate'] {
+  /* Cut acetate: neutral black, copper. */
+  --p-n0: #070707;
+  --p-n1: #0b0b0b;
+  --p-n2: #131313;
+  --p-n3: #1b1b1b;
+  --p-n4: #282828;
+  --p-n5: #363636;
+  --p-n6: #575757;
+  --p-n7: #8f8f8f;
+  --p-n8: #c4c4c4;
+  --p-n9: #ececec;
+  --p-accent: #e08a4f;
+  --p-accent-hi: #f0a473;
+  --p-accent-lo: #b57a55;
+  --p-accent-ink: #1a120c;
+}
+
+:root,
+[data-skin] {
+  /* Fixed in every skin. */
+  --p-red: #e5484d;
+  --p-red-lo: #8f2a2e;
+  --p-blue: #4aa8ff;
+  --p-green: #35c46a;
+  --p-white: #ffffff;
+  /* Function families: a key that is on takes the colour of what it belongs to. */
+  --p-mix: #4fd1c5;
+  --p-fx: #f08a3c;
+  --p-dub: #5ccf7a;
+
+  /* Scales. */
+  --fs-1: 9px;
+  --fs-2: 10px;
+  --fs-3: 11px;
+  --fs-4: 13px;
+  --fs-5: 16px;
+  --fs-6: 20px;
+  --sp-1: 2px;
+  --sp-2: 4px;
+  --sp-3: 6px;
+  --sp-4: 8px;
+  --sp-5: 12px;
+  --sp-6: 16px;
+  --sp-7: 24px;
+  --r-0: 0;
+  --r-key: 6px;
+  --r-round: 999px;
+  --ui-track: 0.06em; /* caps labels */
+  --dur-fast: 120ms;
+  --dur-mid: 200ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* 2. Semantic. */
+  --ui-bg: var(--p-n1);
+  --ui-well: var(--p-n0);
+  --ui-surface: var(--p-n2);
+  --ui-surface-2: var(--p-n3);
+  --ui-line: var(--p-n4);
+  --ui-line-hi: var(--p-n5);
+  --ui-text: var(--p-n9);
+  --ui-text-2: var(--p-n8);
+  --ui-dim: var(--p-n7);
+  --ui-faint: var(--p-n6);
+  /* Where you are: a lighter neutral key, never a colour. */
+  --ui-nav: linear-gradient(180deg, #4a453b, #3a362e);
+  --ui-nav-ink: #fffaf0;
+  /* A function that is on: dark tint, edge and ink in its family colour (MIX by default; FX and DUB
+     areas set data-fam). */
+  --ui-fam: var(--p-mix);
+  --ui-on-bg: color-mix(in srgb, var(--ui-fam) 16%, var(--p-n3));
+  --ui-on-ring: color-mix(in srgb, var(--ui-fam) 45%, transparent);
+  --ui-on-ink: color-mix(in srgb, var(--ui-fam) 88%, var(--p-white));
+  --ui-on-sub: color-mix(in srgb, var(--ui-fam) 65%, var(--p-n7));
+  --ui-fire: var(--p-red);
+  --ui-fire-lo: var(--p-red-lo);
+  --ui-deck-a: var(--p-red);
+  --ui-deck-b: var(--p-blue);
+  --ui-ok: var(--p-green);
+  --ui-focus: var(--p-accent-hi);
+
+  /* 3. Component. */
+  --ui-key-h-s: 22px;
+  --ui-key-h-m: 28px;
+  --ui-key-h-l: 36px;
+  --ui-key-bg: linear-gradient(180deg, var(--p-n4), var(--p-n3));
+  --ui-key-bg-hover: linear-gradient(180deg, var(--p-n5), var(--p-n4));
+  --ui-key-edge: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 0 rgb(0 0 0 / 0.5);
+  --ui-key-ink: var(--ui-text-2);
+  --ui-tab-h: 30px;
+  --ui-sub-h: 24px;
+  --ui-panel-pad: var(--sp-5);
+  --ui-field-h: 28px;
+  --ui-fader-w: 28px;
+}
+
+/* Family scopes for the base components (the old screens use the same colours in styles.css). */
+[data-fam='fx'] {
+  --ui-fam: var(--p-fx);
+}
+[data-fam='dub'] {
+  --ui-fam: var(--p-dub);
+}
+[data-fam] {
+  --ui-on-bg: color-mix(in srgb, var(--ui-fam) 16%, var(--p-n3));
+  --ui-on-ring: color-mix(in srgb, var(--ui-fam) 45%, transparent);
+  --ui-on-ink: color-mix(in srgb, var(--ui-fam) 88%, var(--p-white));
+  --ui-on-sub: color-mix(in srgb, var(--ui-fam) 65%, var(--p-n7));
+}

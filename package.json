@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "ui:audit": "node scripts/ui-audit.mjs",
     "preview": "vite preview",
     "desktop": "electron electron/main.cjs",
     "desktop:dev": "VX_ORIGIN=http://127.0.0.1:5174 electron electron/main.cjs",
