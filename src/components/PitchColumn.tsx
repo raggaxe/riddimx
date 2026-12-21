@@ -23,6 +23,9 @@ const savedRange = (name: string): number => {
  * Pitch of one deck, as its own strip between the deck and the mixer: readout and range on top,
  * the long fader, then the actions (nudge − / +, key lock).
  */
+/** Hint on any deck control that is off because the deck has no track. */
+export const NEEDS_TRACK = 'Load a track first'
+
 export function PitchColumn({ deck }: { deck: Deck }) {
   const s = useStore(deck)
   const [range, setRange] = useState(() => savedRange(deck.name))
@@ -36,6 +39,7 @@ export function PitchColumn({ deck }: { deck: Deck }) {
     }
   }
   const pitch = (s.rate - 1) * 100
+  const empty = s.kind === 'none'
   const locked = s.kind === 'youtube' || (s.keyLock && deck.canKeyLock)
   const shift = deck.keyShift
 
@@ -87,13 +91,13 @@ export function PitchColumn({ deck }: { deck: Deck }) {
         className={'pc-read' + (Math.abs(pitch) < 0.05 ? ' zero' : '') + (s.syncOn ? ' synced' : '')}
         disabled={!deck.canPitch || Math.abs(pitch) < 0.05}
         onClick={() => deck.setRate(1)}
-        title={s.syncOn ? 'Tempo followed by SYNC' : 'Pitch in %. Click to go back to 0'}
+        title={empty ? NEEDS_TRACK : s.syncOn ? 'Tempo followed by SYNC' : 'Pitch in %. Click to go back to 0'}
         aria-label={'Pitch ' + pitch.toFixed(1) + '%. Back to zero'}
       >
         {s.syncOn ? 'SYNC' : (pitch >= 0.05 ? '+' : pitch <= -0.05 ? '−' : '') + Math.abs(pitch).toFixed(1)}
         {!s.syncOn && <small>%</small>}
       </button>
-      <button className="pc-range" onClick={nextRange} disabled={!deck.canPitch} title="Pitch range: click to change (8, 16 or 50%)">
+      <button className="pc-range" onClick={nextRange} disabled={!deck.canPitch} title={empty ? NEEDS_TRACK : 'Pitch range: click to change (8, 16 or 50%)'}>
         ±{range}
       </button>
       <div className="pc-fader">
@@ -116,7 +120,7 @@ export function PitchColumn({ deck }: { deck: Deck }) {
           aria-label="Pitch"
           onChange={(e) => deck.setRate(1 + Number(e.target.value) / 100)}
           onDoubleClick={() => deck.setRate(1)}
-          title={'Pitch ±' + range + '%: down speeds up (double-click: reset)'}
+          title={empty ? NEEDS_TRACK : 'Pitch ±' + range + '%: down speeds up (double-click: reset)'}
         />
         {/* The same ladder on the other side of the slot, without numbers. */}
         <div className="pc-ticks" aria-hidden="true">
@@ -129,14 +133,14 @@ export function PitchColumn({ deck }: { deck: Deck }) {
         <button
           disabled={!deck.canPitch}
           {...bend(-1)}
-          title="Hold back: slows down while held, more and more (up to 8%)"
+          title={empty ? NEEDS_TRACK : 'Hold back: slows down while held, more and more (up to 8%)'}
           aria-label="Hold back"
         >
           <svg viewBox="0 0 12 12" aria-hidden="true">
             <path d="M7.5 2.5L4 6l3.5 3.5" />
           </svg>
         </button>
-        <button disabled={!deck.canPitch} {...bend(1)} title="Push: speeds up while held, more and more (up to 8%)" aria-label="Push">
+        <button disabled={!deck.canPitch} {...bend(1)} title={empty ? NEEDS_TRACK : 'Push: speeds up while held, more and more (up to 8%)'} aria-label="Push">
           <svg viewBox="0 0 12 12" aria-hidden="true">
             <path d="M4.5 2.5L8 6 4.5 9.5" />
           </svg>
@@ -148,7 +152,9 @@ export function PitchColumn({ deck }: { deck: Deck }) {
         aria-pressed={locked}
         onClick={() => deck.toggleKeyLock()}
         title={
-          s.kind === 'youtube'
+          empty
+            ? NEEDS_TRACK
+            : s.kind === 'youtube'
             ? 'YouTube always keeps the key when the tempo changes'
             : s.kind === 'spotify'
               ? "Spotify doesn't change the tempo"

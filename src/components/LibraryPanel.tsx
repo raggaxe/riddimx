@@ -348,10 +348,12 @@ export function LibraryPanel() {
   const bar = (
     <div className="lib-bar lib-top">
       <i className="lib-sep" aria-hidden="true" />
-      <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
-        {plus}
-        Add Music
-      </button>
+      {entries.length > 0 && (
+        <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
+          {plus}
+          Add Music
+        </button>
+      )}
       <label className="lib-search">
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
           {isLink ? (
@@ -490,7 +492,7 @@ export function LibraryPanel() {
               library.showRiddim(null)
             }}
           >
-            <Tag icon="list">All</Tag> <i>{entries.length}</i>
+            <Tag icon="list">All</Tag> {entries.length > 0 && <i>{entries.length}</i>}
           </button>
           {(['artists', 'albums'] as const).map((m) => (
             <button
@@ -508,7 +510,7 @@ export function LibraryPanel() {
               title={m === 'artists' ? 'Your tracks by artist' : 'Your tracks by album'}
             >
               <Tag icon={m === 'artists' ? 'person' : 'disc'}>{m === 'artists' ? 'Artists' : 'Albums'}</Tag>
-              <i>{m === 'artists' ? artistCount : albumCount}</i>
+              {(m === 'artists' ? artistCount : albumCount) > 0 && <i>{m === 'artists' ? artistCount : albumCount}</i>}
             </button>
           ))}
           <button
@@ -528,6 +530,7 @@ export function LibraryPanel() {
           <h6 className="lib-smart-head" title={live ? 'Compared with deck ' + (live === a ? 'A' : 'B') : 'Get a track playing'}>
             Smart{live ? ' · deck ' + (live === a ? 'A' : 'B') : ''}
           </h6>
+          {!live && <p className="lib-smart-hint">Play a deck to find matches</p>}
           {SMART.map((m) => (
             <button
               key={m.id}
@@ -542,7 +545,7 @@ export function LibraryPanel() {
               title={m.hint}
             >
               <Tag icon={m.icon}>{m.label}</Tag>
-              {m.id === 'played' && <i>{played.length}</i>}
+              {m.id === 'played' && played.length > 0 && <i>{played.length}</i>}
             </button>
           ))}
           {smart === 'played' && played.length > 0 && (

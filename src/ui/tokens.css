@@ -74,6 +74,10 @@
   --p-blue: #4aa8ff;
   --p-green: #35c46a;
   --p-white: #ffffff;
+  /* Function families: a key that is on takes the colour of what it belongs to. */
+  --p-mix: #4fd1c5;
+  --p-fx: #f08a3c;
+  --p-dub: #5ccf7a;
 
   /* Scales. */
   --fs-1: 9px;
@@ -110,14 +114,16 @@
   --ui-text-2: var(--p-n8);
   --ui-dim: var(--p-n7);
   --ui-faint: var(--p-n6);
-  /* Where you are: solid accent, only on navigation tabs. */
-  --ui-nav: var(--p-accent);
-  --ui-nav-ink: var(--p-accent-ink);
-  /* A function that is on or picked: dark key, quiet accent tint, accent edge and ink. */
-  --ui-on-bg: color-mix(in srgb, var(--p-accent) 16%, var(--p-n3));
-  --ui-on-ring: color-mix(in srgb, var(--p-accent) 42%, transparent);
-  --ui-on-ink: var(--p-accent-hi);
-  --ui-on-sub: var(--p-accent-lo);
+  /* Where you are: a lighter neutral key, never a colour. */
+  --ui-nav: linear-gradient(180deg, #4a453b, #3a362e);
+  --ui-nav-ink: #fffaf0;
+  /* A function that is on: dark tint, edge and ink in its family colour (MIX by default; FX and DUB
+     areas set data-fam). */
+  --ui-fam: var(--p-mix);
+  --ui-on-bg: color-mix(in srgb, var(--ui-fam) 16%, var(--p-n3));
+  --ui-on-ring: color-mix(in srgb, var(--ui-fam) 45%, transparent);
+  --ui-on-ink: color-mix(in srgb, var(--ui-fam) 88%, var(--p-white));
+  --ui-on-sub: color-mix(in srgb, var(--ui-fam) 65%, var(--p-n7));
   --ui-fire: var(--p-red);
   --ui-fire-lo: var(--p-red-lo);
   --ui-deck-a: var(--p-red);
@@ -138,4 +144,18 @@
   --ui-panel-pad: var(--sp-5);
   --ui-field-h: 28px;
   --ui-fader-w: 28px;
+}
+
+/* Family scopes for the base components (the old screens use the same colours in styles.css). */
+[data-fam='fx'] {
+  --ui-fam: var(--p-fx);
+}
+[data-fam='dub'] {
+  --ui-fam: var(--p-dub);
+}
+[data-fam] {
+  --ui-on-bg: color-mix(in srgb, var(--ui-fam) 16%, var(--p-n3));
+  --ui-on-ring: color-mix(in srgb, var(--ui-fam) 45%, transparent);
+  --ui-on-ink: color-mix(in srgb, var(--ui-fam) 88%, var(--p-white));
+  --ui-on-sub: color-mix(in srgb, var(--ui-fam) 65%, var(--p-n7));
 }

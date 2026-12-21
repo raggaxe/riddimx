@@ -206,6 +206,8 @@ export function TopBar() {
             <img className="rx-x" src={logo} alt="" />
           </b>
         </h1>
+        {/* Three zones: SHOW (what is live), SET (time and plan), APP (how it looks and is set up). */}
+        <div className="tb-zone tb-show">
         <button
           className={'rec' + (mix.recording ? ' on' : '')}
           aria-pressed={mix.recording}
@@ -227,6 +229,7 @@ export function TopBar() {
         <LiveBar />
         <HotSource />
         <MasterMeter />
+        </div>
       </div>
       {set.beatCounter && <BeatCounter />}
       {/* The right half: the busy line takes what is left beside the bar counter, which stays centred. */}
@@ -254,8 +257,11 @@ export function TopBar() {
                 : 'Version ' + up.version + (up.status === 'downloading' ? ' · ' + Math.round((up.progress ?? 0) * 100) + '%' : '')}
             </button>
           )}
-          <ClockAndSet />
-          <NotesButton />
+          <div className="tb-zone tb-set">
+            <ClockAndSet />
+            <NotesButton />
+          </div>
+          <div className="tb-zone tb-app">
           <div className="tb-mode" role="radiogroup" aria-label="Interface">
             <button
               role="radio"
@@ -294,6 +300,7 @@ export function TopBar() {
               <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
             </svg>
           </button>
+          </div>
         </div>
       </div>
       <SetWidget />

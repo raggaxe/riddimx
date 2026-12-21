@@ -181,6 +181,7 @@
 }
 .ui-navtabs button.now {
   background: var(--ui-nav);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
   color: var(--ui-nav-ink);
 }
 /* Sub: a well with keys; the picked one takes the on look. */
@@ -333,7 +334,7 @@
   width: 4px;
   height: 120px;
   overflow: hidden;
-  background: linear-gradient(to top, var(--ui-ok) 0 62%, var(--p-accent) 62% 86%, var(--ui-fire) 86% 100%);
+  background: linear-gradient(to top, var(--ui-ok) 0 62%, var(--p-accent) 62% 86%, var(--ui-fire) 86% 100%); /* meter zones */
 }
 .ui-meter-cover {
   position: absolute;
@@ -606,4 +607,8 @@
   .ui-kit-list-head > :nth-child(5) {
     display: none;
   }
+}
+
+.ui-kit-fam {
+  display: contents;
 }

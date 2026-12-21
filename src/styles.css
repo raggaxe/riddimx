@@ -13209,7 +13209,7 @@ button.ru-ear:disabled {
   height: 100%;
   padding: 0 6px;
   border: 1px solid #0b0a08;
-  border-radius: 0;
+  border-radius: 6px;
   background: linear-gradient(180deg, #34312b 0%, #27241f 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
@@ -14461,7 +14461,7 @@ button.ru-ear:disabled {
   height: 22px;
   padding: 0 7px;
   border: 1px solid #0b0a08;
-  border-radius: 0;
+  border-radius: 6px;
   background: linear-gradient(180deg, #34312b 0%, #27241f 100%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
@@ -14492,14 +14492,6 @@ button.ru-ear:disabled {
   cursor: default;
 }
 
-.deck.dv2 .dk-fx-dub.on,
-.deck.dv2 .dk-fx-throw.on {
-  color: #0a0907;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hot) 90%, #fff) 0%, var(--hot) 100%);
-  box-shadow:
-    
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
 
 /* Master bus sections (isolator, sound system) carry a MASTER tag; the mic reads as an input. */
 .mx-sec.bus {
@@ -14942,7 +14934,7 @@ textarea {
 .pc .pc-key.on,
 .deck.dv2 .dk-transport .btn.play.on,
 .deck.dv2 .dk-transport .btn.sync.on {
-  background: color-mix(in srgb, var(--accent, #f2c230) 22%, #1f1c17);
+  background: color-mix(in srgb, var(--accent, var(--fam)) 22%, #1f1c17);
 }
 
 .rec.on,
@@ -14954,7 +14946,7 @@ textarea {
 .library .lib-lists .lib-list.active,
 .sp > .side-nav .side-item[aria-pressed='true'],
 .side-nav .side-item.active {
-  background: color-mix(in srgb, var(--accent, #f2c230) 16%, #1a1712);
+  background: color-mix(in srgb, var(--accent, var(--fam)) 16%, #1a1712);
 }
 
 /* The FX strip: framed like every other section, not in the deck colour. */
@@ -14983,7 +14975,7 @@ textarea {
 
 .sub-tabs button.on {
   border-bottom-color: transparent;
-  background: color-mix(in srgb, var(--accent, #f2c230) 16%, #1a1712);
+  background: color-mix(in srgb, var(--accent, var(--fam)) 16%, #1a1712);
 }
 
 /* Drops, last column: the whole column scrolls, and only once it is full. */
@@ -15334,7 +15326,7 @@ textarea {
 }
 
 .deck .pad.hc5.set {
-  --tint: #f2c230;
+  --tint: var(--fam);
 }
 
 .deck .pad.hc6.set {
@@ -15721,7 +15713,7 @@ textarea {
 
 .cp-sound.k-siren {
   background: #241f0f;
-  color: #f2c230;
+  color: var(--fam);
 }
 
 .cp-sound.k-fx {
@@ -15787,7 +15779,7 @@ textarea {
 
 .cp-drop {
   background: #1f1b10;
-  color: #f2c230;
+  color: var(--fam);
   font-size: 15px !important;
   letter-spacing: 0.14em;
 }
@@ -16630,7 +16622,7 @@ textarea {
 
 /* Pads: the colour of their kind as a fine edge and tint; playing = glow. */
 .mixer .cp-sound {
-  --k: #f2c230;
+  --k: var(--fam);
   background: linear-gradient(180deg, color-mix(in srgb, var(--k) 14%, #1d1b17), color-mix(in srgb, var(--k) 8%, #151410));
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--k) 45%, transparent),
@@ -17654,7 +17646,7 @@ textarea {
 .app .topbar .tb-mode button {
   height: 22px;
   border: 1px solid transparent;
-  border-radius: 0;
+  border-radius: 6px;
   background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
   font-size: 9px;
@@ -17991,14 +17983,14 @@ textarea {
 
 /* ═════════ Active colour: yellow (tried green, ice white, purple, orange and blue; yellow stays) ═════════ */
 :root {
-  --on-c: #f2c230;
-  --on-hi: #f7d35f;
+  --on-c: var(--fam);
+  --on-hi: color-mix(in srgb, var(--fam) 80%, #ffffff);
   --on-ink: #1a1c1e;
   /* A function that is on or picked (tabs alone stay solid yellow): see "Navigation tab vs function". */
-  --sel-bg: color-mix(in srgb, #f2c230 16%, #1d1a15);
-  --sel-ring: inset 0 0 0 1px color-mix(in srgb, #f2c230 42%, transparent);
-  --sel-ink: #f7d35f;
-  --sel-sub: #c4a74e;
+  --sel-bg: color-mix(in srgb, var(--fam) 16%, #1d1a15);
+  --sel-ring: inset 0 0 0 1px color-mix(in srgb, var(--fam) 42%, transparent);
+  --sel-ink: color-mix(in srgb, var(--fam) 80%, #ffffff);
+  --sel-sub: color-mix(in srgb, var(--fam) 65%, #958c7a);
   /* Isolator KILL while on: the two ends of its pulse. */
   --kill-hot: #e0454a;
   --kill-low: #a92c32;
@@ -18039,7 +18031,7 @@ textarea {
 .app .set-widget button.on,
 .app .tab.active,
 .app .nt-tabs button.on {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 194, 48, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px color-mix(in srgb, var(--fam) 35%, transparent);
 }
 
 /* ═════════ Rounded keys (replaces the square-corner rule for controls) ═════════
@@ -18171,7 +18163,7 @@ textarea {
 }
 .app .mixer .mx-tr-quant.on {
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 194, 48, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px color-mix(in srgb, var(--fam) 35%, transparent);
   color: var(--on-ink);
 }
 .app .mixer .mx-xrow-side {
@@ -18787,7 +18779,7 @@ textarea {
 .app .cp-auxcol .cp-seg button {
   height: 20px;
   padding: 0 2px;
-  font-size: 8px;
+  font-size: 9px;
 }
 .app .cp-auxknobs2 {
   display: flex;
@@ -18803,12 +18795,12 @@ textarea {
   height: 22px;
 }
 .app .cp-auxknobs2 .knob span {
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0;
 }
 .app .cp-auxcol .cp-b {
   height: 20px;
-  font-size: 8px;
+  font-size: 9px;
 }
 
 /* AUX strip: four-letter-ish effect chips in their own row, knobs under them. */
@@ -18906,7 +18898,7 @@ textarea {
   overflow: hidden;
   text-overflow: clip;
   max-width: 100%;
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0;
 }
 
@@ -19118,7 +19110,7 @@ textarea {
 .app .dr button.now,
 .app .dr button.on {
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 194, 48, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px color-mix(in srgb, var(--fam) 30%, transparent);
   color: var(--on-ink);
 }
 
@@ -19221,7 +19213,7 @@ textarea {
   height: 32px;
   border-radius: 6px;
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px rgba(242, 194, 48, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px color-mix(in srgb, var(--fam) 30%, transparent);
   color: var(--on-ink);
   font-size: 10px;
   letter-spacing: 0.12em;
@@ -19431,7 +19423,7 @@ textarea {
 }
 .app .sampler .sample.playing {
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px rgba(242, 194, 48, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 12px color-mix(in srgb, var(--fam) 35%, transparent);
 }
 .app .sampler .sample.playing * {
   color: var(--on-ink) !important;
@@ -19620,7 +19612,7 @@ textarea {
 }
 .app .bottom .echo-panel button.on {
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 194, 48, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px color-mix(in srgb, var(--fam) 30%, transparent);
   color: var(--on-ink);
 }
 .app .bottom .echo-panel .knob-dial {
@@ -19909,8 +19901,8 @@ textarea {
 
 .lv-btn.on,
 .lv-chip.on {
-  background: #f2c230;
-  border-color: #f2c230;
+  background: var(--fam);
+  border-color: var(--fam);
   color: #1a1608;
 }
 
@@ -19929,8 +19921,8 @@ textarea {
 
 .lv-chip.held {
   background: #3a2a0c;
-  border-color: #f2c230;
-  color: #f2c230;
+  border-color: var(--fam);
+  color: var(--fam);
 }
 
 .lv-stop {
@@ -20060,8 +20052,8 @@ textarea {
 }
 
 .gp-key.on {
-  background: #f2c230;
-  border-color: #f2c230;
+  background: var(--fam);
+  border-color: var(--fam);
   color: #1a1608;
 }
 
@@ -20239,8 +20231,8 @@ button.lv-chip {
 }
 
 .ph-where button.on {
-  background: #f2c230;
-  border-color: #f2c230;
+  background: var(--fam);
+  border-color: var(--fam);
   color: #1a1608;
 }
 
@@ -20290,7 +20282,7 @@ button.lv-chip {
 }
 .app .bottom .plg2-head > b i.on {
   background: var(--on-c);
-  box-shadow: 0 0 6px rgba(242, 194, 48, 0.7);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--fam) 70%, transparent);
 }
 .app .bottom .plg2-pick-now,
 .app .bottom .plg2-pick-list button,
@@ -20314,7 +20306,7 @@ button.lv-chip {
 .app .bottom .plg2-pick-list button.on,
 .app .bottom .plg2-key.on {
   background: linear-gradient(180deg, var(--on-hi) 0%, var(--on-c) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px rgba(242, 194, 48, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 0 10px color-mix(in srgb, var(--fam) 30%, transparent);
   color: var(--on-ink);
 }
 .app .bottom .plg2-pick-now,
@@ -20543,7 +20535,7 @@ button.lv-chip {
   width: 42px;
   height: 20px;
   padding: 0;
-  font-size: 8px;
+  font-size: 9px;
 }
 .app .bottom .plg2-row.stems.off .plg2-stem .knob {
   opacity: 0.4;
@@ -20602,7 +20594,7 @@ button.lv-chip {
 .app .bottom .plg2-riddim .plg2-key {
   height: 20px;
   padding: 0;
-  font-size: 8px;
+  font-size: 9px;
   letter-spacing: 0;
   overflow: hidden;
   text-overflow: clip;
@@ -20713,7 +20705,7 @@ button.lv-chip {
 }
 .app .mixer .cp-both i {
   font-style: normal;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 800;
   width: 14px;
   height: 14px;
@@ -20857,7 +20849,7 @@ button.lv-chip {
 }
 .toast.error::before { background: var(--err); }
 .toast.warn::before { background: #f2a33a; }
-.toast.update::before { background: var(--on-c, #f2c230); }
+.toast.update::before { background: var(--on-c, var(--fam)); }
 .toast-top {
   display: flex;
   align-items: flex-start;
@@ -20909,7 +20901,7 @@ button.lv-chip {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--on-c, #f2c230);
+  color: var(--on-c, var(--fam));
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -20951,7 +20943,7 @@ button.lv-chip {
 }
 .toast-btn.primary {
   border-color: transparent;
-  background: linear-gradient(180deg, #f7d35f, #f2c230);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
   color: #1a1c1e;
 }
 
@@ -21108,7 +21100,7 @@ button.lv-chip {
 .dl-progress i {
   position: absolute;
   inset: 0 auto 0 0;
-  background: linear-gradient(#f2c230, #d9a91c);
+  background: linear-gradient(var(--fam), #d9a91c);
   transition: width 150ms linear;
 }
 .dl-progress {
@@ -21659,8 +21651,8 @@ button.lv-chip {
   cursor: default;
 }
 .desk-key.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 @media (hover: hover) {
@@ -21724,7 +21716,7 @@ button.lv-chip {
 }
 .plg2-state.on i {
   background: var(--on-c);
-  box-shadow: 0 0 6px rgba(242, 194, 48, 0.8);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--fam) 80%, transparent);
 }
 /* SCENES and AI DUB: two titled groups, each under its own seam. */
 .app .bottom .desk .plg2-group {
@@ -21893,8 +21885,8 @@ button.lv-chip {
   scale: 0.96;
 }
 .mx-isocol .mx-kill.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 .mx-isoband.killed .knob {
@@ -22355,13 +22347,13 @@ button.lv-chip {
   scale: 0.96;
 }
 .mx-autorow .mx-autocap.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 .mx-autorow .mx-autocap.part {
-  border-color: #f2c230;
-  color: #f2c230;
+  border-color: var(--fam);
+  color: var(--fam);
 }
 .app .mixer .mx-out-left .mx-autorow {
   gap: 3px;
@@ -22465,7 +22457,7 @@ button.lv-chip {
 }
 .mx-lufs small {
   color: #8f8776;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -22486,7 +22478,7 @@ button.lv-chip {
 }
 .mx-grrow span {
   color: #8f8776;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
@@ -22577,7 +22569,7 @@ button.lv-chip {
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
 }
 .app .mixer .mx-out-left .mx-autorow .mx-dyn-btn.on .mx-gr:not(.off) {
-  background: #f2c230;
+  background: var(--fam);
   box-shadow: 0 0 calc(3px + var(--gr, 0.4) * 6px) rgba(242, 194, 48, calc(0.35 + var(--gr, 0.4) * 0.5));
 }
 /* AUTO's own LED (drawn, as it has no light element): on, part-on or off. */
@@ -22590,8 +22582,8 @@ button.lv-chip {
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
 }
 .app .mixer .mx-out-left .mx-autorow .mx-autocap.on::before {
-  background: #f2c230;
-  box-shadow: 0 0 7px rgba(242, 194, 48, 0.75);
+  background: var(--fam);
+  box-shadow: 0 0 7px color-mix(in srgb, var(--fam) 75%, transparent);
 }
 .app .mixer .mx-out-left .mx-autorow .mx-autocap.part::before {
   background: #8a6a2c;
@@ -22704,12 +22696,12 @@ button.lv-chip {
   scale: 0.96;
 }
 .dk-fx-gear.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 .app .mixer .cp-dub .cp-engine-key.on {
-  background: linear-gradient(#f7d35f, #f2c230);
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
   color: #1a1c1e;
 }
 .engine-body .cp-presets {
@@ -22724,13 +22716,13 @@ button.lv-chip {
   padding: 0 6px;
 }
 .engine-panel {
-  --on-c: #f2c230;
+  --on-c: var(--fam);
 }
 /* Lit keys inside an engine panel: the app's yellow (the panel sits outside the mixer's own rules). */
 .engine-panel .engine-body button.on,
 .engine-panel .engine-body button[aria-checked='true'] {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 /* Engine panels are widgets: dragged by the title bar, lifted while moving. */
@@ -22954,8 +22946,8 @@ body {
   scale: 0.96;
 }
 .md-pfl.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 /* Channel body: knobs with names, then the meter and the fader. */
@@ -23074,12 +23066,12 @@ body {
 .md-kill {
   height: 18px;
   padding: 0 6px;
-  border: 1px solid #4a3f22;
-  border-radius: 5px;
-  background: #221e15;
-  color: #e3c65a;
+  border: 1px solid #3a352d;
+  border-radius: 6px;
+  background: #1a1712;
+  color: var(--dim);
   font: inherit;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -23089,8 +23081,8 @@ body {
   scale: 0.96;
 }
 .md-kill.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 .md-lr {
@@ -23141,7 +23133,7 @@ body {
 }
 .md-lufs small {
   color: #9b927f;
-  font-size: 8.5px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.16em;
 }
@@ -23156,7 +23148,7 @@ body {
 }
 .md-lufs em {
   color: #8f8776;
-  font-size: 8.5px;
+  font-size: 9px;
   font-style: normal;
   letter-spacing: 0.06em;
 }
@@ -23191,10 +23183,10 @@ body {
   scale: 0.96;
 }
 .md-lufskey.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
-  box-shadow: 0 0 10px rgba(242, 194, 48, 0.3);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fam) 30%, transparent);
 }
 .md-gear {
   display: grid;
@@ -23209,11 +23201,11 @@ body {
   cursor: pointer;
 }
 .md-gear.lit {
-  color: #f2c230;
+  color: var(--fam);
 }
 .md-gear.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 
@@ -23532,8 +23524,8 @@ body {
 .app .mixer.centre-dub .cp-dub .cp-big > .cp-drop.on,
 .app .mixer.centre-dub .cp-dub .cp-big > .cp-fxb.on,
 .app .mixer.centre-dub .cp-dub .cp-sound.on {
-  background: linear-gradient(#f7d35f, #f2c230);
-  border-color: #f2c230;
+  background: linear-gradient(color-mix(in srgb, var(--fam) 80%, #ffffff), var(--fam));
+  border-color: var(--fam);
   color: #1a1c1e;
 }
 /* FIRE: the one red key. */
@@ -23628,6 +23620,8 @@ body {
 .md-lufskey.on:not(#x),
 .md-gear.on:not(#x),
 .dk-fx-gear.on:not(#x),
+.deck.dv2 .dk-fx-dub.on:not(#x),
+.deck.dv2 .dk-fx-throw.on:not(#x),
 .topbar .tb-gear.on:not(#x),
 .tb-notes-btn.on:not(#x),
 .tb-pop button.on:not(#x),
@@ -24107,9 +24101,9 @@ body {
     center / 100% 100% no-repeat;
 }
 .proc-dot.processing {
-  border: 2.5px solid rgba(242, 194, 48, 0.25);
-  border-top-color: #f2c230;
-  border-right-color: #f2c230;
+  border: 2.5px solid color-mix(in srgb, var(--fam) 25%, transparent);
+  border-top-color: var(--fam);
+  border-right-color: var(--fam);
   animation: proc-spin 0.9s linear infinite;
 }
 .proc-dot.queued {
@@ -24844,7 +24838,7 @@ body {
   letter-spacing: 0.05em;
 }
 .dro-fx .knob-ring {
-  --accent: #f2c230;
+  --accent: var(--fam);
 }
 .app .bottom .dro-fx .knob-cap {
   scale: 0.8; /* room for the lit arc round the cap */
@@ -25075,7 +25069,7 @@ body {
   min-height: 0;
 }
 .dbn.over {
-  outline: 1px dashed #f2c230;
+  outline: 1px dashed var(--fam);
   outline-offset: -2px;
 }
 .dbn-cols {
@@ -25109,7 +25103,7 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #f2c230;
+  background: var(--fam);
   color: #1b1608;
 }
 .col-mark svg {
@@ -25282,7 +25276,7 @@ body {
   color: #fff;
 }
 .app .dbn .dbn-fires .dp-key.over {
-  outline: 1px dashed #f2c230;
+  outline: 1px dashed var(--fam);
   outline-offset: 1px;
 }
 .dbn-fires .dp-key b {
@@ -25812,7 +25806,7 @@ body {
   color: #a8c9ae;
 }
 .dbn-list li.on .dbn-on {
-  color: #f7d35f;
+  color: color-mix(in srgb, var(--fam) 80%, #ffffff);
 }
 .dbn-list li.dbn-empty {
   display: block;
@@ -26027,7 +26021,7 @@ body {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: color-mix(in srgb, #f2c230 12%, #1d1a15);
+  background: color-mix(in srgb, var(--fam) 12%, #1d1a15);
   color: #d9b84e;
 }
 .dbn-flame svg {
@@ -26791,7 +26785,7 @@ body {
 /* ── Tape echo, after the mockup: big titles, machined knobs with a lit scale, THROW keys in their
    deck's neon, and the output as two ladders of lamps in a well. Only the bottom tab. ── */
 .app .bottom .echo-panel .echo-desk {
-  --accent: #f2c230;
+  --accent: var(--fam);
 }
 .app .bottom .echo-panel .echo-throwline.a {
   --accent: var(--a);
@@ -26826,7 +26820,7 @@ body {
   font-weight: 700;
 }
 .app .bottom .echo-panel .echo-desk .echo-time .knob > span {
-  color: #f2c230;
+  color: var(--fam);
 }
 .app .bottom .echo-panel .echo-desk .knob-cap {
   background:
@@ -26912,7 +26906,7 @@ body {
 .app .bottom .echo-panel .echo-desk button.on:not(.ru-throw):not(#x) {
   box-shadow:
     inset 0 0 0 1px #c9a02a,
-    0 0 9px rgba(242, 194, 48, 0.18);
+    0 0 9px color-mix(in srgb, var(--fam) 18%, transparent);
 }
 /* OUTPUT: LEVEL, then the ladders with their letters under them. */
 .app .bottom .echo-panel .echo-out .knob {
@@ -27372,7 +27366,7 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 .slb-list li.used {
-  background: color-mix(in srgb, #f2c230 5%, transparent);
+  background: color-mix(in srgb, var(--fam) 5%, transparent);
 }
 .slb-list li.slb-empty {
   display: block;
@@ -27824,8 +27818,8 @@ body {
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: color-mix(in srgb, #f2c230 12%, #1d1a15);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 32%, transparent);
+  background: color-mix(in srgb, var(--fam) 12%, #1d1a15);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 32%, transparent);
   color: #d9b84e;
 }
 .mr-badge svg {
@@ -28509,7 +28503,7 @@ body {
 }
 .app .cue-key.on:not(#x):not(#y) {
   border-color: #ffdb6e;
-  background: #f2c230;
+  background: var(--fam);
   box-shadow: none;
   color: #171204;
 }
@@ -28632,8 +28626,8 @@ body {
   top: 0;
   bottom: 0;
   box-sizing: border-box;
-  border-inline: 2px solid #f2c230;
-  background: rgba(242, 194, 48, 0.09);
+  border-inline: 2px solid var(--fam);
+  background: color-mix(in srgb, var(--fam) 9%, transparent);
   pointer-events: none;
 }
 .sed-tag {
@@ -28642,7 +28636,7 @@ body {
   left: 2px;
   padding: 1px 4px;
   border-radius: 3px;
-  background: #f2c230;
+  background: var(--fam);
   color: #17140f;
   font-size: 9px;
   font-style: normal;
@@ -28776,7 +28770,7 @@ body {
   border-left: 1px solid rgba(255, 255, 255, 0.09);
 }
 .app .sampler .sp-editor.over {
-  background: color-mix(in srgb, #f2c230 6%, transparent);
+  background: color-mix(in srgb, var(--fam) 6%, transparent);
 }
 .sp-head.sed-title em {
   min-width: 0;
@@ -28910,10 +28904,10 @@ body {
 }
 /* The pad that is open in the editor. */
 .app .sampler .sample.selected:not(.playing):not(#x) {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 70%, transparent);
 }
 .app .sampler .sample.selected.playing:not(#x) {
-  box-shadow: inset 0 0 0 2px #f2c230;
+  box-shadow: inset 0 0 0 2px var(--fam);
 }
 @media (max-width: 1365px) {
   .app .sampler .sp-pads {
@@ -29196,10 +29190,10 @@ body {
 /* The key whose settings are open below. */
 .app .mixer .cp-dubx .dx-block .dp-key.editing:not(#x):not(#y),
 .app .mixer .cp-dubx .dx-block .dx-big.editing:not(#x):not(#y) {
-  box-shadow: 0 0 0 2px #f2c230;
+  box-shadow: 0 0 0 2px var(--fam);
 }
 .app .mixer .cp-dubx .over {
-  outline: 1px dashed #f2c230;
+  outline: 1px dashed var(--fam);
   outline-offset: -3px;
 }
 .app .mixer .cp-dubx .dx-drop.waiting {
@@ -29207,14 +29201,14 @@ body {
 }
 @keyframes dx-wait {
   50% {
-    border-color: #f2c230;
-    color: #f7d35f;
+    border-color: var(--fam);
+    color: color-mix(in srgb, var(--fam) 80%, #ffffff);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .app .mixer .cp-dubx .dx-drop.waiting {
     animation: none;
-    border-color: #f2c230;
+    border-color: var(--fam);
   }
 }
 .app .mixer .cp-dubx .dx-pick {
@@ -29559,7 +29553,7 @@ body {
   height: 64px;
 }
 .app .bottom .dubfx .echo-panel .echo-desk .echo-time .knob > span {
-  color: #f2c230;
+  color: var(--fam);
 }
 .app .bottom .dubfx .dfx-knobs .knob-cap {
   background:
@@ -29579,11 +29573,11 @@ body {
   margin-left: -1px;
 }
 .app .bottom .dubfx .dfx-knobs .knob-ring .value {
-  stroke: #f2c230;
+  stroke: var(--fam);
   stroke-width: 1.5;
 }
 .app .bottom .dubfx .dfx-knobs .knob-ring .tick.lit {
-  fill: #f2c230;
+  fill: var(--fam);
 }
 /* THROW and its SEND, one line per deck. */
 .app .bottom .dubfx .echo-panel .echo-desk .echo-throws {
@@ -30539,8 +30533,8 @@ body {
   box-shadow: inset 0 0 0 1px #2f2a22;
 }
 .ai-pad.on {
-  background: color-mix(in srgb, #f2c230 7%, #0f0e0b);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c230 60%, transparent);
+  background: color-mix(in srgb, var(--fam) 7%, #0f0e0b);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 60%, transparent);
 }
 .ai-pad.taking {
   box-shadow: inset 0 0 0 1px #ff5a4e;
@@ -33361,6 +33355,1213 @@ body {
 .sm-tab .ic-tag,
 .side-item .ic-tag {
   gap: 5px;
+}
+
+/* ═════════ Design system pass (src/ui/tokens.css) ═════════
+   Every tab bar reads the same: caps with tracking, like the centre MIXER / DUB / JAM / MIC.
+   Actions are neutral keys (the accent is only for what is on), and a list that needs a deck says so. */
+.app .tabs .tab {
+  font-weight: 700;
+  letter-spacing: var(--ui-track);
+  text-transform: uppercase;
+}
+.app .lib-list.new {
+  color: var(--dim);
+}
+@media (hover: hover) and (pointer: fine) {
+  .app .lib-list.new:hover {
+    color: var(--text);
+  }
+}
+.app .lib-smart-hint {
+  margin: 0 0 var(--sp-2);
+  padding: 0 var(--sp-4);
+  color: var(--ui-faint);
+  font-size: var(--fs-1);
+}
+
+/* ═════════ Colour by function (direction B) ═════════
+   No more one yellow for everything. A key that is on takes the colour of its family, as a dark tint
+   with coloured text: MIX (mixer, master, stems, JAM, MIC, library) cyan, FX (Dub FX, echo, plug-ins,
+   drop FX) orange, DUB (DUB centre, Dub Box, sampler, drops, engine) green. Deck units keep their deck
+   colour, FIRE and KILL stay red. The old --on-c / --sel-* / --accent hooks all follow --fam, so every
+   existing "on" rule changes with it. Navigation tabs are a lighter neutral key, never a colour. */
+:root {
+  --fam-mix: #4fd1c5;
+  --fam-fx: #f08a3c;
+  --fam-dub: #5ccf7a;
+  --fam: var(--fam-mix);
+}
+.app .mixer.centre-dub,
+.app .dbn,
+.app .dbx-body,
+.app .sampler,
+.app .dro-cols,
+.app .engine-panel {
+  --fam: var(--fam-dub);
+}
+.app .dubfx,
+.app .echo-panel,
+.app .plg2,
+.app .dro-fx,
+.app .deck.dv2 > .dk-fx {
+  --fam: var(--fam-fx);
+}
+.app .mixer .cp-deckfx.a,
+.app .mixer .cp-deckfx:not(.b) {
+  --fam: var(--a);
+}
+.app .mixer .cp-deckfx.b {
+  --fam: var(--b);
+}
+:root,
+.app .mixer.centre-dub,
+.app .dbn,
+.app .dbx-body,
+.app .sampler,
+.app .dro-cols,
+.app .engine-panel,
+.app .dubfx,
+.app .echo-panel,
+.app .plg2,
+.app .dro-fx,
+.app .deck.dv2 > .dk-fx,
+.app .mixer .cp-deckfx.a,
+.app .mixer .cp-deckfx:not(.b),
+.app .mixer .cp-deckfx.b {
+  --on-c: color-mix(in srgb, var(--fam) 22%, #1f1c17);
+  --on-hi: color-mix(in srgb, var(--fam) 32%, #2a261f);
+  --on-ink: color-mix(in srgb, var(--fam) 88%, #ffffff);
+  --accent: var(--fam);
+  --sel-bg: color-mix(in srgb, var(--fam) 16%, #1d1a15);
+  --sel-ring: inset 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent);
+  --sel-ink: color-mix(in srgb, var(--fam) 88%, #ffffff);
+  --sel-sub: color-mix(in srgb, var(--fam) 65%, #958c7a);
+}
+/* Knob areas that had their own cream or gold ring follow the family too. */
+.app .mf .knob,
+.app .ru-master .knob,
+.app .ru-row .knob,
+.app .dr-knobs .knob,
+.app .dro-fx .knob-ring,
+.app .bottom .echo-panel .echo-desk {
+  --accent: var(--fam);
+}
+
+/* Navigation tabs (centre MIXER / DUB / JAM / MIC and the bottom pages): where you are is a lighter key. */
+.app .ctr-tabs button.on:not(#x),
+.app .tabs .tab.active:not(#x) {
+  background: linear-gradient(180deg, #4a453b 0%, #3a362e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #fffaf0;
+}
+.app .ctr-tabs button.on:not(#x) svg,
+.app .tabs .tab.active:not(#x) svg {
+  color: inherit;
+}
+
+/* Knobs readable at night and on a small screen: a visible track, a full-strength value arc, a white
+   pointer, the label always 6 px under the dial and never smaller than 24 px. */
+.app .knob-ring .track {
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-width: 2.6;
+}
+/* Mixer centre knobs (channel EQ, isolator): the biggest size of the scale. */
+.app .mixer.centre-mixer .md .md-krow .knob-dial:not(#x),
+.app .mixer.centre-mixer .md .md-isorow .knob-dial:not(#x) {
+  width: 34px;
+  height: 34px;
+}
+/* Narrow windows (1280): the channel knobs give back a little room so labels and KILL keep theirs. */
+@media (max-width: 1360px) {
+  .app .mixer.centre-mixer .md .md-krow .knob-dial:not(#x) {
+    width: 30px;
+    height: 30px;
+  }
+  .app .mixer.centre-mixer .md .md-isorow .knob-dial:not(#x) {
+    width: 28px;
+    height: 28px;
+  }
+}
+.app .knob-ring .value {
+  stroke: var(--accent, var(--fam));
+  stroke-width: 2.6;
+  opacity: 1;
+}
+.app .knob-ring .tick.lit {
+  fill: var(--accent, var(--fam));
+}
+.app .knob-cap i {
+  width: 2.5px;
+  margin-left: -1.25px;
+  background: #ffffff;
+}
+.app .knob:not(#x) {
+  gap: 6px;
+}
+.app .knob:not(#x) > span:not(.readout):not(.reading) {
+  color: #c9c1b0;
+  font-weight: 700;
+}
+.app .knob-dial:not(#x) {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+/* Top bar in three zones: SHOW (REC, PANIC, MIC, level), the bar counter, SET (clock, notes), APP (mode, gear). */
+.app .topbar .tb-zone,
+.app .topbar .beat-count {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 3px;
+  border-radius: 9px;
+  background: #13110e;
+  box-shadow: inset 0 0 0 1px #26221c;
+}
+.app .topbar .top-actions {
+  gap: var(--sp-4);
+}
+
+/* MIXER page: DECK A · MASTER · DECK B read as three channels.
+   The decks carry a soft wash of their colour; the master is the raised, lighter console between them.
+   Faders say whose they are: deck caps carry the deck colour, the master cap is cream, and the
+   crossfader runs from red to blue with a bigger cap of its own. */
+.app .mixer.centre-mixer .md .md-deck {
+  border-radius: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--dc) 9%, transparent) 0%, color-mix(in srgb, var(--dc) 3%, transparent) 60%, transparent 100%);
+}
+.app .mixer.centre-mixer .md .md-master {
+  border-color: #403a30;
+  background: linear-gradient(180deg, #26231d 0%, #1d1b17 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.app .mixer.centre-mixer .md .md-master .md-head {
+  border-bottom-color: #403a30;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent);
+}
+.app .mixer.centre-mixer .md .md-master .md-head b {
+  color: #fffaf0;
+}
+.app .mixer.centre-mixer .md .md-deck .vfader::-webkit-slider-thumb {
+  border-color: color-mix(in srgb, var(--dc) 55%, #4d4840);
+  background: linear-gradient(to bottom, #3b3833 0 40%, var(--dc) 40% 60%, #2a2824 60% 100%);
+}
+.app .mixer.centre-mixer .md .md-fader.master .vfader::-webkit-slider-thumb {
+  width: 32px;
+  margin-left: -14px;
+  border-color: #8f877a;
+  background: linear-gradient(to bottom, #e9e2d3 0 42%, #1a1814 42% 58%, #cfc7b6 58% 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.app .mixer.centre-mixer .mx-bottom .xfader {
+  border: 1px solid #332e26;
+  border-radius: 8px;
+  background: #0f0e0b;
+}
+.app .mixer.centre-mixer .mx-bottom .xfader input::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--a) 55%, #050504) 0%, #050504 42% 58%, color-mix(in srgb, var(--b) 55%, #050504) 100%);
+}
+.app .mixer.centre-mixer .mx-bottom .xfader input::-webkit-slider-thumb {
+  width: 26px;
+  background:
+    linear-gradient(to right, transparent 0 44%, #1a1814 44% 56%, transparent 56%),
+    linear-gradient(180deg, #f3eee4 0%, #d6cebd 100%);
+  box-shadow:
+    0 0 0 1px #0b0a08,
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 3px 8px rgba(0, 0, 0, 0.7);
+}
+
+/* DUB settings card: no olive frame. Like the decks on the MIXER page, the card carries a soft wash of the
+   colour of the tab that is open (FIRE red, DROP neutral, DUB green) and a quiet neutral edge. */
+.app .mixer .cp-dubx .dx-set.fire,
+.app .mixer .cp-dubx .dx-set.drop,
+.app .mixer .cp-dubx .dx-set.dub {
+  --set-c: var(--fire, #e5484d);
+  border-color: #2e2a22;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--set-c) 12%, transparent) 0%, color-mix(in srgb, var(--set-c) 4%, transparent) 45%, transparent 75%),
+    linear-gradient(180deg, #1d1b17 0%, #171512 100%);
+}
+.app .mixer .cp-dubx .dx-set.drop {
+  --set-c: #b9b09d;
+}
+.app .mixer .cp-dubx .dx-set.dub {
+  --set-c: var(--fam-dub);
+}
+
+/* Switches: a choice between two or three modes (HOLD/LATCH, KEEP/CUT, TAIL/FAST, …) is a recessed track
+   with a raised thumb on the option in use. Presets (Classic, Dry, Space…) and pages stay separate keys,
+   so a switch never reads as a row of buttons. */
+.app .dx-seg:not(#x),
+.app .ai-seg:not(#x),
+.app .dbn-seg:not(#x),
+.app .je-seg:not(#x),
+.app .cp-seg:not(#x),
+.app .seg.echo-mode:not(#x),
+.app .dm-sync:not(#x),
+.app .ph-where:not(#x) {
+  display: inline-flex;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid #2a261f;
+  border-radius: 8px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.app :is(.dx-seg, .ai-seg, .dbn-seg, .je-seg, .cp-seg, .seg.echo-mode, .dm-sync, .ph-where) > button:not(#x) {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #8f877a;
+}
+.app :is(.dx-seg, .ai-seg, .dbn-seg, .je-seg, .cp-seg, .seg.echo-mode, .dm-sync, .ph-where) > button:is(.on, .active, [aria-checked='true'], [aria-pressed='true']):not(#x):not(#y) {
+  background: linear-gradient(180deg, #46413a 0%, #34302a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.7);
+  color: var(--sel-ink, #fffaf0);
+}
+/* In the DUB card the rows are tight: the track takes the key's height, its thumb gets a little shorter. */
+.app .mixer .cp-dubx .dx-seg:not(#x) {
+  padding: 1px;
+}
+.app .mixer .cp-dubx .dx-seg > button:not(#x) {
+  height: 16px;
+  min-height: 0;
+}
+
+/* DUB, JAM and MIC pages: the MASTER strip on the right is the same raised console as on the MIXER page,
+   with its name in white and the cream master cap, so it never melts into the page beside it. */
+.app .mixer:not(.centre-mixer) .mx-master .mx-out:not(#x) {
+  border: 1px solid #403a30;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #26231d 0%, #1d1b17 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 6px 16px rgba(0, 0, 0, 0.55);
+}
+.app .mixer:not(.centre-mixer) .mx-master .mx-brand:not(#x) {
+  padding-bottom: 4px;
+  border-bottom: 1px solid #403a30;
+  color: #fffaf0;
+  font-weight: 800;
+}
+.app .mixer:not(.centre-mixer) .mx-master .master-fader::-webkit-slider-thumb {
+  border-color: #8f877a;
+  background: linear-gradient(to bottom, #e9e2d3 0 42%, #1a1814 42% 58%, #cfc7b6 58% 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+/* JAM › MIX: the channel faders read like the MIXER's — the same scale marks on both sides and a cap with a
+   line in the MIX colour, so DRUMS / INSTR / AUDIO IN / MIC stand out from the knobs around them. */
+.app .mixer .md.jm-desk .md-fader .vfader::-webkit-slider-thumb {
+  border-color: color-mix(in srgb, var(--fam-mix) 50%, #4d4840);
+  background: linear-gradient(to bottom, #44403a 0 40%, var(--fam-mix) 40% 60%, #2e2b26 60% 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.app .mixer .md.jm-desk .md-fader .vfader::-webkit-slider-runnable-track {
+  background: #050504;
+}
+/* The marks take their room from the gaps, so the AUX labels beside the knobs stay whole. */
+.app .mixer .md.jm-desk .md-fader:not(#x) {
+  gap: 0;
+}
+.app .mixer .md.jm-desk .md-fader > .meter:not(#x) {
+  margin-right: 1px;
+}
+@media (max-width: 1360px) {
+  .app .mixer .md.jm-desk .md-krow:not(#x) {
+    gap: 2px;
+  }
+  .app .mixer .md.jm-desk .md-krow .knob-dial:not(#x) {
+    width: 24px;
+    height: 24px;
+  }
+  .app .mixer .md.jm-desk .md-klabel:not(#x) {
+    letter-spacing: 0.02em;
+    flex-shrink: 0;
+    overflow: visible;
+  }
+}
+
+/* MIC › TALK: the cream key looked "on" while the mic was closed. Closed is now a big neutral key like the
+   others; ON AIR is the lit one — MIX tint, a stronger ring and the red on-air dot glowing. */
+.app .mixer .mic-desk .mic-talk:not(#x) {
+  border: 1px solid #3a352d;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #2b2823 0%, #1f1d19 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 6px rgba(0, 0, 0, 0.5);
+  color: #c9c1b0;
+}
+.app .mixer .mic-desk .mic-talk.on:not(#x):not(#y) {
+  border-color: color-mix(in srgb, var(--fam-mix) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fam-mix) 30%, #1f1c17) 0%, color-mix(in srgb, var(--fam-mix) 16%, #1a1712) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 14px color-mix(in srgb, var(--fam-mix) 35%, transparent);
+  color: color-mix(in srgb, var(--fam-mix) 88%, #ffffff);
+}
+.app .mixer .mic-desk .mic-talk.err:not(.on):not(#x) {
+  border-color: var(--err);
+}
+
+/* MIC page: one level of frame only — the two panels (voice, effects). Inside them no lines: the parts are
+   set apart by space, and the signal meter is a dark well without an edge. */
+.app .mixer .mic-desk .mic-head:not(#x),
+.app .mixer .mic-desk .mic-block:not(#x) {
+  border-top: 0;
+  border-bottom: 0;
+}
+.app .mixer .mic-desk .mic-live-side:not(#x) {
+  border-left: 0;
+}
+.app .mixer .mic-desk .mic-signal:not(#x) {
+  border: 0;
+  border-radius: 6px;
+  background: #0d0c0a;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* ON AIR is red, like every on-air light: a red gradient key with the glow, so a live mic is never missed. */
+.app .mixer .mic-desk .mic-talk.on:not(#x):not(#y) {
+  border-color: #e5484d;
+  background: linear-gradient(180deg, #b8343a 0%, #7a1f24 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 16px rgba(229, 72, 77, 0.45);
+  color: #fff4f2;
+}
+.app .mixer .mic-desk .mic-talk.on i:not(#x) {
+  background: #fff4f2;
+  box-shadow: 0 0 6px #ffd0cc;
+}
+.app .mixer .mic-desk .mic-talk.on.speaking:not(#x):not(#y) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 22px rgba(255, 90, 94, 0.8);
+}
+
+/* DUB page: DUB PERFORMANCE sits on the page itself, no frame around it; the room of the frame goes to the
+   keys and pads. */
+.app .mixer .cp-dubx .dx-box.dx-top:not(#x) {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+/* The settings card breathes a little more inside its frame. */
+.app .mixer .cp-dubx .dx-set .dx-tabcol:not(#x) {
+  padding: 8px 6px 8px 8px;
+}
+.app .mixer .cp-dubx .dx-set .dx-content:not(#x) {
+  padding: 8px 10px 8px 8px;
+}
+
+/* DUB page: the settings card grows down to the MASTER panel's bottom edge, and the hairline above the
+   crossfader row goes (the card's own edge already closes the page). */
+.app .mixer.centre-dub .ctr-page:not(#x) {
+  padding-bottom: 0;
+}
+.app .mixer.centre-dub .cp-dubx:not(#x) {
+  height: 100%;
+  padding-bottom: 0;
+  grid-template-rows: minmax(0, 1.42fr) minmax(0, 1fr);
+}
+.app .mixer:not(.centre-mixer) .mx-bottom:not(#x) {
+  border-top: 0;
+}
+
+/* DUB settings card: the wash runs through the reggae colours — green, gold, red — soft enough that the
+   knobs and keys on top keep their contrast. */
+.app .mixer .cp-dubx .dx-set.dub:not(#x) {
+  background:
+    linear-gradient(120deg, rgba(46, 184, 92, 0.26) 0%, rgba(245, 196, 40, 0.17) 48%, rgba(232, 60, 66, 0.2) 92%),
+    linear-gradient(180deg, #1d1b17 0%, #171512 100%);
+}
+
+/* Deck pad modes (CUE / LOOP / STEMS / RIDDIM) read like the JAM page tabs: one recessed track, the open
+   mode a raised key with the deck colour as ink, the others quiet. A tab that holds something (cues set,
+   loop on, stem cut) keeps its small light. */
+.app .deck.dv2 .pad-modes:not(#x) {
+  gap: 0;
+  margin-bottom: 4px;
+  height: 28px;
+  min-height: 28px;
+  padding: 2px;
+  border: 1px solid #2a261f;
+  border-radius: 8px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.app .deck.dv2 .pad-modes .pad-mode-btn:not(#x) {
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: #8f877a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+@media (hover: hover) {
+  .app .deck.dv2 .pad-modes .pad-mode-btn:not(.now):not(:disabled):hover:not(#x) {
+    background: none;
+    color: #cfc8b8;
+  }
+}
+.app .deck.dv2 .pad-modes .pad-mode-btn.now:not(#x) {
+  background: linear-gradient(180deg, #46413a 0%, #34302a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.7);
+  color: var(--accent);
+}
+.app .deck.dv2 .pad-modes .pad-mode-btn:disabled:not(#x) {
+  opacity: 0.5;
+}
+/* The pad-mode track is 28px plus 4px of air under it; the deck grid gives its row that height. */
+.app .deck.dv2 .dk-body:not(#x) {
+  --tab-h: 32px;
+}
+
+/* Tempo fader strip: a recessed well like the mode-switch track, not a bright outlined box. It still
+   reads as its own strip (so it isn't taken for the volume fader), without standing out of the deck. */
+.app .deck.dv2 .pc-fader:not(#x)::before {
+  border-color: #2a261f;
+  background: linear-gradient(180deg, #14130f 0%, #0d0c0a 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+/* MIC effects: the knob rule like LEVEL and DUCK beside them (34 px, 30 px in a narrow window, label
+   6 px below), two to a row; the seventh sits centred on the last row. */
+.app .mixer .mic-fx:not(#x) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: space-evenly;
+  justify-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+  padding: 8px 10px;
+}
+.app .mixer .mic-fx .knob:not(#x) {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.app .mixer .mic-fx .knob:last-child:not(#x) {
+  grid-column: 1 / -1;
+}
+.app .mixer .mic-fx .knob-dial:not(#x) {
+  width: 34px;
+  height: 34px;
+}
+@media (max-width: 1360px) {
+  .app .mixer .mic-fx:not(#x) {
+    column-gap: 4px;
+    padding: 8px 6px;
+  }
+  .app .mixer .mic-fx .knob > span:not(#x) {
+    letter-spacing: 0.02em;
+  }
+  .app .mixer .mic-fx .knob-dial:not(#x) {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* MIC page: the two blocks (mic, effects) sit straight on the centre page — no box around either. */
+.app .mixer .mic-main:not(#x):not(#y),
+.app .mixer .mic-fx:not(#x):not(#y) {
+  border: 0;
+  background: none;
+  padding: 0;
+}
+/* Left edge of the MIC page on the same line as SMOOTH below it. */
+.app .mixer .mic-desk:not(#x) {
+  padding-left: 4px;
+}
+
+/* DUB settings card: CUE / +M under the FIRE · DROP · DUB tabs get room to breathe (the column widens
+   with them, the tabs above follow its width). */
+.app .mixer .cp-dubx .dx-tabcol .cue-pair:not(#x) {
+  gap: 4px;
+}
+.app .mixer .cp-dubx .dx-tabcol .cue-key:not(#x) {
+  gap: 4px;
+  padding: 0 6px;
+  letter-spacing: 0.04em;
+}
+.app .mixer .cp-dubx .dx-tabcol .cue-plus:not(#x) {
+  width: 26px;
+}
+.app .mixer .cp-dubx .dx-set .dx-tabcol:not(#x):not(#y) {
+  width: 92px;
+}
+
+/* DUB settings card over the reggae wash: one "on" look, opaque so the wash never muddies it.
+   - FIRE / DROP / DUB (a page tab): the lighter neutral nav key, like every navigation tab.
+   - Preset (Classic, Dry…) and switch thumbs (HOLD, KEEP, TAIL): the raised neutral key with the
+     family colour as ink — the preset keeps its own edge so it still reads as a loose key.
+   - CUE off: a neutral key; it only takes colour when it is on. */
+.app .mixer .cp-dubx .dx-set .dx-tabs button.current:not(#x):not(#y) {
+  border-color: transparent;
+  background: var(--ui-nav, linear-gradient(180deg, #4a453b, #3a362e));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: var(--ui-nav-ink, #fffaf0);
+}
+.app .mixer .cp-dubx .dx-set .dx-presets .dx-key.on:not(#x):not(#y) {
+  border-color: #4d473d;
+  background: linear-gradient(180deg, #46413a 0%, #34302a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.6);
+  color: var(--sel-ink);
+}
+.app .mixer .cp-dubx .dx-set .dx-seg .dx-key.on:not(#x):not(#y) {
+  border-color: transparent;
+}
+.app .mixer .cp-dubx .dx-set .cue-key:not([aria-pressed='true']):not(#x):not(#y) {
+  border-color: transparent;
+  color: #cfc8b8;
+}
+
+/* DUB settings card: the knob block keeps the standard air — 6 px between presets, knobs and switches,
+   plus room for the tick ring, which reaches 4 px past the dial. The card takes the height it needs
+   and DUB PERFORMANCE above takes the rest. */
+.app .mixer.centre-dub .cp-dubx:not(#x):not(#y) {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.app .mixer .cp-dubx .dx-set .dx-content:not(#x) {
+  gap: 6px;
+}
+.app .mixer .cp-dubx .dx-set .dx-knobs:not(#x) {
+  padding-top: 4px;
+}
+
+/* DUB page content starts right at the top, on the same line as the MASTER strip. */
+.app .mixer.centre-dub .ctr-page:not(#x):not(#y),
+.app .mixer.centre-dub .cp-dubx:not(#x):not(#y):not(#z) {
+  padding-top: 0;
+}
+
+/* ═════════ Deck: LOAD from the library, beside the eject ═════════ */
+.app .deck.dv2 .dk-load {
+  position: relative;
+  flex: none;
+}
+.app .deck.dv2 .dk-load-key {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #cfc8b8;
+  cursor: pointer;
+}
+.app .deck.dv2 .dk-load-key:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.app .deck.dv2 .dk-load-key.on {
+  background: var(--sel-bg);
+  color: var(--sel-ink);
+}
+.app .deck.dv2 .dk-load-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(320px, 80vw);
+  max-height: min(360px, 60vh);
+  padding: 8px;
+  border: 1px solid #3a352d;
+  border-radius: 8px;
+  background: #1a1915;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+}
+.app .deck.dv2.deck-b .dk-load-pop {
+  left: auto;
+  right: 0;
+}
+.app .deck.dv2 .dk-load-pop input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #2a261f;
+  border-radius: 6px;
+  background: #0b0a08;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+.app .deck.dv2 .dk-load-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.app .deck.dv2 .dk-load-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .app .deck.dv2 .dk-load-row:hover:not(:disabled) {
+    background: #2b2823;
+  }
+}
+.app .deck.dv2 .dk-load-row:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.app .deck.dv2 .dk-load-row.here {
+  background: var(--sel-bg);
+}
+.app .deck.dv2 .dk-load-name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.app .deck.dv2 .dk-load-name b,
+.app .deck.dv2 .dk-load-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .deck.dv2 .dk-load-name b {
+  font-size: 12px;
+  font-weight: 600;
+}
+.app .deck.dv2 .dk-load-name small {
+  color: var(--dim);
+  font-size: 10px;
+}
+.app .deck.dv2 .dk-load-row i {
+  flex: none;
+  color: var(--dim);
+  font-size: 10px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.app .deck.dv2 .dk-load-on {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #2b2823;
+  color: #cfc8b8;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.app .deck.dv2 .dk-load-none {
+  padding: 8px;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+/* Beat jump: ‹ 1 BAR › beside TAP. */
+.app .deck.dv2 .dk-keytap .dk-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.app .deck.dv2 .dk-keytap .dk-jump > button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  padding: 0;
+}
+.app .deck.dv2 .dk-keytap .dk-jump > .dk-jump-size:not(#x) {
+  width: auto;
+  min-width: 46px;
+  padding: 0 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+/* Phone: the list takes the width of the screen under the top bar. */
+@media (max-width: 700px) {
+  .app .deck.dv2 .dk-load-pop,
+  .app .deck.dv2.deck-b .dk-load-pop {
+    position: fixed;
+    top: 56px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+/* ═════════ Dub FX and Stems tabs (bottom) ═════════ */
+/* THROW A/B and DUB A/B: off is a neutral raised key like every other key; held, the deck's colour. */
+.app .bottom .echo-panel .echo-desk .ru-throw:not(#x):not(.on),
+.app .bottom .dubfx .dfx-deck:not(#x):not(.on) {
+  border: 1px solid transparent;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #cfc8b8;
+}
+.app .bottom .echo-panel .echo-desk .ru-throw.on:not(#x):not(#y),
+.app .bottom .dubfx .dfx-deck.on:not(#x) {
+  border: 1px solid transparent;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--c) 38%, transparent);
+}
+.app .bottom .dubfx .dfx-deck:disabled:not(#x) {
+  box-shadow: none;
+}
+
+/* Dub FX knobs: the label 6 px under the dial, as everywhere. */
+.app .bottom .dubfx .echo-panel .echo-desk .knob:not(#x),
+.app .bottom .dubfx .dfx-knobs .knob:not(#x) {
+  gap: 6px;
+}
+.app .bottom .dubfx .echo-panel .echo-desk .knob > span:not(#x),
+.app .bottom .dubfx .dfx-knobs .knob > span:not(#x) {
+  margin-top: 0;
+}
+
+/* Dub FX keys sink when pressed, like the keys of the Stems desk. */
+.app .bottom .dubfx .dx-key,
+.app .bottom .dubfx .dfx-deck,
+.app .bottom .dubfx .ru-throw,
+.app .bottom .dubfx .ru-crash,
+.app .bottom .dubfx .ru-springon,
+.app .bottom .dubfx .ru-tap,
+.app .bottom .dubfx .echo-mode button {
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.app .bottom .dubfx .dx-key:not(:disabled):active,
+.app .bottom .dubfx .dfx-deck:not(:disabled):active,
+.app .bottom .dubfx .ru-throw:not(:disabled):active,
+.app .bottom .dubfx .ru-springon:not(:disabled):active,
+.app .bottom .dubfx .ru-tap:not(:disabled):active,
+.app .bottom .dubfx .echo-mode button:not(:disabled):active {
+  scale: 0.96;
+}
+/* HIT: the same 0.96 with the same timing, not a 0.95 jump. */
+.ru-crash {
+  transition: background-color 120ms ease-out, scale 150ms ease-out;
+}
+.ru-crash:active:not(#x) {
+  transform: none;
+  scale: 0.96;
+}
+
+/* Stems: the AUX effect column sits on the tab, no frame of its own (frames only in the mixer centre). */
+.app .bottom .desk .desk-fx:not(#x) {
+  border: 0;
+  background: none;
+}
+
+
+/* Stems knobs keep the knob block: never under 24 px, the number 6 px under the dial, and 6 px of air
+   between a number and the tick ring of the knob below (the ring reaches 4 px past the dial). */
+.app .bottom .desk .desk-sends:not(#x) {
+  row-gap: 10px;
+  column-gap: 14px; /* 6 px between the two tick rings */
+}
+.app .bottom .desk .desk-send .knob:not(#x) {
+  gap: 6px;
+}
+.app .bottom .desk .desk-send .knob > span:not(#x) {
+  height: 11px;
+  line-height: 11px;
+}
+.app .bottom .desk .desk-fxknob:not(#x) {
+  gap: 6px;
+}
+.app .bottom .desk .desk-fxknobs:not(#x) {
+  gap: 10px;
+  justify-content: center;
+}
+@media (max-height: 850px) {
+  .app .bottom .desk .desk-send .knob-dial:not(#x),
+  .app .bottom .desk .desk-fxknob .knob-dial:not(#x),
+  .app .bottom .desk .desk-fxknob.ret .knob-dial:not(#x) {
+    width: 24px;
+    height: 24px;
+  }
+  .app .bottom .desk .desk-fxknob.ret:not(#x) {
+    padding-top: 0;
+  }
+}
+
+/* AUX groups in the app's own palette: cream, then the three family colours. */
+:root {
+  --aux1: #ece6d8;
+  --aux2: var(--fam-mix);
+  --aux3: var(--fam-dub);
+  --aux4: var(--fam-fx);
+}
+
+/* Stem strip: 6 px of air above the tick ring of the top knobs (the ring reaches 4 px past the dial). */
+.app .bottom .desk .desk-strip:not(#x) {
+  padding-top: 10px;
+}
+/* Narrow window: the DUB column gives 30 px to the ten strips, so the send rings of two strips side by
+   side keep 6 px between them too. */
+@media (max-width: 1360px) {
+  .app .bottom .desk.both:not(#x) {
+    grid-template-columns: minmax(0, 1fr) 180px;
+  }
+  .app .bottom .desk .plg2-dub:not(#x) {
+    width: 180px;
+  }
+}
+
+/* ═════════ Download tab ═════════
+   Empty: three steps and a card per kind of link. List: one row per download, its source, host,
+   progress in the family colour (MIX cyan), and what to do next (LOAD A / B, RETRY). */
+.app .bottom .dl {
+  gap: 12px;
+  padding: 4px 2px 0;
+}
+.app .bottom .dl-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #cfc8b8;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, color 120ms ease-out, scale 150ms ease-out;
+}
+.app .bottom .dl-key.icon {
+  padding: 0;
+}
+.app .bottom .dl-key.deck {
+  width: 30px;
+  padding: 0;
+  font-size: 11px;
+}
+.app .bottom .dl-key.deck.a {
+  color: var(--a);
+}
+.app .bottom .dl-key.deck.b {
+  color: var(--b);
+}
+.app .bottom .dl-key:not(:disabled):active {
+  scale: 0.96;
+}
+@media (hover: hover) {
+  .app .bottom .dl-key:not(:disabled):hover {
+    color: #fffaf0;
+  }
+}
+.app .bottom .dl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #24211c;
+  color: var(--dim);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.app .bottom .dl-chip.ok {
+  background: color-mix(in srgb, var(--fam) 16%, #1d1a15);
+  color: var(--fam);
+}
+
+/* Empty state */
+.app .bottom .dl-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+}
+.app .bottom .dl-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 12px;
+}
+.app .bottom .dl-steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.app .bottom .dl-steps b {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #24211c;
+  color: var(--fam);
+  font-size: 10px;
+  font-weight: 800;
+}
+.app .bottom .dl-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app .bottom .dl-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #1d1b17;
+}
+.app .bottom .dl-card-ic {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #24211c;
+  color: var(--fam);
+}
+.app .bottom .dl-card.off .dl-card-ic {
+  color: var(--dim);
+}
+.app .bottom .dl-card-txt {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.app .bottom .dl-card-txt b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.app .bottom .dl-card-txt small {
+  color: var(--dim);
+  font-size: 10px;
+  line-height: 1.35;
+}
+.app .bottom .dl-not {
+  margin: 0;
+  color: var(--dim);
+  font-size: 10px;
+}
+
+/* List */
+.app .bottom .dl-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.app .bottom .dl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 26px;
+}
+.app .bottom .dl-sum {
+  display: flex;
+  gap: 16px;
+}
+.app .bottom .dl-sum b {
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.app .bottom .dl-sum b.now {
+  color: var(--fam);
+}
+.app .bottom .dl-sum b.err {
+  color: var(--err);
+}
+.app .bottom .dl-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.app .bottom .dl-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) minmax(160px, 30%) 64px auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 6px;
+  background: #1d1b17;
+}
+.app .bottom .dl-src {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: #24211c;
+  color: var(--dim);
+}
+.app .bottom .dl-row.done .dl-src,
+.app .bottom .dl-row.downloading .dl-src {
+  color: var(--fam);
+}
+.app .bottom .dl-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.app .bottom .dl-name b,
+.app .bottom .dl-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .bottom .dl-name b {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.app .bottom .dl-name small {
+  color: var(--dim);
+  font-size: 10px;
+}
+.app .bottom .dl-row.error .dl-name b,
+.app .bottom .dl-row.cancelled .dl-name b {
+  color: var(--dim);
+}
+.app .bottom .dl-state {
+  display: flex;
+  min-width: 0;
+}
+.app .bottom .dl-state small {
+  overflow: hidden;
+  color: var(--dim);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .bottom .dl-state small.err {
+  color: var(--err);
+}
+.app .bottom .dl-progress:not(#x) {
+  position: static;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  height: auto;
+  margin: 0;
+  border: 0;
+  background: none;
+}
+.app .bottom .dl-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.app .bottom .dl-track i:not(#x) {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  background: var(--fam);
+  transform-origin: left center;
+  transition: transform 200ms linear;
+}
+.app .bottom .dl-progress small:not(#x) {
+  position: static;
+  width: 32px;
+  color: var(--text);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.app .bottom .dl-size {
+  color: var(--dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.app .bottom .dl-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 98px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .bottom .dl-track i:not(#x) {
+    transition: none;
+  }
+}
+.app .bottom .dl-list .dl-state:not(#x) {
+  width: auto;
+}
+/* An error says what went wrong in full: two lines at most, not cut. */
+.app .bottom .dl-state small.err:not(#x) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 /* INSTR: a narrow column of instruments, so the piano roll gets the room. */

@@ -146,6 +146,17 @@ export function UiKit() {
             <Key icon="gear" aria-label="Settings" />
             <Key icon="spark">Stems</Key>
           </Section>
+          <Section title="Families · on">
+            <span data-fam="mix" className="ui-kit-fam">
+              <Key on>Mix</Key>
+            </span>
+            <span data-fam="fx" className="ui-kit-fam">
+              <Key on>FX</Key>
+            </span>
+            <span data-fam="dub" className="ui-kit-fam">
+              <Key on>Dub</Key>
+            </span>
+          </Section>
           <Section title="Keys · state">
             <Key on={on.sync} onClick={() => toggle('sync')}>
               Sync

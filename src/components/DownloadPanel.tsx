@@ -4,13 +4,38 @@ import { deckA, deckB, type Deck } from '../engine/deck'
 import { downloads, type Download } from '../downloads'
 import { library } from '../library'
 import { useStore } from '../store'
-import { Tag } from './icons'
+import { Icon, Tag, type IconName } from './icons'
+
+/** Where a link comes from: its icon and short name, from the address alone. */
+type Source = 'dropbox' | 'drive' | 'youtube' | 'link'
+const SOURCE: Record<Source, { icon: IconName; name: string }> = {
+  dropbox: { icon: 'open', name: 'Dropbox' },
+  drive: { icon: 'folder', name: 'Google Drive' },
+  youtube: { icon: 'play', name: 'YouTube' },
+  link: { icon: 'link', name: 'Link' },
+}
+function sourceOf(url: string): Source {
+  if (/dropbox(usercontent)?\.com/i.test(url)) return 'dropbox'
+  if (/drive\.google\.com|docs\.google\.com/i.test(url)) return 'drive'
+  if (/youtube\.com|youtu\.be/i.test(url)) return 'youtube'
+  return 'link'
+}
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
 
 const mb = (n?: number) => (n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : '')
 
 /** Download tab: paste a direct link to an audio file; it downloads and goes into the library. */
 export function DownloadPanel() {
   const { list, folder, server } = useStore(downloads)
+  const busy = list.filter((d) => d.status === 'downloading').length
+  const done = list.filter((d) => d.status === 'done').length
+  const failed = list.filter((d) => d.status === 'error').length
   const [url, setUrl] = useState('')
   const [setup, setSetup] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -36,7 +61,7 @@ export function DownloadPanel() {
         <input
           type="url"
           value={url}
-          placeholder="Paste a link to an audio file: Dropbox, Google Drive, or a .mp3 / .wav / .flac address"
+          placeholder="Paste a link: Dropbox, Drive, YouTube or a .mp3 / .wav / .flac"
           aria-label="Link to an audio file"
           spellCheck={false}
           disabled={!downloads.available}
@@ -67,55 +92,74 @@ export function DownloadPanel() {
       {!downloads.available ? (
         <p className="empty">Downloading files needs the RiddimX desktop app.</p>
       ) : list.length === 0 ? (
-        <div className="dl-empty">
-          <p className="empty">Paste a link above and press Download. The file is saved in your Music folder and goes into the library, ready to play.</p>
-          <ul className="dl-hints">
-            <li>
-              <b>Direct links</b> to MP3, WAV, FLAC, AIFF, M4A, OGG or OPUS files (label promos, your own server).
-            </li>
-            <li>
-              <b>Dropbox</b> and <b>Google Drive</b> share links to one file.
-            </li>
-            <li>
-              {server ? (
-                <>
-                  <b>YouTube</b> links: the audio comes here; your MeTube server also keeps the video.
-                </>
-              ) : (
-                <>
-                  <b>YouTube</b> links only through your own MeTube server (Server button).
-                </>
-              )}
-            </li>
-            <li>
-              <b>Not</b> Spotify or WeTransfer pages: those open a web page, not the file.
-            </li>
+        <Empty server={!!server} onServer={() => setSetup(true)} />
+      ) : (
+        <div className="dl-list">
+          <header className="dl-head">
+            <span className="dl-sum">
+              {busy > 0 && <b className="now">{busy} downloading</b>}
+              {done > 0 && <b>{done} in the library</b>}
+              {failed > 0 && <b className="err">{failed} failed</b>}
+            </span>
+            {list.some((d) => d.status !== 'downloading') && (
+              <button className="dl-key" onClick={() => downloads.clear()} title="Take finished, failed and cancelled downloads off the list (the files stay)">
+                <Tag icon="trash">CLEAR</Tag>
+              </button>
+            )}
+          </header>
+          <ul className="dl-rows">
+            {list.map((d) => (
+              <Row key={d.id} d={d} />
+            ))}
           </ul>
         </div>
-      ) : (
-        <div className="lib-tracks dl-list">
-          <table>
-            <thead>
-              <tr>
-                <th className="c-title">File</th>
-                <th className="dl-state">Status</th>
-                <th className="c-num">Size</th>
-                <th className="c-act" aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((d) => (
-                <Row key={d.id} d={d} />
-              ))}
-            </tbody>
-          </table>
-          {list.some((d) => d.status !== 'downloading') && (
-            <button className="btn small dl-clear" onClick={() => downloads.clear()}>
-              <Tag icon="trash">Clear</Tag>
-            </button>
-          )}
-        </div>
       )}
+    </div>
+  )
+}
+
+/** Before the first download: what can be pasted, and where it goes. */
+function Empty({ server, onServer }: { server: boolean; onServer: () => void }) {
+  const cards: { src: Source; what: string; state: string; off?: boolean }[] = [
+    { src: 'link', what: 'MP3, WAV, FLAC, AIFF, M4A, OGG or OPUS: label promos, your own server', state: 'READY' },
+    { src: 'dropbox', what: 'The share link of one file', state: 'READY' },
+    { src: 'drive', what: 'The share link of one file', state: 'READY' },
+    { src: 'youtube', what: server ? 'The audio comes here; your MeTube server keeps the video' : 'Only through your own MeTube server', state: server ? 'VIA SERVER' : 'SET UP', off: !server },
+  ]
+  return (
+    <div className="dl-empty">
+      <ol className="dl-steps" aria-label="How it works">
+        <li>
+          <b>1</b> Paste a link above
+        </li>
+        <li>
+          <b>2</b> DOWNLOAD
+        </li>
+        <li>
+          <b>3</b> Saved in your Music folder, in the library, ready on A or B
+        </li>
+      </ol>
+      <ul className="dl-cards" aria-label="Links it takes">
+        {cards.map((c) => (
+          <li key={c.src} className={'dl-card' + (c.off ? ' off' : '')}>
+            <span className="dl-card-ic">
+              <Icon name={SOURCE[c.src].icon} size={16} />
+            </span>
+            <span className="dl-card-txt">
+              <b>{c.src === 'link' ? 'Direct link' : SOURCE[c.src].name}</b>
+              <small>{c.what}</small>
+            </span>
+            {c.off ? (
+              <button className="dl-key" onClick={onServer} title="YouTube links through your own MeTube server">
+                {c.state}
+              </button>
+            ) : (
+              <em className="dl-chip">{c.state}</em>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="dl-not">Not Spotify or WeTransfer pages: they open a web page, not the file.</p>
     </div>
   )
 }
@@ -125,60 +169,77 @@ function Row({ d }: { d: Download }) {
   const load = (deck: Deck) => entry && library.load(entry, deck)
   const share = d.total ? Math.min(1, (d.received ?? 0) / d.total) : 0
   const title = d.name || d.url
+  const src = sourceOf(d.url)
+  const pct = Math.round(share * 100)
   return (
-    <tr className={'dl-row ' + d.status}>
-      <td className="c-title" title={d.url}>
-        {title}
-      </td>
-      <td className="dl-state">
+    <li className={'dl-row ' + d.status}>
+      <span className="dl-src" title={SOURCE[src].name}>
+        <Icon name={SOURCE[src].icon} size={14} />
+      </span>
+      <span className="dl-name" title={d.url}>
+        <b>{title}</b>
+        <small>{hostOf(d.url)}</small>
+      </span>
+      <span className="dl-state">
         {d.status === 'downloading' && d.stage === 'server' ? (
-          <small role="status">{share ? 'On your server · ' + Math.round(share * 100) + '%' : 'Your server is getting it…'}</small>
+          <small role="status">{share ? 'On your server · ' + pct + '%' : 'Your server is getting it…'}</small>
         ) : d.status === 'downloading' ? (
           d.total ? (
-            <span className="dl-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
-              <i style={{ width: Math.round(share * 100) + '%' }} />
-              <small>{Math.round(share * 100)}%</small>
+            <span className="dl-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+              <span className="dl-track">
+                <i style={{ transform: 'scaleX(' + share + ')' }} />
+              </span>
+              <small>{pct}%</small>
             </span>
           ) : (
-            <small>{d.received ? 'downloading…' : 'starting…'}</small>
+            <small>{d.received ? 'Downloading…' : 'Starting…'}</small>
           )
         ) : d.status === 'done' ? (
-          <small className="ok">In the library</small>
+          <em className="dl-chip ok">
+            <Icon name="check" size={10} /> IN THE LIBRARY
+          </em>
         ) : d.status === 'cancelled' ? (
-          <small>Cancelled</small>
+          <em className="dl-chip">CANCELLED</em>
         ) : (
           <small className="err" title={d.error}>
             {d.error}
           </small>
         )}
-      </td>
-      <td className="c-num">{mb(d.status === 'done' ? d.total : d.received)}</td>
-      <td className="c-act">
+      </span>
+      <span className="dl-size">{mb(d.status === 'done' ? d.total : d.received)}</span>
+      <span className="dl-act">
         {d.status === 'downloading' && (
-          <button className="row-btn" onClick={() => downloads.cancel(d.id)} aria-label={'Cancel ' + title} title="Cancel">
-            ×
+          <button className="dl-key icon" onClick={() => downloads.cancel(d.id)} aria-label={'Cancel ' + title} title="Cancel">
+            <Icon name="close" />
           </button>
         )}
         {d.status === 'done' && entry && (
           <>
-            <button className="row-btn a" onClick={() => load(deckA)} aria-label={'Play on deck A: ' + title}>
+            <button className="dl-key deck a" onClick={() => load(deckA)} aria-label={'Load on deck A: ' + title} title="Load on deck A">
               A
             </button>
-            <button className="row-btn b" onClick={() => load(deckB)} aria-label={'Play on deck B: ' + title}>
+            <button className="dl-key deck b" onClick={() => load(deckB)} aria-label={'Load on deck B: ' + title} title="Load on deck B">
               B
-            </button>
-            <button className="row-btn" onClick={() => downloads.reveal(d.path)} aria-label={'Show ' + title + ' in its folder'} title="Show in folder">
-              ↗
             </button>
           </>
         )}
-        {(d.status === 'error' || d.status === 'cancelled') && (
-          <button className="row-btn" onClick={() => downloads.remove(d.id)} aria-label={'Remove ' + title + ' from the list'} title="Remove from the list">
-            ×
+        {d.status === 'done' && (
+          <button className="dl-key icon" onClick={() => downloads.reveal(d.path)} aria-label={'Show ' + title + ' in its folder'} title="Show in folder">
+            <Icon name="folder" />
           </button>
         )}
-      </td>
-    </tr>
+        {(d.status === 'error' || d.status === 'cancelled') && (
+          <>
+            <button className="dl-key" onClick={() => void downloads.start(d.url)} title="Try this link again">
+              <Tag icon="reset">RETRY</Tag>
+            </button>
+            <button className="dl-key icon" onClick={() => downloads.remove(d.id)} aria-label={'Remove ' + title + ' from the list'} title="Remove from the list">
+              <Icon name="close" />
+            </button>
+          </>
+        )}
+      </span>
+    </li>
   )
 }
 
