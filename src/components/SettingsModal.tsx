@@ -13,9 +13,13 @@ import { PhonePanel } from './PhonePanel'
 import { remote } from '../remote'
 import { Tag, type IconName } from './icons'
 import { UiKit } from '../ui/UiKit'
+import { SkinsPanel } from './SkinsPanel'
+import { ExtensionsPanel } from './ExtensionsPanel'
 
 const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string }[] = [
   { id: 'geral', icon: 'gear', label: 'General', hint: 'Size, colours, jog and track' },
+  { id: 'skins', icon: 'layers', label: 'Skins', hint: 'Dark, light and more looks' },
+  { id: 'ext', icon: 'plus', label: 'Extensions', hint: 'Effects, sounds, skins and controllers' },
   { id: 'decks', icon: 'disc', label: 'Decks', hint: 'DUB and ◀◀ Rewind buttons' },
   { id: 'audio', icon: 'speaker', label: 'Audio', hint: 'Master output, headphones, mic input' },
   { id: 'midi', icon: 'midi', label: 'Controls', hint: 'MIDI controller, gamepad and keyboard' },
@@ -78,7 +82,7 @@ export function SettingsModal() {
         </nav>
         <section className="sm-main">
           <header className="sm-head">
-            <h3>{PAGES.find((p) => p.id === page)?.label}</h3>
+            <h3>{PAGES.find((p) => p.id === page)?.label.toUpperCase()}</h3>
             <button className="sm-close" onClick={close} aria-label="Close" title="Close (Esc)">
               <svg viewBox="0 0 12 12" aria-hidden="true">
                 <path d="M2 2l8 8M10 2l-8 8" />
@@ -87,6 +91,8 @@ export function SettingsModal() {
           </header>
           <div className="sm-body">
             {page === 'geral' && <SettingsPanel />}
+            {page === 'skins' && <SkinsPanel />}
+            {page === 'ext' && <ExtensionsPanel />}
             {page === 'audio' && <AudioPanel />}
             {page === 'midi' && <MidiPanel />}
             {page === 'decks' && (

@@ -1,5 +1,6 @@
 import { Store, clamp } from './store'
 import { desktop } from './engine/ytremote'
+import { skinOf } from './skins'
 
 /** The DJ's own preferences: size of the interface, deck colours, and a few behaviours. Kept between sessions. */
 export interface Settings {
@@ -9,6 +10,7 @@ export interface Settings {
   snapBars: boolean // a stopped deck moved by hand sticks a little to the head of each bar
   jogInertia: boolean // the on-screen platter keeps turning when thrown
   beatCounter: boolean // the four boxes per deck at the top
+  skin: string // the app's look (see skins.ts)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snapBars: true,
   jogInertia: true,
   beatCounter: true,
+  skin: 'dark',
 }
 
 export const ZOOM_MIN = 0.7
@@ -33,6 +36,7 @@ function saved(): Settings {
       Object.assign(s, { colorA: DEFAULT_SETTINGS.colorA, colorB: DEFAULT_SETTINGS.colorB })
     if (!/^#[0-9a-f]{6}$/i.test(s.colorA)) s.colorA = DEFAULT_SETTINGS.colorA
     if (!/^#[0-9a-f]{6}$/i.test(s.colorB)) s.colorB = DEFAULT_SETTINGS.colorB
+    if (!skinOf(s.skin)?.ready) s.skin = DEFAULT_SETTINGS.skin
     return s
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -73,6 +77,8 @@ class SettingsStore extends Store<Settings> {
     const root = document.documentElement.style
     root.setProperty('--a', this.state.colorA)
     root.setProperty('--b', this.state.colorB)
+    // The skin: a data attribute on the page, which the skin's CSS hangs on.
+    document.documentElement.dataset.theme = skinOf(this.state.skin)?.ready ? this.state.skin : DEFAULT_SETTINGS.skin
     // Desktop: the window scales the page (fit to the window × this size). In a browser the app
     // applies the same product itself as a CSS zoom (see uiScale in ui.ts).
     if (desktop?.setZoom) void desktop.setZoom(this.state.zoom)

@@ -35060,3 +35060,896 @@ body {
 .app .bottom .desk .desk-deckhead .desk-page .desk-auxkey b:not(#x) {
   font-size: 10px;
 }
+
+/* Deck STEMS pads: BACKING says how far the AI split of the voice is while it works. */
+.app .deck .pad.stem .pad-busy {
+  margin-left: 4px;
+  color: #bdb4a2;
+  font-size: 9px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* JAM tab, its tools on the tab row: recessed tracks on the right, so they never read as more tabs.
+   DRUMS / BASS / KEYS / LEAD is a track with the editor in use raised; SOUND, .MID and EXPAND sit in a
+   second track as quiet keys. */
+.app .bottom .tab-tools .jam.je-pick:not(#x) {
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+.app .bottom .tab-tools .je-pick .je-picks:not(#x) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  padding: 2px;
+  border: 1px solid #2a261f;
+  border-radius: 8px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.app .bottom .tab-tools .je-pick .je-picks > .jam-key:not(#x):not(#y) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: #8f877a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.app .bottom .tab-tools .je-pick .je-picks > .jam-key:not(:disabled):hover:not(#x):not(#y) {
+  color: #ece6d8;
+}
+.app .bottom .tab-tools .je-pick .je-picks > .jam-key:is(.on, [aria-checked='true'], [aria-pressed='true']):not(#x):not(#y) {
+  background: linear-gradient(180deg, #46413a 0%, #34302a 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 3px rgba(0, 0, 0, 0.7);
+  color: var(--fam-mix);
+}
+.app .bottom .tab-tools .je-pick .je-picks > .jam-key:disabled:not(#x):not(#y) {
+  opacity: 0.4;
+}
+
+/* ═════════ Settings on the design system (2026-12-22) ═════════
+   One window: pages on the left (the page you are on = lighter neutral key), each page a list of rows,
+   the row's name and hint on the left, its controls on the right. No boxes inside the window. */
+.app .sm:not(#x) {
+  grid-template-columns: 200px minmax(0, 1fr);
+  width: min(1040px, 100%);
+  height: min(680px, 100%);
+  border: 1px solid var(--ui-line-hi);
+  border-radius: 8px;
+  background: var(--ui-bg);
+}
+.app .sm-side:not(#x) {
+  gap: 2px;
+  padding: 16px 8px;
+  border-right: 1px solid var(--ui-line);
+  background: var(--ui-well);
+}
+.app .sm-side h2:not(#x) {
+  margin: 0 8px 12px;
+  color: var(--ui-dim);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+.app .sm-tab:not(#x) {
+  gap: 2px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ui-text-2);
+}
+.app .sm-tab b:not(#x) {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.app .sm-tab small:not(#x) {
+  color: var(--ui-faint);
+  font-size: 9px;
+  line-height: 12px;
+}
+.app .sm-tab.now:not(#x) {
+  background: var(--ui-nav);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--ui-nav-ink);
+}
+.app .sm-tab.now small:not(#x) {
+  color: var(--ui-text-2);
+}
+.app .sm-head:not(#x) {
+  padding: 12px 16px 12px 24px;
+  border-bottom: 1px solid var(--ui-line);
+}
+.app .sm-head h3:not(#x) {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.app .sm-close:not(#x) {
+  width: 28px;
+  height: 28px;
+  border-color: var(--ui-line-hi);
+  border-radius: 6px;
+  background: var(--ui-surface-2);
+}
+.app .sm-body:not(#x) {
+  padding: 0 24px 24px;
+}
+.app .sm-body .ap2:not(#x) {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0;
+}
+.app .sm-body .ap2-unit:not(#x) {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  column-gap: 24px;
+  row-gap: 8px;
+  align-items: start;
+  width: 100%;
+  padding: 16px 0;
+  border: 0;
+  border-bottom: 1px solid var(--ui-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  opacity: 1;
+}
+.app .sm-body .ap2-unit > :not(.ap2-head):not(#x) {
+  grid-column: 2;
+}
+.app .sm-body .ap2-head:not(#x) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+}
+.app .sm-body .ap2-head b:not(#x) {
+  color: var(--ui-text);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.app .sm-body .ap2-head span:not(#x) {
+  color: var(--ui-dim);
+  font-size: 10px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app .sm-body .ap2-body:not(#x) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+}
+.app .sm-body .ap2-btn:not(#x) {
+  height: 28px;
+  border-radius: 6px;
+}
+.app .sm-body .ap2 > :not(.ap2-unit):not(#x) {
+  padding: 16px 0 0;
+  color: var(--ui-dim);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* SKINS and EXTENSIONS: one card per look or add-on. The one in use has the gold edge; one that is not
+   ready is dimmed and says what it still needs. */
+.sx-lead {
+  margin: 16px 0;
+  color: var(--ui-dim);
+  font-size: 11px;
+  line-height: 16px;
+}
+.sx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+  gap: 12px;
+}
+.app .sx-card:not(#x) {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+  padding: 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  color: var(--ui-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    transform 150ms var(--ease-out);
+}
+.app button.sx-card:not(:disabled):active:not(#x) {
+  transform: scale(0.98);
+}
+@media (hover: hover) {
+  .app button.sx-card:not(:disabled):not(.on):hover:not(#x) {
+    border-color: var(--ui-line-hi);
+  }
+}
+.app .sx-card.on:not(#x) {
+  border-color: var(--p-accent);
+  box-shadow: 0 0 0 1px var(--p-accent);
+}
+.app .sx-card:is(:disabled, .off):not(#x) {
+  opacity: 0.55;
+  cursor: default;
+}
+.sx-swatch {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 56px;
+  padding: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-sizing: border-box;
+}
+.sx-swatch i {
+  width: 18px;
+  height: 32px;
+  border-radius: 3px;
+}
+.sx-swatch i + i {
+  height: 22px;
+}
+.sx-swatch b {
+  width: 10px;
+  height: 10px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.sx-ico {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--ui-well);
+  color: var(--ui-text-2);
+}
+.sx-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.sx-name em {
+  padding: 1px 4px;
+  border: 1px solid var(--ui-line-hi);
+  border-radius: 4px;
+  color: var(--ui-dim);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.sx-name .ic-tag {
+  margin-left: auto;
+  color: var(--p-accent);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.app .sx-card small {
+  color: var(--ui-dim);
+  font-size: 10px;
+  line-height: 14px;
+}
+.sx-kind {
+  color: var(--ui-faint);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+/* LIGHT skin (beta): the dark app turned to daylight in one step, hues kept (invert, then the hue turned
+   back), so deck A stays red, deck B blue and each function keeps its colour. Pictures are turned back.
+   A light skin drawn colour by colour comes as the panels move to the tokens. */
+html[data-theme='light'] {
+  background: #f1ede4;
+}
+html[data-theme='light'] .app {
+  filter: invert(1) hue-rotate(180deg);
+}
+html[data-theme='light'] .app :is(img, video, .sx-swatch) {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Piano roll: QUANT, GRID, INPUT Q and AMOUNT together in one recessed track, so the quantize tools read
+   as one thing. */
+.app .jam .je-tb .je-qgrp:not(#x) {
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #2a261f;
+  border-radius: 8px;
+  background: #0b0a08;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.app .jam .je-tb .je-qgrp > .jam-key:not(#x):not(#y) {
+  height: 24px;
+}
+.app .jam .je-tb .je-qgrp > .je-quantize:not(#x):not(#y) {
+  width: auto;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+/* ── JAM · MIX laid out like the STEMS strips: AUX keys on top, meter and fader, the name plate, CUE and A B M at
+   the bottom. An AUX key pressed turns the fader into that send, in the AUX colour (as beside the grid and roll). ── */
+.app .jam .jx-desk {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.app .jam .jx-ch {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: #161410;
+}
+.app .jam .jx-ch.sending {
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+.app .jam .jx-aux {
+  flex: none;
+  display: grid;
+  grid-template-columns: 24px 24px;
+  grid-auto-rows: 19px;
+  gap: 3px;
+}
+.app .jam .jx-ch .dm-ax,
+.app .jam .je .dm-ax {
+  position: relative;
+  padding: 0 0 3px;
+  font-size: 10px;
+  color: var(--c);
+}
+.app .jam .jx-ch .dm-ax.open,
+.app .jam .je .dm-ax.open {
+  box-shadow: inset 0 0 0 1px var(--c);
+}
+.app .jam .jx-fader {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+}
+.app .jam .jx-ch .vfader.dm-fader,
+.app .jam .je .vfader.dm-fader {
+  --cap: 11px;
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+  width: 30px;
+}
+.app .jam .jx-ch .dm-fader::-webkit-slider-runnable-track,
+.app .jam .je .dm-fader::-webkit-slider-runnable-track {
+  background: linear-gradient(to top, var(--c, #e0b73c) var(--v), #050504 var(--v));
+}
+.app .jam .jx-ch .dm-fader::-webkit-slider-thumb,
+.app .jam .je .dm-fader::-webkit-slider-thumb {
+  width: 24px;
+  margin-left: -10px;
+}
+.app .jam .jx-val {
+  flex: none;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c, var(--dim));
+  white-space: nowrap;
+}
+/* The name: the plate of a STEMS strip, also the channel's ON / OFF. */
+.app .jam .jx-ch .jx-name {
+  flex: none;
+  width: 100%;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.app .jam .jx-ch .jx-name svg {
+  flex: none;
+}
+.app .jam .jx-ch .jx-cue {
+  flex: none;
+  width: 100%;
+  height: 18px;
+  font-size: 9px;
+}
+.app .jam .jx-foot {
+  flex: none;
+  width: 100%;
+  display: flex;
+  gap: 3px;
+}
+.app .jam .jx-foot .jam-dest {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+}
+.app .jam .jx-foot .jam-dest button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font-size: 9px;
+}
+.app .jam .jx-foot .jx-edit {
+  flex: none;
+  width: 22px;
+  height: 20px;
+  padding: 0;
+}
+.app .jam .jx-ch:not(.live) .jx-fader,
+.app .jam .jx-ch:not(.live) .jx-aux {
+  opacity: 0.45;
+}
+
+/* DRUMS: the instruments as tabs of the drum machine; each opens the JAM tab below on its piano roll. */
+.app .jam .dm .dm-inst {
+  display: flex;
+  gap: 3px;
+  margin-left: 6px;
+  padding: 2px;
+  border: 1px solid #2a261f;
+  border-radius: 8px;
+  background: #0b0a08;
+}
+.app .jam .dm .dm-inst .jam-key {
+  height: 100%;
+  padding: 0 8px;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
+/* JAM tab · INSTRUMENTS: the instruments beside the roll (pick, meter, mute), octave, KEY, MIDI and LINES. */
+.app .jam .je .is {
+  flex: none;
+  width: 132px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.app .jam .je .is-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app .jam .je .is-line {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 34px;
+}
+.app .jam .je .is-line > .meter,
+.app .jam .je .is-line > [class*='meter'] {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+}
+.app .jam .je .is-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  text-align: left;
+}
+.app .jam .je .is-name > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.app .jam .je .is-name b {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+.app .jam .je .is-name small {
+  font-size: 9px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app .jam .je .is-mute {
+  flex: none;
+  width: 24px;
+  padding: 0;
+  font-size: 10px;
+}
+.app .jam .je .is-line.muted .is-name {
+  opacity: 0.5;
+}
+.app .jam .je .is-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+}
+.app .jam .je .is-row .jam-cap {
+  margin-right: auto;
+}
+.app .jam .je .is-sq {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.app .jam .je .is-oct {
+  min-width: 20px;
+  text-align: center;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.app .jam .je .is-row.is-key {
+  height: 36px;
+}
+.app .jam .je .is-key .dm-group {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  gap: 4px;
+}
+.app .jam .je .is-key .jk-well {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #0b0a08;
+}
+.app .jam .je .is-key .jk-key {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.app .jam .je .is-key .jk-key b {
+  font-size: 13px;
+}
+.app .jam .je .is-key .jk-hint {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 9px;
+  color: var(--dim);
+  white-space: nowrap;
+}
+.app .jam .je .is-key .jk-hint.go {
+  color: var(--fam-mix);
+  cursor: pointer;
+}
+.app .jam .je .is-key .jk-auto {
+  flex: none;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 6px;
+  font-size: 9px;
+}
+.app .jam .je .is-dev {
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+}
+.app .jam .je .is-lines {
+  flex: 1;
+  height: 24px;
+}
+.app .jam .je .dm-side {
+  align-self: stretch;
+}
+
+.app .jam .jx-fader > .meter {
+  flex: none;
+  width: 6px;
+  height: auto;
+}
+
+/* ── JAM tab · SESSION: the song on one timeline across the tab, every bar the same width (--bw). A ruler,
+   the drum pattern of each part, BASS / KEYS / LEAD as lanes (full where they play), a playhead. ── */
+.app .jam .sg {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.app .jam .sg-tb .jam-cap {
+  margin: 0 2px 0 4px;
+}
+.app .jam .sg-gap {
+  flex: 1;
+}
+.app .jam .sg-total {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.app .jam .sg-rec.on:not(#x) {
+  color: #ff6b6b;
+}
+.app .jam .sg-lanes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 6px;
+}
+.app .jam .sg-heads {
+  flex: none;
+  width: 44px;
+  display: grid;
+  grid-template-rows: 16px minmax(30px, 1.4fr) repeat(3, minmax(18px, 1fr));
+  gap: 4px;
+  padding-bottom: 10px;
+}
+.app .jam .sg-heads span {
+  align-self: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--dim);
+}
+.app .jam .sg-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #3a352c transparent;
+  border-radius: 8px;
+  background: #0d0c0a;
+}
+.app .jam .sg-track {
+  position: relative;
+  height: calc(100% - 10px);
+  min-width: 100%;
+  display: grid;
+  grid-template-rows: 16px minmax(30px, 1.4fr) repeat(3, minmax(18px, 1fr));
+  gap: 4px;
+}
+.app .jam .sg-ruler {
+  position: relative;
+  border-bottom: 1px solid #2a261f;
+  cursor: col-resize;
+  z-index: 2;
+}
+.app .jam .sg-ruler span {
+  position: absolute;
+  top: 0;
+  padding-left: 3px;
+  border-left: 1px solid #3a352c;
+  font-size: 9px;
+  line-height: 15px;
+  color: var(--faint, #6f685b);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.app .jam .sg-row {
+  position: relative;
+  z-index: 1;
+}
+.app .jam .sg-grid {
+  position: absolute;
+  top: 16px;
+  bottom: 0;
+  width: 1px;
+  background: #1c1a16;
+  pointer-events: none;
+}
+.app .jam .sg-part {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-right: 1px;
+}
+.app .jam .sg-pat {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2b2823 0%, #201e1a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: #e3dccd;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+.app .jam .sg-pat b {
+  font-size: 13px;
+  line-height: 1;
+}
+.app .jam .sg-pat small {
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.app .jam .sg-part.sel .sg-pat {
+  background: var(--ui-nav, #3a362e);
+  border-color: var(--ui-line-hi, #5a5446);
+}
+.app .jam .sg-part.now .sg-pat {
+  box-shadow: inset 0 0 0 1px var(--fam-mix);
+}
+.app .jam .sg-part.now .sg-pat small {
+  color: var(--fam-mix);
+}
+.app .jam .sg-edge {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  z-index: 3;
+}
+.app .jam .sg-edge::after {
+  content: '';
+  position: absolute;
+  top: 30%;
+  bottom: 30%;
+  left: 3px;
+  width: 2px;
+  border-radius: 1px;
+  background: transparent;
+}
+.app .jam .sg-part:hover .sg-edge::after,
+.app .jam .sg-part.sel .sg-edge::after {
+  background: var(--ui-line-hi, #5a5446);
+}
+.app .jam .sg-cell {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px #1f1c17;
+  cursor: pointer;
+}
+.app .jam .sg-cell:not(.in) {
+  border-radius: 6px;
+}
+.app .jam .sg-cell.in {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--fam-mix) 26%, #0b0a08);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fam-mix) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--fam-mix) 55%, transparent);
+}
+.app .jam .sg-cell.in:not(.joinl) {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fam-mix) 55%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--fam-mix) 55%, transparent), inset 1px 0 0 color-mix(in srgb, var(--fam-mix) 55%, transparent);
+}
+.app .jam .sg-cell.in.joinl {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.app .jam .sg-cell.in.joinr {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.app .jam .sg-cell.in:not(.joinr)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--fam-mix) 55%, transparent);
+  border-radius: 0 6px 6px 0;
+}
+@media (hover: hover) {
+  .app .jam .sg-cell:not(.in):hover {
+    background: #17150f;
+  }
+}
+.app .jam .sg-head {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #8d8574;
+  pointer-events: none;
+  z-index: 4;
+}
+.app .jam .sg-head.live {
+  background: var(--fam-mix);
+}
+.app .jam .sg-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  border: 1px dashed #2a261f;
+  border-radius: 8px;
+  color: var(--dim);
+  font-size: 11px;
+  text-align: center;
+}
+/* SESSIONS ▾: the sessions saved, over the timeline. */
+.sg-ses.jam {
+  height: 300px;
+  display: flex;
+}
+.sg-ses .jam-ses-row {
+  flex-wrap: wrap;
+  height: auto;
+}
+.sg-ses .jam-ses-name {
+  flex: 1 1 100%;
+}
+.sg-ses .jam-ses-row .jam-key {
+  flex: 1;
+}

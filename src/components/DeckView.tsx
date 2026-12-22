@@ -549,6 +549,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         }
                       >
                         <Tag icon={STEM_ICON[st]}>{st === 'vocal' && s.vox === 'ready' ? 'LEAD' : STEM_LABEL[st]}</Tag>
+                        {st === 'backing' && s.vox === 'working' && <small className="pad-busy">{Math.round(s.voxProgress * 100)}%</small>}
                       </button>
                     ))}
                 </div>

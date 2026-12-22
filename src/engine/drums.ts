@@ -1,5 +1,6 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
+import { song } from './song'
 import { clock, type LandFill } from './clock'
 import { eachStep, scheduler } from './scheduler'
 import { Shaper } from './shaper'
@@ -592,13 +593,28 @@ class Drums extends Store<DrumsState> {
     eachStep(from, to, STEP_BEATS, timeOf, (i, when) => {
       let s = this.state
       let p = s.patterns[s.current]
-      // A queued pattern takes over on the first step of the pattern playing.
-      if (s.queued && i % p.length === 0) {
-        this.set({ current: s.queued, queued: null })
-        s = this.state
+      let pos = i % p.length
+      if (song.active) {
+        // SONG: the part playing says the pattern, counted from the start of the part; after the end, silence.
+        const at = song.at(i * STEP_BEATS)
+        if (!at) return
+        if (at.part.pattern !== s.current) {
+          this.set({ current: at.part.pattern, queued: null, page: 0 })
+          s = this.state
+        }
         p = s.patterns[s.current]
+        pos = Math.floor(at.into / STEP_BEATS + 1e-9) % p.length
+      } else {
+        // A queued pattern takes over on the first step of the pattern playing.
+        if (s.queued && i % p.length === 0) {
+          this.set({ current: s.queued, queued: null })
+          s = this.state
+          p = s.patterns[s.current]
+          pos = 0
+        }
+        // REC TAKE: every bar remembers the pattern playing.
+        if (i % 16 === 0) song.capture(i * STEP_BEATS, s.current)
       }
-      const pos = i % p.length
       const stepTime = (timeOf((i + 1) * STEP_BEATS) - when)
       const swung = i % 2 === 1 ? when + (s.swing - 0.5) * 2 * stepTime : when
       if (swung < now) return

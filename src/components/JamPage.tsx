@@ -5,22 +5,18 @@ import { clock } from '../engine/clock'
 import { mic } from '../engine/mic'
 import { jam, JAM_MODULES, type JamModule, type JamPageId } from '../engine/jam'
 import { DESTS } from '../engine/livestrip'
-import { FADER_MARKS, Meter, Scale } from './Meter'
-import { Knob } from './Knob'
+import { Meter } from './Meter'
 import { AudioInPage } from './AudioInPage'
 import { DrumsPage } from './DrumsPage'
-import { InstrumentPage } from './InstrumentPage'
 import { JamTop } from './JamTop'
-import { phonesIcon } from './MixerDesk'
-import { session } from '../engine/session'
+import { instrument } from '../engine/instrument'
+import { jamEdit } from './jamEdit'
 import { Icon, Tag, type IconName } from './icons'
 
 const SUBPAGES: { id: JamPageId; icon: IconName; label: string; hint: string }[] = [
   { id: 'mix', icon: 'faders', label: 'MIX', hint: 'The four sources: level, on, CUE and where each one goes (deck A, deck B or the master)' },
   { id: 'drums', icon: 'drum', label: 'DRUMS', hint: 'Drum machine: steps, patterns and kits' },
-  { id: 'instrument', icon: 'keys', label: 'INSTR', hint: 'Instruments played from MIDI, with a piano roll' },
   { id: 'audioin', icon: 'jack', label: 'AUDIO IN', hint: 'A guitar, bass or keyboard through the sound interface, with effects and four loops' },
-  { id: 'session', icon: 'folder', label: 'SESSION', hint: 'Save, open, export and import the whole JAM' },
 ]
 
 const DEST_HINT = {
@@ -56,71 +52,80 @@ const DEST_COLOUR = { A: 'var(--a)', B: 'var(--b)', M: '#e6e0d4' } as const
 const pct = (v: number) => Math.round(v * 100) + '%'
 
 /**
- * One module as a MIXER channel: name (on/off) and CUE on top; the four AUX sends as knobs beside the
- * LED meter and the fader; where it goes (A B M) and edit below. The header takes the colour of the
- * destination, like the decks on the MIXER page.
+ * One module as a channel, laid out like a STEMS strip: its four AUX keys on top (pressed, the fader is that
+ * send, in the AUX colour, as beside the drum grid and the piano roll), the meter and fader, then its name
+ * (on/off), CUE, where it goes (A B M) and edit at the bottom.
  */
 function ModuleChannel({ id, label }: { id: JamModule; label: string }) {
   const j = useStore(jam)
   const m = useStore(mic)
+  const [aux, setAux] = useState<number | null>(null)
   const s = j.strips[id]
   const isMic = id === 'mic'
   const on = isMic ? m.talk : s.on
-  const level = isMic ? m.level : s.level
-  const edit = () => (isMic ? ui.setCentre('mic') : jam.setPage(id as JamPageId))
-  const setAux = (i: number, v: number) => jam.update(id, { aux: s.aux.map((a, k) => (k === i ? v : a)) })
+  const sending = aux !== null
+  const max = sending ? 1 : isMic ? 1.5 : 1.25
+  const value = sending ? s.aux[aux] : isMic ? m.level : s.level
+  const set = (v: number) =>
+    sending ? jam.update(id, { aux: s.aux.map((a, k) => (k === aux ? v : a)) }) : isMic ? mic.update({ level: v }) : jam.update(id, { level: v })
+  const edit = () => {
+    if (isMic) ui.setCentre('mic')
+    else if (id === 'drums' || id === 'audioin') jam.setPage(id)
+    else {
+      instrument.setActive(id)
+      jamEdit.showDrums(false)
+      ui.open('roll')
+    }
+  }
   return (
     <section
-      className={'md-panel md-deck jm-ch' + (on ? ' live' : '')}
-      style={{ '--dc': DEST_COLOUR[s.dest] } as React.CSSProperties}
+      className={'jx-ch' + (on ? ' live' : '') + (sending ? ' sending' : '')}
+      style={{ '--dc': DEST_COLOUR[s.dest], ...(sending ? { '--c': `var(--aux${aux + 1})` } : {}) } as React.CSSProperties}
       aria-label={'Channel ' + label}
     >
-      <header className="md-head">
-        <button
-          className={'jam-key jm-name' + (on ? ' on' : '')}
-          aria-pressed={on}
-          onClick={() => (isMic ? mic.setTalk(!m.talk) : jam.update(id, { on: !s.on }))}
-          title={isMic ? 'TALK: the voice goes out (same as TALK on the MIC page)' : `${label} on or off`}
-        >
-          <Tag icon={SOURCE_ICON[id]}>{id === 'instrument' ? 'INSTR' : label}</Tag>
-        </button>
-        <button
-          className={'md-pfl' + (s.cue ? ' on' : '')}
-          aria-pressed={s.cue}
-          onClick={() => jam.update(id, { cue: !s.cue })}
-          title={`Pre-listen ${label} in the headphones`}
-          aria-label={`CUE ${label}`}
-        >
-          {phonesIcon}
-        </button>
-      </header>
-      <div className="md-chbody">
-        <div className="md-knobs">
-          {s.aux.map((a, i) => (
-            <div key={i} className="md-krow">
-              <Knob label={'AUX ' + (i + 1)} value={a} min={0} max={1} reset={0} format={pct} onChange={(v) => setAux(i, v)} />
-              <span className="md-klabel">AUX{i + 1}</span>
-            </div>
-          ))}
-        </div>
-        <div className="md-fader">
-          <Meter node={jam.strip[id].post} label={label + ' level'} />
-          <Scale marks={FADER_MARKS} bare />
-          <input
-            className="vfader"
-            type="range"
-            min={0}
-            max={isMic ? 1.5 : 1.25}
-            step={0.005}
-            value={level}
-            aria-label={label + ' level'}
-            onChange={(e) => (isMic ? mic.update({ level: Number(e.target.value) }) : jam.update(id, { level: Number(e.target.value) }))}
-            onDoubleClick={() => (isMic ? mic.update({ level: 1 }) : jam.update(id, { level: 0.8 }))}
-          />
-          <Scale marks={FADER_MARKS} className="right" bare />
-        </div>
+      <div className="jx-aux" role="group" aria-label={label + ' AUX sends'}>
+        {s.aux.map((a, i) => (
+          <button
+            key={i}
+            className={'jam-key dm-ax' + (aux === i ? ' open' : '')}
+            style={{ '--c': `var(--aux${i + 1})`, '--v': a * 100 + '%' } as React.CSSProperties}
+            aria-pressed={aux === i}
+            onClick={() => setAux(aux === i ? null : i)}
+            title={`${label} to AUX ${i + 1}: ${pct(a)}. Press: the fader sets it; again: back to the level`}
+          >
+            {i + 1}
+            <span aria-hidden="true" />
+          </button>
+        ))}
       </div>
-      <footer className="jm-foot">
+      <div className="jx-fader">
+        <Meter node={jam.strip[id].post} label={label + ' level'} />
+        <input
+          className="vfader dm-fader"
+          type="range"
+          min={0}
+          max={max}
+          step={0.005}
+          value={value}
+          style={{ '--v': (value / max) * 100 + '%' } as React.CSSProperties}
+          aria-label={label + (sending ? ' AUX ' + (aux + 1) : ' level')}
+          onChange={(e) => set(Number(e.target.value))}
+          onDoubleClick={() => set(sending ? 0 : isMic ? 1 : 0.8)}
+        />
+      </div>
+      <span className="jx-val">{sending ? 'AUX ' + (aux + 1) + ' ' : ''}{pct(value)}</span>
+      <button
+        className={'jam-key jx-name' + (on ? ' on' : '')}
+        aria-pressed={on}
+        onClick={() => (isMic ? mic.setTalk(!m.talk) : jam.update(id, { on: !s.on }))}
+        title={isMic ? 'TALK: the voice goes out (same as TALK on the MIC page)' : `${label} on or off`}
+      >
+        <Tag icon={SOURCE_ICON[id]}>{label}</Tag>
+      </button>
+      <button className={'jam-key jx-cue' + (s.cue ? ' on' : '')} aria-pressed={s.cue} onClick={() => jam.update(id, { cue: !s.cue })} title={`Pre-listen ${label} in the headphones`} aria-label={`CUE ${label}`}>
+        <Tag icon="phones">CUE</Tag>
+      </button>
+      <div className="jx-foot">
         <div className="cp-seg jam-dest" role="radiogroup" aria-label={label + ' goes to'}>
           {DESTS.map((d) => (
             <button
@@ -135,17 +140,17 @@ function ModuleChannel({ id, label }: { id: JamModule; label: string }) {
             </button>
           ))}
         </div>
-        <button className="jam-key jam-edit" onClick={edit} title={isMic ? 'Open the MIC page' : `Open ${label}`} aria-label={`Edit ${label}`}>
-          ⚙
+        <button className="jam-key jx-edit" onClick={edit} title={isMic ? 'Open the MIC page' : id === 'drums' || id === 'audioin' ? `Open ${label}` : `${label}: its piano roll in the JAM tab below`} aria-label={`Edit ${label}`}>
+          <Icon name="gear" size={12} />
         </button>
-      </footer>
+      </div>
     </section>
   )
 }
 
 function MixPage() {
   return (
-    <div className="md jm-desk">
+    <div className="jx-desk">
       {JAM_MODULES.map((m) => (
         <ModuleChannel key={m.id} id={m.id} label={m.label} />
       ))}
@@ -153,108 +158,8 @@ function MixPage() {
   )
 }
 
-const when = (iso: string) => {
-  const d = new Date(iso)
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-}
 
-const download = (name: string, bytes: Uint8Array<ArrayBuffer>) => {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }))
-  link.download = name
-  link.click()
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-}
-
-/** SESSION: save the whole JAM by name (or as a template), open, export and import `.riddimx`. */
-function SessionPage() {
-  const s = useStore(session)
-  const [name, setName] = useState('')
-  const [template, setTemplate] = useState(false)
-  const picker = useRef<HTMLInputElement>(null)
-  const exportOne = async (id: string) => {
-    const f = await session.exportFile(id)
-    if (f) download(f.name, f.bytes)
-  }
-  const current = s.list.find((m) => m.id === s.current)
-  return (
-    <div className="jam-ses">
-      <div className="jam-ses-row">
-        <input
-          className="jam-ses-name"
-          value={name}
-          placeholder={current?.name ?? 'Session name'}
-          maxLength={48}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && void session.save(name || current?.name || '', template).then((id) => id && setName(''))}
-          aria-label="Session name"
-        />
-        <button className={'jam-key' + (template ? ' on' : '')} onClick={() => setTemplate(!template)} title="Save it as a template: a starting point to open again and again" aria-pressed={template}>
-          <Tag icon="template">TEMPLATE</Tag>
-        </button>
-        <button className="jam-key" disabled={s.busy} onClick={() => void session.save(name || current?.name || '', template).then((id) => id && setName(''))} title="Save the whole JAM: clock, strips, drums, instruments, input, effects and the loops">
-          <Tag icon="save">SAVE</Tag>
-        </button>
-        <button className="jam-key" disabled={s.busy} onClick={() => void exportOne('now')} title="Export the JAM as it is now as a .riddimx file (to take to another computer)">
-          <Tag icon="upload">EXPORT</Tag>
-        </button>
-        <button className="jam-key" disabled={s.busy} onClick={() => picker.current?.click()} title="Import a .riddimx file">
-          <Tag icon="download">IMPORT</Tag>
-        </button>
-        <input ref={picker} type="file" accept=".riddimx,application/zip" hidden onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f) void session.importFile(f)
-          }} />
-      </div>
-      {s.recover && (
-        <div className="jam-ses-recover" role="alert">
-          <span>RiddimX closed without saving the JAM. Its last state was kept{s.lastSaved ? ` (${when(s.lastSaved)})` : ''}.</span>
-          <button className="jam-key" onClick={() => void session.open('last')}>
-            <Tag icon="open">REOPEN</Tag>
-          </button>
-          <button className="jam-key" onClick={() => session.dismissRecover()}>
-            <Tag icon="close">DISMISS</Tag>
-          </button>
-        </div>
-      )}
-      {s.error && (
-        <div className="jam-ses-recover" role="alert" onClick={() => session.dismissError()}>
-          <span>{s.error}</span>
-        </div>
-      )}
-      <div className="jam-ses-list" role="list">
-        {s.list.map((m) => (
-          <div key={m.id} className={'jam-ses-item' + (m.id === s.current ? ' current' : '')} role="listitem">
-            <span className="jam-ses-title">
-              {m.name}
-              {m.template && <span className="jam-ses-tag">{m.factory ? 'FACTORY' : 'TEMPLATE'}</span>}
-              {m.hasLoop && <span className="jam-ses-tag">LOOP</span>}
-            </span>
-            <span className="jam-ses-date">{m.factory ? '' : when(m.saved)}</span>
-            <button className="jam-key" disabled={s.busy} onClick={() => void session.open(m.id)} title={m.template ? 'Start from this template' : 'Open: the JAM becomes this session'}>
-              <Tag icon="open">OPEN</Tag>
-            </button>
-            <button className="jam-key jam-ses-icon" disabled={s.busy} onClick={() => void exportOne(m.id)} title="Export as .riddimx" aria-label={`Export ${m.name}`}>
-              <Icon name="upload" />
-            </button>
-            <button className="jam-key jam-ses-icon" disabled={m.factory} onClick={() => void session.remove(m.id)} title="Delete this session" aria-label={`Delete ${m.name}`}>
-              <Icon name="trash" />
-            </button>
-          </div>
-        ))}
-      </div>
-      <div className="jam-ses-foot">
-        <span className="jam-cap">{s.lastSaved ? `AUTOSAVED ${when(s.lastSaved)}` : 'AUTOSAVE ON'}</span>
-        <button className="jam-key" disabled={!s.lastSaved || s.busy} onClick={() => void session.open('last')} title="Open the JAM as it was last autosaved">
-          <Tag icon="history">LAST</Tag>
-        </button>
-      </div>
-    </div>
-  )
-}
-
-const SOURCE_ICON: Record<JamModule, IconName> = { drums: 'drum', instrument: 'keys', audioin: 'jack', mic: 'mic' }
+const SOURCE_ICON: Record<JamModule, IconName> = { drums: 'drum', bass: 'bass', organ: 'keys', lead: 'line', audioin: 'jack', mic: 'mic' }
 
 /** JAM: play live next to the decks. Subpages are only views: every engine keeps running whichever is open. */
 export function JamPage() {
@@ -268,7 +173,7 @@ export function JamPage() {
           </button>
         ))}
       </nav>
-      {page !== 'drums' && page !== 'instrument' && (
+      {page !== 'drums' && (
         <div className="dm jam-head">
           <JamTop>
             <div className="dm-well jam-posw">
@@ -281,9 +186,7 @@ export function JamPage() {
       <div className="jam-body">
         {page === 'mix' && <MixPage />}
         {page === 'drums' && <DrumsPage />}
-        {page === 'instrument' && <InstrumentPage />}
         {page === 'audioin' && <AudioInPage />}
-        {page === 'session' && <SessionPage />}
       </div>
     </div>
   )
