@@ -3,6 +3,7 @@ import { mixer } from './mixer'
 import { clock, type ClockSource } from './clock'
 import { jam } from './jam'
 import { drums } from './drums'
+import { song } from './song'
 import { FLAT_INST, instrument } from './instrument'
 import { audioIn } from './audioin'
 import { looper, LOOPS } from './looper'
@@ -39,6 +40,8 @@ export interface SessionData {
   clock: { source: ClockSource; bpm: number }
   jam: ReturnType<typeof jam.snapshot>
   drums: ReturnType<typeof drums.snapshot>
+  /** The parts on the timeline (not in the sessions of older versions). */
+  song?: ReturnType<typeof song.snapshot>
   instrument: ReturnType<typeof instrument.snapshot>
   audioIn: ReturnType<typeof audioIn.snapshot>
   looper: ReturnType<typeof looper.snapshot>
@@ -207,7 +210,7 @@ class Session extends Store<SessionState> {
       }
     })
     const change = () => this.changed()
-    for (const s of [clock, jam, drums, instrument, audioIn, looper]) s.subscribe(change)
+    for (const s of [clock, jam, drums, song, instrument, audioIn, looper]) s.subscribe(change)
   }
 
   async refresh(): Promise<void> {
@@ -258,6 +261,7 @@ class Session extends Store<SessionState> {
       clock: { source: c.source, bpm: c.bpm },
       jam: jam.snapshot(),
       drums: drums.snapshot(),
+      song: song.snapshot(),
       instrument: instrument.snapshot(),
       audioIn: audioIn.snapshot(),
       looper: looper.snapshot(),
@@ -339,6 +343,7 @@ class Session extends Store<SessionState> {
     if (d.clock.source === 'INT') clock.setBpm(d.clock.bpm)
     jam.restore(d.jam)
     drums.restore(d.drums)
+    song.restore(d.song)
     instrument.restore(d.instrument)
     audioIn.restore(d.audioIn)
     const refs = loopsOf(d)

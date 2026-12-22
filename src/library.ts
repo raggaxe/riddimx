@@ -15,7 +15,7 @@ import { detectKey } from './engine/key'
 import { groupRiddims, riddimPrint, type RiddimPrint } from './engine/riddim'
 import { Cancelled, fileId, setUrgent, stemsModel, stemsFor, warmStems } from './engine/ai/stems'
 import { MODEL } from './engine/ai/demucs'
-import { KARAOKE_MODEL } from './engine/ai/karaoke'
+import { KARAOKE_RATE, KARAOKE_TAG } from './engine/ai/karaoke'
 import { canSplitVox, hasVox, splitVox } from './engine/ai/vocalsplit'
 
 export interface Entry {
@@ -63,6 +63,7 @@ interface LibraryState {
   separating: string | null // id of the file whose stems are being separated now
   sepProgress: number // 0..1, of that file
   progress: Record<string, number> // id → 0..1 of every separation under way (one overtaken by a deck waits)
+  voxProgress: Record<string, number> // id → 0..1 of its voice being split into LEAD and BACKING by the queue
   stemsWaiting: string[] // ids of files not checked yet or with no stems yet, in order
   stemsUpgrade: string[] // ids of files playing with stems by an older model, to separate again when nothing waits
   voxWaiting: string[] // ids of files with stems whose vocal is not split into LEAD and BACKING yet
@@ -146,6 +147,7 @@ class Library extends Store<LibraryState> {
       separating: null,
       sepProgress: 0,
       progress: {},
+      voxProgress: {},
       stemsWaiting: [],
       stemsUpgrade: [],
       voxWaiting: [],
@@ -177,7 +179,7 @@ class Library extends Store<LibraryState> {
     this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
     // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
     // their stems are done.
-    this.splitVoices(this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems && e.stems !== 'error' && e.vox !== KARAOKE_MODEL).map((e) => e.id))
+    this.splitVoices(this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems && e.stems !== 'error' && e.vox !== KARAOKE_TAG).map((e) => e.id))
     // Find the BPM of every saved clip up front, so it is known before the clip reaches a deck.
     for (const e of this.state.entries) this.lookup(e)
     // Files saved without their measurements (added before this existed) are measured in the background.
@@ -390,7 +392,7 @@ class Library extends Store<LibraryState> {
   /** One file's LEAD and BACKING (split from its stored VOCAL stem and stored, or already there). */
   private async splitVoice(id: string): Promise<void> {
     const entry = this.byId(id)
-    if (!entry || entry.kind !== 'local' || !entry.stems || entry.stems === 'error' || entry.vox === KARAOKE_MODEL || this.isMissing(entry)) return
+    if (!entry || entry.kind !== 'local' || !entry.stems || entry.stems === 'error' || entry.vox === KARAOKE_TAG || this.isMissing(entry)) return
     let result = 'error'
     try {
       const bytes = await this.bytesOf(entry)
@@ -399,14 +401,15 @@ class Library extends Store<LibraryState> {
       if (!(await hasVox(sha))) {
         const files = await desktop?.stemsCached(sha)
         if (!files) return // its stems are not stored (any more): split again with them
-        const vocals = await mixer.ctx.decodeAudioData(files.vocals.slice().buffer)
-        await splitVox(sha, vocals, (p) => this.progressed(id, p))
+        // Decoded at the model's own rate (the stored stems are 44.1 kHz): no resampling on the way in.
+        const vocals = await new OfflineAudioContext(2, 1, KARAOKE_RATE).decodeAudioData(files.vocals.slice().buffer)
+        await splitVox(sha, vocals, (p) => this.progressed(id, p, 'voxProgress'))
       }
-      if (await hasVox(sha)) result = KARAOKE_MODEL
+      if (await hasVox(sha)) result = KARAOKE_TAG
     } catch (e) {
       console.warn('Vocal split failed', entry.title, e)
     } finally {
-      this.progressed(id, null)
+      this.progressed(id, null, 'voxProgress')
     }
     if (this.byId(id)) this.patchEntry(id, { vox: result })
   }
@@ -462,7 +465,7 @@ class Library extends Store<LibraryState> {
       // New stems replace the stored ones, LEAD and BACKING with them: made again from the new VOCAL.
       const fresh = result !== entry.stems
       this.patchEntry(id, fresh ? { stems: result, vox: undefined } : { stems: result })
-      if (result !== 'error' && (fresh || this.byId(id)?.vox !== KARAOKE_MODEL)) this.splitVoices([id])
+      if (result !== 'error' && (fresh || this.byId(id)?.vox !== KARAOKE_TAG)) this.splitVoices([id])
     }
     this.splitting = false
   }
@@ -481,17 +484,19 @@ class Library extends Store<LibraryState> {
     }
   }
 
-  private progressed(id: string, p: number | null): void {
-    const progress = { ...this.state.progress }
+  /** A separation's progress on its row: the stems ('progress') or LEAD and BACKING ('voxProgress'). */
+  private progressed(id: string, p: number | null, map: 'progress' | 'voxProgress' = 'progress'): void {
+    const progress = { ...this.state[map] }
     if (p !== null) {
       progress[id] = p
-      this.set({ progress, separating: id, sepProgress: p })
+      this.set({ [map]: progress, separating: id, sepProgress: p })
       return
     }
     if (!(id in progress)) return
     delete progress[id]
-    const other = this.state.separating === id ? (Object.keys(progress)[0] ?? null) : this.state.separating
-    this.set({ progress, separating: other, sepProgress: other ? progress[other] : 0 })
+    const rest = { ...(map === 'progress' ? this.state.voxProgress : this.state.progress), ...progress }
+    const other = this.state.separating === id ? (Object.keys(rest)[0] ?? null) : this.state.separating
+    this.set({ [map]: progress, separating: other, sepProgress: other ? rest[other] : 0 })
   }
 
   /** Next in the library's own queue (it went on a deck). */

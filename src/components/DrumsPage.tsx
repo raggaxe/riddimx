@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { useStore } from '../store'
 import { clock } from '../engine/clock'
 import { jam } from '../engine/jam'
+import { TRACKS, instrument } from '../engine/instrument'
+import { ui } from '../ui'
 import { drums, levelOf, PATTERNS, velocityOf, type PatternId } from '../engine/drums'
 import { KITS, VOICES } from '../engine/drumkit'
 import { Meter } from './Meter'
@@ -214,6 +216,7 @@ export function DrumsPage() {
             ))}
           </div>
         )}
+        <InstTabs />
         <span className="dm-gap" />
         <button className="jam-key dm-i" onClick={() => menus.copy(d.current)} title="Copy this pattern" aria-label="Copy">
           <Icon name="copy" size={13} />
@@ -236,6 +239,39 @@ export function DrumsPage() {
         </button>
       </div>
       {menus.overlays}
+    </div>
+  )
+}
+
+/**
+ * The instruments, as tabs of the drum machine: each opens the JAM tab below on its piano roll (and its
+ * channel's fader). The one open there is raised.
+ */
+function InstTabs() {
+  const tab = useStore(ui).tab
+  const below = useStore(jamEdit)
+  const drumsBelow = below.drums || below.song
+  const active = useStore(instrument).active
+  return (
+    <div className="dm-inst" role="group" aria-label="Instruments: open in the JAM tab below">
+      {TRACKS.map((t) => {
+        const open = tab === 'roll' && !drumsBelow && active === t.id
+        return (
+          <button
+            key={t.id}
+            className={'jam-key' + (open ? ' on' : '')}
+            aria-pressed={open}
+            onClick={() => {
+              instrument.setActive(t.id)
+              jamEdit.showDrums(false)
+              ui.open('roll')
+            }}
+            title={`${t.label}: its piano roll in the JAM tab below`}
+          >
+            {t.label}
+          </button>
+        )
+      })}
     </div>
   )
 }

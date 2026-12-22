@@ -6,7 +6,7 @@ const WORD: Record<JobState, string> = { queued: 'In queue', processing: 'Proces
 
 /** The one state the circle shows: a failure first, then work running, then work waiting. */
 export function overallState(s: TrackProcessing): JobState {
-  const all = [s.bpm, s.key, s.stems]
+  const all = [s.bpm, s.key, s.stems, s.vox]
   return (['error', 'processing', 'queued'] as const).find((state) => all.includes(state)) ?? 'done'
 }
 
@@ -19,7 +19,7 @@ interface Spot {
 
 /**
  * The small circle that says where a track is in the background work: green = ready, spinning yellow =
- * processing, hollow grey = in the queue, red = failed. The detail (BPM, key, stems) is on hover only.
+ * processing, hollow grey = in the queue, red = failed. The detail (BPM, key, stems, backing vocals) is on hover only.
  */
 export function ProcessDot({ status }: { status: TrackProcessing }) {
   const [spot, setSpot] = useState<Spot | null>(null)
@@ -29,9 +29,10 @@ export function ProcessDot({ status }: { status: TrackProcessing }) {
       ['BPM', status.bpm],
       ['Key', status.key],
       ['Stems', status.stems],
+      ['Backing', status.vox],
     ] as const
   ).map(([name, job]) => {
-    const progress = name === 'Stems' && job === 'processing' ? status.stemsProgress : undefined
+    const progress = job !== 'processing' ? undefined : name === 'Stems' ? status.stemsProgress : name === 'Backing' ? status.voxProgress : undefined
     return [name, job, WORD[job] + (progress === undefined ? '' : ' ' + Math.round(progress * 100) + '%')]
   })
 

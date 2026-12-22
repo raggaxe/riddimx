@@ -23,6 +23,8 @@ const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2]
 interface State {
   /** The bottom JAM tab shows the drum grid (else the roll of the instrument picked). */
   drums: boolean
+  /** The bottom JAM tab shows SESSION: the song's parts and the sessions saved (over drums and roll). */
+  song: boolean
   tool: Tool
   /** The drum voice picked by its name: the centre's fader, the editor's sound panel and velocity lane. */
   voice: number | null
@@ -53,11 +55,15 @@ const repeatAfter = (span: number) => {
 
 class JamEdit extends Store<State> {
   constructor() {
-    super({ drums: true, tool: 'draw', voice: null, notes: new Set(), cursor: null, clip: null, view: FIT, homeId: 0, grid: 0, level: 1 })
+    super({ drums: true, song: false, tool: 'draw', voice: null, notes: new Set(), cursor: null, clip: null, view: FIT, homeId: 0, grid: 0, level: 1 })
   }
 
   showDrums(drums: boolean): void {
-    this.set({ drums })
+    this.set({ drums, song: false })
+  }
+
+  showSong(): void {
+    this.set({ song: true })
   }
 
   setTool(tool: Tool): void {

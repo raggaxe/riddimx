@@ -3,19 +3,18 @@ import { createPortal } from 'react-dom'
 import { useStore } from '../store'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { clock } from '../engine/clock'
-import { jam } from '../engine/jam'
 import { BARS, QUANTS, TRACKS, instrument } from '../engine/instrument'
-import { patch } from '../engine/synth'
 import { readSmf, writeSmf, type SmfFile } from '../engine/smf'
 import { ImportList, PianoRoll, QUANT_LABEL, QUANT_TIP, rollKeys } from './PianoRoll'
 import { DrumEditor } from './DrumEditor'
 import { DragField } from './DragField'
 import { ModeKeys } from './ModeKeys'
 import { jamEdit, MAX_ZOOM_Y, MIN_ZOOM_Y } from './jamEdit'
-import { InstIcon } from './InstIcon'
 import { useInstSound } from './InstSound'
 import { Icon, Tag } from './icons'
-import { JamTop } from './JamTop'
+import { JamTop, SideFader } from './JamTop'
+import { InstSide } from './InstSide'
+import { SongPage } from './SongPage'
 
 /** The tools over the big roll: DRAW / SELECT, edits, length, zoom, loop, quantize, octave. */
 function RollTools() {
@@ -71,10 +70,6 @@ function RollTools() {
           <Icon name="undo" size={14} />
         </button>
       </div>
-      <button className="jam-key je-quantize" disabled={!t.notes.length} onClick={pick(quantizeItems)} title={`QUANTIZE: ${marked ? 'the marked notes' : 'every note of the loop'} go to the grid you pick, as far as AMOUNT says. Applies once; UNDO brings them back`}>
-        <Tag icon="magnet">QUANT</Tag>
-      </button>
-      <span className="je-sep" />
       <div className="je-grp" role="group" aria-label="Length of the marked notes">
         <span className="jam-cap">LENGTH</span>
         <button className="jam-key je-sq" disabled={!marked} onClick={() => jamEdit.scaleLength(0.5)} title="LENGTH: the marked notes half as long">
@@ -109,10 +104,17 @@ function RollTools() {
         </button>
       </div>
       <span className="je-sep" />
-      <div className="je-grp" role="group" aria-label="Time">
+      <div className="je-grp" role="group" aria-label="Loop">
         <button className="jam-key je-val" onClick={pick(barItems)} title="BARS: how long the loop is">
           <span className="jam-cap">BARS</span>
           <span className="je-v">{t.bars} ▾</span>
+        </button>
+      </div>
+      <span className="je-sep" />
+      {/* Everything about the grid in one place: QUANT now, the GRID it snaps to, INPUT Q while playing, and how far (AMOUNT). */}
+      <div className="je-grp je-qgrp" role="group" aria-label="Quantize">
+        <button className="jam-key je-quantize" disabled={!t.notes.length} onClick={pick(quantizeItems)} title={`QUANTIZE: ${marked ? 'the marked notes' : 'every note of the loop'} go to the grid you pick, as far as AMOUNT says. Applies once; UNDO brings them back`}>
+          <Tag icon="magnet">QUANT</Tag>
         </button>
         <button className="jam-key je-val" onClick={pick(gridItems)} title="GRID: the lines on the roll, and what drawn, moved and resized notes snap to. AUTO follows INPUT Q">
           <span className="jam-cap">GRID</span>
@@ -142,19 +144,6 @@ function RollTools() {
         </label>
       </div>
       <span className="je-gap" />
-      <div className="je-grp" role="group" aria-label="Octave">
-        <span className="jam-cap">OCT</span>
-        <button className="jam-key je-sq" onClick={() => instrument.setOct(t.oct - 1)} disabled={t.oct <= -3} aria-label="Octave down">
-          −
-        </button>
-        <span className="je-oct" title={`Octave played on ${spec.label}`}>
-          {t.oct > 0 ? '+' + t.oct : t.oct}
-        </span>
-        <button className="jam-key je-sq" onClick={() => instrument.setOct(t.oct + 1)} disabled={t.oct >= 3} aria-label="Octave up">
-          +
-        </button>
-      </div>
-      <span className="je-sep" />
       <button className="jam-key je-sq je-clear" aria-label="Clear" disabled={!t.notes.length} onClick={() => instrument.clear()} title={`Clear every note of ${spec.label} (UNDO brings them back)`}>
         <Icon name="trash" size={14} />
       </button>
@@ -169,18 +158,18 @@ function RollTools() {
  */
 export function JamEditor() {
   const s = useStore(instrument)
-  const drumsOpen = useStore(jamEdit).drums
-  const page = useStore(jam).page
+  const view = useStore(jamEdit)
+  const songOpen = view.song
+  const drumsOpen = view.drums && !songOpen
+  const rollOpen = !view.drums && !songOpen
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
-  useEffect(() => {
-    if (page === 'drums') jamEdit.showDrums(true)
-    else if (page === 'instrument') jamEdit.showDrums(false)
-  }, [page])
   const sound = useInstSound()
   const picker = useRef<HTMLInputElement>(null)
   const [loaded, setLoaded] = useState<{ file: SmfFile; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The fader beside the roll: the instrument's channel level, or one of its AUX sends.
+  const [aux, setAux] = useState<number | null>(null)
   // EXPAND: the editor in a big window over the app, with the JAM transport in it. Esc or the X puts it back.
   const [big, setBig] = useState(false)
   useEffect(() => {
@@ -218,14 +207,18 @@ export function JamEditor() {
   const empty = TRACKS.every((t) => !s.tracks[t.id].notes.length)
   const editor = (
     <div className="jam">
-      {drumsOpen ? (
+      {songOpen ? (
+        <SongPage />
+      ) : drumsOpen ? (
         <DrumEditor />
       ) : (
         <div className="je" tabIndex={-1} onKeyDown={rollKeys}>
+          <InstSide sound={sound} />
           <div className="je-main">
             <RollTools />
             <PianoRoll keysW={46} big />
           </div>
+          <SideFader id={s.active} label={TRACKS.find((t) => t.id === s.active)!.label} one={null} aux={aux} onAll={() => setAux(null)} onAux={setAux} />
         </div>
       )}
     </div>
@@ -236,32 +229,20 @@ export function JamEditor() {
         createPortal(
           <div className="jam je-pick">
             <div className="je-picks" role="radiogroup" aria-label="Editor">
-              <button role="radio" aria-checked={drumsOpen} className={'jam-key' + (drumsOpen ? ' on' : '')} onClick={() => jamEdit.showDrums(true)}>
+              <button role="radio" aria-checked={drumsOpen} className={'jam-key' + (drumsOpen ? ' on' : '')} onClick={() => jamEdit.showDrums(true)} title="The drum grid, large">
                 <Icon name="drum" size={13} />
-              DRUMS
+                DRUMS
               </button>
-              {TRACKS.map((t) => {
-                const on = !drumsOpen && s.active === t.id
-                return (
-                  <button
-                    key={t.id}
-                    role="radio"
-                    aria-checked={on}
-                    className={'jam-key' + (on ? ' on' : '')}
-                    onClick={() => {
-                      instrument.setActive(t.id)
-                      jamEdit.showDrums(false)
-                    }}
-                    onContextMenu={(e) => sound.openMenu(e, t.id)}
-                    title={`${t.label}: ${patch(s.tracks[t.id].sound).label}. Right-click: change or edit the sound`}
-                  >
-                    <InstIcon sound={s.tracks[t.id].sound} size={13} />
-                    {t.label}
-                  </button>
-                )
-              })}
+              <button role="radio" aria-checked={rollOpen} className={'jam-key' + (rollOpen ? ' on' : '')} onClick={() => jamEdit.showDrums(false)} title="BASS, KEYS and LEAD on the piano roll">
+                <Icon name="keys" size={13} />
+                INSTRUMENTS
+              </button>
+              <button role="radio" aria-checked={songOpen} className={'jam-key' + (songOpen ? ' on' : '')} onClick={() => jamEdit.showSong()} title="SESSION: the song laid out as parts (A 16 bars, C 4…), and the sessions saved">
+                <Icon name="folder" size={13} />
+                SESSION
+              </button>
             </div>
-            {!drumsOpen && (
+            {rollOpen && (
               <div className="je-picks">
                 <button className="jam-key" onClick={(e) => sound.editSound(e.currentTarget, s.active)} title="The instrument, tune, attack, decay, EQ, filter, drive and pan of the one picked">
                   <Tag icon="gear">SOUND</Tag>

@@ -5,19 +5,24 @@ import { AUX_COUNT } from './stems'
 import { LiveStrip, type Dest, type StripSettings } from './livestrip'
 
 /**
- * JAM page: the four modules that play live next to the decks (DRUMS, INSTRUMENT, AUDIO IN, MIC), each
+ * JAM page: the modules that play live next to the decks (DRUMS, BASS, KEYS, LEAD, AUDIO IN, MIC), each
  * with its own level, on key, CUE, AUX sends and destination A / B / M. The engines behind DRUMS,
  * INSTRUMENT and AUDIO IN come in later steps; their strips already exist, so routing is in place.
  * The MIC module is the MIC page's voice: its level and TALK are the MIC's own, only the route is new.
  */
-export type JamModule = 'drums' | 'instrument' | 'audioin' | 'mic'
+export type JamModule = 'drums' | 'bass' | 'organ' | 'lead' | 'audioin' | 'mic'
+/** The instruments each have a channel of their own (ids are the instrument tracks': KEYS is 'organ'). */
+export const INST_MODULES = ['bass', 'organ', 'lead'] as const
 export const JAM_MODULES: { id: JamModule; label: string }[] = [
   { id: 'drums', label: 'DRUMS' },
-  { id: 'instrument', label: 'INSTRUMENT' },
+  { id: 'bass', label: 'BASS' },
+  { id: 'organ', label: 'KEYS' },
+  { id: 'lead', label: 'LEAD' },
   { id: 'audioin', label: 'AUDIO IN' },
   { id: 'mic', label: 'MIC' },
 ]
-export type JamPageId = 'mix' | 'drums' | 'instrument' | 'audioin' | 'session'
+/** The JAM pages in the centre. The instruments are played and edited in the JAM tab below. */
+export type JamPageId = 'mix' | 'drums' | 'audioin'
 
 export interface JamState {
   page: JamPageId
@@ -30,7 +35,9 @@ const LS = 'vx_jam'
 const fresh = (dest: Dest): StripSettings => ({ on: true, level: 0.8, dest, cue: false, aux: Array(AUX_COUNT).fill(0) })
 const DEFAULTS: Record<JamModule, StripSettings> = {
   drums: fresh('M'),
-  instrument: fresh('M'),
+  bass: fresh('M'),
+  organ: fresh('M'),
+  lead: fresh('M'),
   audioin: fresh('M'),
   mic: { ...fresh('M'), level: 1 },
 }
@@ -59,19 +66,24 @@ class Jam extends Store<JamState> {
 
   constructor() {
     const s = saved()
+    // Saved before the instruments had a channel each: the one INSTRUMENT strip goes to all three.
+    const old = (s.strips as Record<string, Partial<StripSettings>> | undefined)?.instrument
     const strips = Object.fromEntries(
-      JAM_MODULES.map(({ id }) => [id, clean(s.strips?.[id], DEFAULTS[id])]),
+      JAM_MODULES.map(({ id }) => [id, clean(s.strips?.[id] ?? (INST_MODULES.includes(id as never) ? old : undefined), DEFAULTS[id])]),
     ) as Record<JamModule, StripSettings>
     // The MIC's level and TALK stay the MIC page's: its strip only routes.
     strips.mic = { ...strips.mic, on: true, level: 1 }
-    const page: JamPageId = s.page === 'drums' || s.page === 'instrument' || s.page === 'audioin' || s.page === 'session' ? s.page : 'mix'
+    const was = s.page as string | undefined
+    const page: JamPageId = was === 'drums' || was === 'instrument' ? 'drums' : was === 'audioin' ? was : 'mix'
     super({ page, strips, rec: false })
     const make = (id: JamModule, master: AudioNode, onDest?: (d: Dest) => void) => new LiveStrip(master, strips[id], onDest)
     // The voice leaves its fixed way to the master and goes through its strip; M is still after the duck.
     mic.voiceOut.disconnect()
     this.strip = {
       drums: make('drums', mixer.masterGain),
-      instrument: make('instrument', mixer.masterGain),
+      bass: make('bass', mixer.masterGain),
+      organ: make('organ', mixer.masterGain),
+      lead: make('lead', mixer.masterGain),
       audioin: make('audioin', mixer.masterGain),
       mic: make('mic', mic.join, (d) => mic.setToDeck(d !== 'M')),
     }

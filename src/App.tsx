@@ -67,7 +67,7 @@ function DubBoxLive() {
 }
 
 export function App() {
-  const { tab, layout, mode, centre } = useStore(ui)
+  const { tab, layout, mode } = useStore(ui)
   const simple = mode === 'simple'
   // Simple mode shows the hot cue pads only.
   useEffect(() => {
@@ -137,8 +137,8 @@ export function App() {
           {tabButton('master', 'gauge', 'Master')}
           {tabButton('spotify', 'disc', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'download', 'Download')}
-          {/* The JAM's editors (drum grid and piano roll): shown while JAM is open (or the tab is). */}
-          {!simple && (centre === 'jam' || tab === 'roll') && tabButton('roll', 'keys', 'Jam')}
+          {/* The JAM's editors (drum grid and piano roll), always there in PRO. */}
+          {!simple && tabButton('roll', 'keys', 'Jam')}
           {/* The open tab's own tools (search, add files…) sit here, on the tab row, not on a row of their own. */}
           <div className="tab-tools" id="tab-tools" />
         </nav>

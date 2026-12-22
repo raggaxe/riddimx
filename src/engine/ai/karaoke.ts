@@ -4,6 +4,7 @@
  *  · 44.1 kHz stereo, cut into chunks of 261120 samples that keep 2560 at each end as context;
  *  · each chunk's spectrogram (STFT 5120 / hop 1024, periodic Hann, centred with reflection) is fed to the
  *    model as [1, 4, 2048, 256] (left re, left im, right re, right im, the first 2048 bins);
+ *  · the three lowest bins are cleared, as UVR does;
  *  · the model gives the part that is not the lead singer ("Instrumental" in UVR's terms: on a VOCAL stem,
  *    the backing vocals), which is turned back to sound and scaled by 1.065; the lead is what is left.
  * No DOM and no ONNX import: the caller passes `run`, so this works in a Web Worker and in Node tests.
@@ -12,6 +13,8 @@
 export const KARAOKE_RATE = 44100
 export const KARAOKE_MODEL = 'UVR_MDXNET_KARA_2'
 export const KARAOKE_URL = '/models/' + KARAOKE_MODEL + '.onnx'
+/** What a stored LEAD and BACKING was made by: the model and the way round it (2: resampled with a filter, low bins cleared). Must match VOX_MODEL in electron/main.cjs. */
+export const KARAOKE_TAG = KARAOKE_MODEL + '/2'
 
 const NFFT = 5120
 const HOP = 1024
@@ -144,7 +147,8 @@ function stft(left: Float32Array, right: Float32Array): Float32Array {
         fi[i] = 0
       }
       fft(fr, fi, gr, gi, false)
-      for (let f = 0; f < DIM_F; f++) {
+      // UVR clears the three lowest bins before the model (spek[:, :, :3, :] *= 0).
+      for (let f = 3; f < DIM_F; f++) {
         input[((ch * 2) * DIM_F + f) * DIM_T + t] = gr[f]
         input[((ch * 2 + 1) * DIM_F + f) * DIM_T + t] = gi[f]
       }

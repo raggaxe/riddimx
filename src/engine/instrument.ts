@@ -2,6 +2,7 @@ import { Store, clamp } from '../store'
 import { mixer } from './mixer'
 import { clock } from './clock'
 import { scheduler } from './scheduler'
+import { song, SONG_INST, type SongInst } from './song'
 import { jam } from './jam'
 import { PATCHES, patch, playVoice, warm, type NoteShape, type SoundId, type Voice } from './synth'
 import { Shaper, type Colour } from './shaper'
@@ -17,7 +18,7 @@ import { changeMode, LINE_BARS, makeLine, progression, type LineRecipe, type Mod
  * beside the piano roll) play; with REC on and the clock running, what is played is written into its
  * loop on top of what is there (overdub), on the nearest grid step when QUANT is on.
  *
- *   voice ─► EDIT SOUND (EQ, filter, drive, pan) ─► track (level, mute) ─► bus ─► the INSTRUMENT strip (level, CUE, AUX, A / B / M)
+ *   voice ─► EDIT SOUND (EQ, filter, drive, pan) ─► track (level, mute) ─► its own JAM strip (BASS, KEYS or LEAD: level, CUE, AUX, A / B / M)
  *
  * KEY: the key the three loops are written in. Another key moves all of them together, each kept in its
  * own register; AUTO takes the key of the deck on air (as heard: pitch and KEY SHIFT included) and, while
@@ -183,7 +184,6 @@ function swingOf(beat: number, swing: number): number {
 
 class Instrument extends Store<InstrumentState> {
   private nodes: Record<TrackId, TrackNodes>
-  private bus: GainNode
   private live = new Map<number, Live>() // key: the note as played (after the octave shift)
   private sustained = new Set<number>()
   private sustain = false
@@ -209,15 +209,13 @@ class Instrument extends Store<InstrumentState> {
       held: [],
     })
     const ctx = mixer.ctx
-    this.bus = ctx.createGain()
-    this.bus.connect(jam.strip.instrument.input)
     const lfo = ctx.createOscillator()
     lfo.frequency.value = 5.6
     lfo.start()
     this.nodes = Object.fromEntries(
       TRACKS.map(({ id }) => {
         const out = ctx.createGain()
-        out.connect(this.bus)
+        out.connect(jam.strip[id].input)
         const detune = ctx.createGain()
         const bend = ctx.createConstantSource()
         bend.offset.value = 0
@@ -235,6 +233,8 @@ class Instrument extends Store<InstrumentState> {
     this.sink.message = (type, ch, d1, d2, stamp) => this.midi(type, d1, d2, stamp)
     this.sink.allOff = () => this.allOff()
     scheduler.add((from, to, timeOf) => this.schedule(from, to, timeOf))
+    // REC TAKE: an instrument is in when it is not muted and has notes.
+    song.live = () => Object.fromEntries(SONG_INST.map((k) => [k, !this.state.tracks[k].mute && this.state.tracks[k].notes.length > 0])) as Record<SongInst, boolean>
     for (const s of [decks[0], decks[1], mixer, clock]) s.subscribe(() => this.watchDecks())
     this.watchDecks()
   }
@@ -603,6 +603,8 @@ class Instrument extends Store<InstrumentState> {
         if (n.beat >= loop) continue
         for (let m = Math.ceil((from - n.beat) / loop - 1e-9); n.beat + m * loop < to; m++) {
           const start = n.beat + m * loop
+          // SONG: out in the part playing there.
+          if (song.silent(id, start)) continue
           const skipAt = this.skip.get(n)
           if (skipAt !== undefined) {
             this.skip.delete(n)

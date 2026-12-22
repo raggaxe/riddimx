@@ -5,7 +5,7 @@
  */
 import { mixer } from '../mixer'
 import { desktop } from '../ytremote'
-import { KARAOKE_MODEL, KARAOKE_RATE } from './karaoke'
+import { KARAOKE_RATE, KARAOKE_TAG } from './karaoke'
 
 export type VoxPart = 'lead' | 'backing'
 
@@ -20,15 +20,32 @@ export async function cachedVox(id: string): Promise<Record<VoxPart, AudioBuffer
   return { lead, backing }
 }
 
-/** An AudioBuffer at another rate (the stems' own), through an offline render. */
-async function resample(b: AudioBuffer, rate: number): Promise<AudioBuffer> {
+/**
+ * An AudioBuffer at another rate (44.1 kHz for the model, then the stems' own). Through decodeAudioData of a
+ * float WAV in a context at that rate, which resamples with a proper filter: a buffer source played at another
+ * rate interpolates in a straight line, which dulls the voice and leaves LEAD + BACKING short of VOCAL.
+ */
+export async function resample(b: AudioBuffer, rate: number): Promise<AudioBuffer> {
   if (b.sampleRate === rate) return b
-  const off = new OfflineAudioContext(2, Math.ceil((b.length * rate) / b.sampleRate), rate)
-  const src = off.createBufferSource()
-  src.buffer = b
-  src.connect(off.destination)
-  src.start()
-  return off.startRendering()
+  const ch = b.numberOfChannels
+  const n = b.length
+  const out = new DataView(new ArrayBuffer(44 + n * ch * 4))
+  const text = (o: number, t: string) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)))
+  text(0, 'RIFF')
+  out.setUint32(4, 36 + n * ch * 4, true)
+  text(8, 'WAVEfmt ')
+  out.setUint32(16, 16, true)
+  out.setUint16(20, 3, true) // IEEE float
+  out.setUint16(22, ch, true)
+  out.setUint32(24, b.sampleRate, true)
+  out.setUint32(28, b.sampleRate * ch * 4, true)
+  out.setUint16(32, ch * 4, true)
+  out.setUint16(34, 32, true)
+  text(36, 'data')
+  out.setUint32(40, n * ch * 4, true)
+  const data = Array.from({ length: ch }, (_, c) => b.getChannelData(c))
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < ch; c++, o += 4) out.setFloat32(o, data[c][i], true)
+  return new OfflineAudioContext(ch, 1, rate).decodeAudioData(out.buffer)
 }
 
 const interleave = (l: Float32Array, r: Float32Array): Float32Array => {
@@ -61,7 +78,7 @@ const running = new Map<string, { done: Promise<Record<VoxPart, AudioBuffer>>; l
 
 /** Whether the track's LEAD and BACKING are stored (by the model in use). */
 export async function hasVox(id: string): Promise<boolean> {
-  return (await desktop?.voxHas?.(id)) === KARAOKE_MODEL
+  return (await desktop?.voxHas?.(id)) === KARAOKE_TAG
 }
 
 async function run(id: string, vocals: AudioBuffer, onProgress: (p: number) => void): Promise<Record<VoxPart, AudioBuffer>> {

@@ -1,6 +1,6 @@
 # Backlog 0.7.9 — retorno do Rafael (21/12)
 
-Estado: lotes 1 e 2 feitos; lote 3 sem o 17. Nada commitado.
+Estado: 0.7.9 publicada com lotes 1-3. Lote 4 feito na branch lote4-backing, sem commit; falta ouvir no app.
 
 ## Lote 1 — rápidos (só UI)
 - [x] 1. Arco dos knobs: voltar para amarelo onde hoje está ciano (MIX). **Conflita com a regra "cor por função" do CLAUDE.md**: decidir se vale só para o arco ou para tudo do MIX.
@@ -23,10 +23,16 @@ Estado: lotes 1 e 2 feitos; lote 3 sem o 17. Nada commitado.
 - [x] 19. JAM: abrir o piano roll numa janela solta, maior, com o transporte dentro.
 
 ## Lote 4 — áudio
-- [ ] 3. BACKING: entrar no fluxo de carregamento e validação. Hoje a faixa fica verde e vai para o deck sem a opção BACKING enquanto a separação ainda está em 8%.
-- [ ] 4. BACKING não separa direito: revisar o modelo (UVR_MDXNET_KARA_2) e testar com música real.
+- [x] 3. BACKING: entrar no fluxo de carregamento e validação. Hoje a faixa fica verde e vai para o deck sem a opção BACKING enquanto a separação ainda está em 8%.
+- [x] 4. BACKING não separa direito: revisar o modelo (UVR_MDXNET_KARA_2) e testar com música real. Achado: o modelo e o STFT estavam certos (teste de ida e volta a -74 dB); o problema era a reamostragem linear (48k↔44.1k), que deixava o LEAD ~8 dB mais abafado nos agudos e LEAD+BACKING sem fechar com o VOCAL. Agora reamostra com filtro, zera as 3 faixas graves como o UVR, e as separações antigas são refeitas (tag `UVR_MDXNET_KARA_2/2`).
 
 ## Para definir
-- [ ] 11. Área de EXTENSIONS: levantar quais funções viram extensão (rascunho primeiro).
+- [~] 11. (página EXTENSIONS pronta, sem formato de extensão ainda) Área de EXTENSIONS: levantar quais funções viram extensão (rascunho primeiro).
 - [ ] 13. "Session terminar com mapping": entender o que é (mapeamento MIDI da sessão?).
 - [ ] 14. Instrumentos da JAM com os AUX: o Henrique escreve.
+
+## Depois do lote 4
+
+- [x] JAM: aba sempre visível; ferramentas em trilhos escuros à direita.
+- [x] Settings no design system (lista, cabeçalho à esquerda); páginas SKINS e EXTENSIONS.
+- [x] Skin Light (beta, por inversão). Falta: Light desenhado por tokens, Console 3D, Club layout, formato de extensão; DECKS e CONTROLS ainda com o visual antigo por dentro.

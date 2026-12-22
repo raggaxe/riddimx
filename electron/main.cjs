@@ -252,7 +252,7 @@ async function saveStems(id, stems, rate) {
 // LEAD and BACKING: the VOCAL stem split by the karaoke model (src/engine/ai/karaoke.ts), kept beside the
 // other stems of the track. New stems (saveStems) replace the folder, and these go with the old VOCAL.
 const VOX_NAMES = ['lead', 'backing']
-const VOX_MODEL = 'UVR_MDXNET_KARA_2'
+const VOX_MODEL = 'UVR_MDXNET_KARA_2/2' // KARAOKE_TAG in src/engine/ai/karaoke.ts: older splits are made again
 
 function readVox(dir) {
   try {

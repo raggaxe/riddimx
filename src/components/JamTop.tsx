@@ -2,7 +2,7 @@ import { useStore } from '../store'
 import { clock } from '../engine/clock'
 import { metronome } from '../engine/metronome'
 import { mixer } from '../engine/mixer'
-import { jam } from '../engine/jam'
+import { jam, type JamModule } from '../engine/jam'
 import { drums } from '../engine/drums'
 import { DragField } from './DragField'
 import { SOURCES } from './jamSources'
@@ -120,7 +120,7 @@ export function SideFader({
   onAll,
   onAux,
 }: {
-  id: 'drums' | 'instrument'
+  id: JamModule
   label: string
   /** The voice or track picked: its own level. */
   one: { name: string; level: number; set: (v: number) => void } | null

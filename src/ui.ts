@@ -5,7 +5,7 @@ import { desktop } from './engine/ytremote'
 export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download' | 'roll'
 
 /** Pages of the Ajustes window (a modal over the app). */
-export type SettingsPage = 'geral' | 'decks' | 'audio' | 'midi' | 'contas' | 'celular' | 'ia' | 'kit'
+export type SettingsPage = 'geral' | 'skins' | 'ext' | 'decks' | 'audio' | 'midi' | 'contas' | 'celular' | 'ia' | 'kit'
 
 /** Heights of the resizable parts of the window (the decks and mixer take what is left). */
 export interface Layout {
