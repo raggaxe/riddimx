@@ -12778,6 +12778,20 @@ button.ru-ear:disabled {
 
 /* ═════════ Ajustes tab, and its gear on the top bar ═════════ */
 
+.tb-skin {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid #3a352d;
+  background: #1a1712;
+  color: var(--dim);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
 .tb-gear {
   display: grid;
   place-items: center;
@@ -23637,7 +23651,6 @@ body {
 .centre-dub .cp-dub .cp-sound.on:not(#x),
 .engine-panel .engine-body button.on:not(#x),
 .engine-panel .engine-body button[aria-checked='true']:not(#x),
-.sampler .sample.playing:not(#x),
 .echo-panel button.on:not(#x),
 .app .dr button.now:not(#x),
 .app .dr button.on:not(#x),
@@ -23670,10 +23683,6 @@ body {
 .centre-dub .cp-dub .cp-sound.on:not(#x) small {
   color: var(--sel-sub);
 }
-.app .sampler .sample.playing:not(#x) * {
-  color: var(--sel-ink) !important;
-}
-
 /* An isolator KILL that is on: red, breathing between two reds, so it never reads as off. */
 .mx-kill.on:not(#x),
 .md-kill.on:not(#x),
@@ -24610,7 +24619,7 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 .dro-list li.on {
-  background: linear-gradient(180deg, #21472b 0%, #1b3b24 100%);
+  background: var(--sel-bg);
 }
 .dro-list li.on .dro-num,
 .dro-list li.on .dro-time {
@@ -24786,8 +24795,8 @@ body {
   cursor: default;
 }
 .app .dro .dro-slot.playing:not(.on) {
-  border-color: #4fc26a;
-  color: #dff5e3;
+  border-color: var(--fam);
+  color: var(--sel-ink);
 }
 .app .dro .dro-slot.asking:not(#x),
 .app .dro .dro-slot.over:not(#x) {
@@ -25489,8 +25498,8 @@ body {
   outline-offset: -2px;
 }
 .app .dbn .dbn-sendgrid .playing:not(.on) {
-  border-color: #4fc26a;
-  color: #dff5e3;
+  border-color: var(--fam);
+  color: var(--sel-ink);
 }
 @media (max-height: 860px) {
   .dbn-sendgrid {
@@ -25799,7 +25808,7 @@ body {
   border-top: 1px solid rgba(255, 255, 255, 0.04);
 }
 .dbn-list li.on {
-  background: linear-gradient(180deg, #21472b 0%, #1b3b24 100%);
+  background: var(--sel-bg);
 }
 .dbn-list li.on .dbn-num,
 .dbn-list li.on .dbn-type {
@@ -25902,7 +25911,7 @@ body {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
 }
 .dbn-slot.playing {
-  box-shadow: inset 0 0 0 1px #46b96a;
+  box-shadow: inset 0 0 0 1px var(--fam);
   background: #1d2a1f;
 }
 .app .dbn .dbn-slotkey {
@@ -27155,22 +27164,6 @@ body {
   stroke-width: 0.6;
 }
 /* A pad that sounds is green: that is playback, not a choice. */
-.app .sampler .sample.playing:not(#x) {
-  background: color-mix(in srgb, #3dd68c 22%, #1d1a15);
-  box-shadow: inset 0 0 0 1px #3dd68c;
-}
-.app .sampler .sample.playing:not(#x) * {
-  color: #e9fbf1 !important;
-}
-.app .sampler .sample.playing .sample-wave path {
-  stroke: #3dd68c;
-}
-.app .sampler .sample.playing .sample-bar {
-  top: auto;
-  height: 3px;
-  background: #3dd68c;
-  opacity: 1;
-}
 .app .sampler .sample-bar.loop,
 .app .dbx-pad-bar.loop {
   animation-iteration-count: infinite;
@@ -28578,8 +28571,8 @@ body {
 /* ═════════ Sampler: 1–8 | 9–16 ═════════ */
 /* The other page's key says that one of its pads is sounding. */
 .app .sampler .sp-pagekeys .slb-key.sounding {
-  border-color: #4fc26a;
-  color: #dff5e3;
+  border-color: var(--fam);
+  color: var(--sel-ink);
 }
 
 /* ═════════ Sound editor (Sampler and Drops): the waveform, START to GAIN, and its keys ═════════ */
@@ -28856,6 +28849,52 @@ body {
 .app .sampler .sed-colorrow .sed-colors {
   margin-left: 0;
 }
+/* TO DUB PAD: the key in the editor's header, and its list of the sixteen pads of the DUB page. */
+.app .sampler .sp-editor .sp-todub {
+  flex: none;
+  margin-left: auto;
+  white-space: nowrap;
+}
+.dbx-pop:has(.sp-todub-grid) {
+  width: 300px;
+  max-height: none;
+}
+.sp-todub-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.dbx-pop .sp-todub-grid button {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  height: 40px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.dbx-pop .sp-todub-grid button span {
+  overflow: hidden;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dbx-pop .sp-todub-grid button.vacant {
+  border-style: dashed;
+  border-color: rgba(255, 255, 255, 0.18);
+  background: none;
+}
+.dbx-pop .sp-todub-grid button.on {
+  border-color: var(--cream-key);
+}
+.dbx-pop .sp-todub-grid button.on::before {
+  content: none;
+}
+.dbx-pop .sp-todub-grid button.asking {
+  border-color: var(--cream-key);
+  background: rgba(255, 255, 255, 0.16);
+}
 .app .sampler .sp-editor .sed-acts {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -29079,7 +29118,7 @@ body {
   padding: 0 5px;
 }
 .app .mixer .cp-dubx .dx-key.sounding {
-  color: #35c46a;
+  color: var(--fam);
 }
 .app .mixer .cp-dubx .dx-fill {
   flex: 1;
@@ -30473,19 +30512,31 @@ body {
 /* Looper */
 .ai-loop {
   flex: none;
-  height: 92px;
+  height: 86px;
   padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
+/* The keys are what is pressed live: taller than the slots' row needs, and REC takes the width left over. */
 .ai-keys {
   flex: none;
   display: flex;
   justify-content: space-between;
+  gap: 4px;
 }
-.app .jam .ai .ai-rec {
-  width: 42px;
+.app .jam .ai .ai-keys .jam-key {
+  height: 30px;
+}
+/* The switches sit in a track: with it they are as tall as the keys. */
+.app .jam .ai .ai-keys .ai-seg .jam-key {
+  height: 24px;
+}
+.app .jam .ai .ai-keys .ai-rec {
+  flex: 1;
+  width: auto;
+  min-width: 42px;
+  font-size: 11px;
 }
 .app .jam .ai .ai-ovr {
   width: 32px;
@@ -30524,20 +30575,11 @@ body {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  padding: 4px 5px 4px 4px;
+  padding: 3px 5px 3px 4px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   border-radius: 6px;
-  background: #0f0e0b;
-  box-shadow: inset 0 0 0 1px #2f2a22;
-}
-.ai-pad.on {
-  background: color-mix(in srgb, var(--fam) 7%, #0f0e0b);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 60%, transparent);
-}
-.ai-pad.taking {
-  box-shadow: inset 0 0 0 1px #ff5a4e;
 }
 .app .jam .ai-pick {
   position: absolute;
@@ -30558,7 +30600,7 @@ body {
   color: #b5ac99;
   font-size: 11px;
 }
-.ai-pad.on b {
+.ai-pad.selected b {
   color: var(--sel-ink);
 }
 .ai-pad-head span {
@@ -33382,14 +33424,14 @@ body {
 
 /* ═════════ Colour by function (direction B) ═════════
    No more one yellow for everything. A key that is on takes the colour of its family, as a dark tint
-   with coloured text: MIX (mixer, master, stems, JAM, MIC, library) cyan, FX (Dub FX, echo, plug-ins,
-   drop FX) orange, DUB (DUB centre, Dub Box, sampler, drops, engine) green. Deck units keep their deck
+   with coloured text: MIX (mixer, master, stems, JAM, MIC, library) yellow, FX (Dub FX, echo, plug-ins,
+   drop FX) orange, DUB (DUB centre, Dub Box, sampler, drops, engine) yellow. Deck units keep their deck
    colour, FIRE and KILL stay red. The old --on-c / --sel-* / --accent hooks all follow --fam, so every
    existing "on" rule changes with it. Navigation tabs are a lighter neutral key, never a colour. */
 :root {
-  --fam-mix: #4fd1c5;
+  --fam-mix: #f2c230;
   --fam-fx: #f08a3c;
-  --fam-dub: #5ccf7a;
+  --fam-dub: #f2c230;
   --fam: var(--fam-mix);
 }
 .app .mixer.centre-dub,
@@ -33591,7 +33633,7 @@ body {
   --set-c: #b9b09d;
 }
 .app .mixer .cp-dubx .dx-set.dub {
-  --set-c: var(--fam-dub);
+  --set-c: #e89a1c; /* warmer than the key yellow: as a faint wash, that one reads olive */
 }
 
 /* Switches: a choice between two or three modes (HOLD/LATCH, KEEP/CUT, TAIL/FAST, …) is a recessed track
@@ -33691,23 +33733,7 @@ body {
   }
 }
 
-/* MIC › TALK: the cream key looked "on" while the mic was closed. Closed is now a big neutral key like the
-   others; ON AIR is the lit one — MIX tint, a stronger ring and the red on-air dot glowing. */
-.app .mixer .mic-desk .mic-talk:not(#x) {
-  border: 1px solid #3a352d;
-  border-radius: 8px;
-  background: linear-gradient(180deg, #2b2823 0%, #1f1d19 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 2px 6px rgba(0, 0, 0, 0.5);
-  color: #c9c1b0;
-}
-.app .mixer .mic-desk .mic-talk.on:not(#x):not(#y) {
-  border-color: color-mix(in srgb, var(--fam-mix) 70%, transparent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fam-mix) 30%, #1f1c17) 0%, color-mix(in srgb, var(--fam-mix) 16%, #1a1712) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 0 14px color-mix(in srgb, var(--fam-mix) 35%, transparent);
-  color: color-mix(in srgb, var(--fam-mix) 88%, #ffffff);
-}
+/* MIC › TALK: closed is the cream (white) key of the base rule; ON AIR is the red one below. */
 .app .mixer .mic-desk .mic-talk.err:not(.on):not(#x) {
   border-color: var(--err);
 }
@@ -34219,8 +34245,8 @@ body {
 /* AUX groups in the app's own palette: cream, then the three family colours. */
 :root {
   --aux1: #ece6d8;
-  --aux2: var(--fam-mix);
-  --aux3: var(--fam-dub);
+  --aux2: #4fd1c5; /* the second group stays cyan */
+  --aux3: #5ccf7a; /* the third group stays green */
   --aux4: var(--fam-fx);
 }
 
@@ -35373,7 +35399,8 @@ html[data-theme='light'] {
   background: #f1ede4;
 }
 html[data-theme='light'] .app {
-  filter: invert(1) hue-rotate(180deg);
+  background-color: #0e0d0a; /* turned with the rest: no black gaps between the panels */
+  filter: invert(1) hue-rotate(180deg) sepia(0.16) brightness(0.97); /* warm cream, not cold white */
 }
 html[data-theme='light'] .app :is(img, video, .sx-swatch) {
   filter: invert(1) hue-rotate(180deg);

@@ -2,6 +2,9 @@ import { Store, clamp } from './store'
 import { desktop } from './engine/ytremote'
 import { skinOf } from './skins'
 
+/** When the deck SYNC follows gets a new track while the other plays: ask, keep the tempo, or follow the new one. */
+export type SyncNewTrack = 'ask' | 'keep' | 'follow'
+
 /** The DJ's own preferences: size of the interface, deck colours, and a few behaviours. Kept between sessions. */
 export interface Settings {
   zoom: number // size of the whole interface (1 = 100%)
@@ -10,6 +13,7 @@ export interface Settings {
   snapBars: boolean // a stopped deck moved by hand sticks a little to the head of each bar
   jogInertia: boolean // the on-screen platter keeps turning when thrown
   beatCounter: boolean // the four boxes per deck at the top
+  syncNewTrack: SyncNewTrack
   skin: string // the app's look (see skins.ts)
 }
 
@@ -20,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   snapBars: true,
   jogInertia: true,
   beatCounter: true,
+  syncNewTrack: 'ask',
   skin: 'dark',
 }
 
@@ -36,6 +41,7 @@ function saved(): Settings {
       Object.assign(s, { colorA: DEFAULT_SETTINGS.colorA, colorB: DEFAULT_SETTINGS.colorB })
     if (!/^#[0-9a-f]{6}$/i.test(s.colorA)) s.colorA = DEFAULT_SETTINGS.colorA
     if (!/^#[0-9a-f]{6}$/i.test(s.colorB)) s.colorB = DEFAULT_SETTINGS.colorB
+    if (s.syncNewTrack !== 'keep' && s.syncNewTrack !== 'follow') s.syncNewTrack = DEFAULT_SETTINGS.syncNewTrack
     if (!skinOf(s.skin)?.ready) s.skin = DEFAULT_SETTINGS.skin
     return s
   } catch {

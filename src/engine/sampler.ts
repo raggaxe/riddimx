@@ -215,6 +215,11 @@ class Sampler extends Store<SamplerState> {
   private levels: number[] = Array(SLOTS).fill(1)
   private trims = savedTrims() // kept apart from the state: a pad still being restored has its cut too
 
+  /** Told when the DJ puts a sound on a pad or takes it off (not when the pads are restored). */
+  readonly onSound = new Set<(index: number) => void>()
+  /** Once the pads are back: the ones holding a sound the DJ put there. */
+  readonly restored: Promise<number[]>
+
   constructor() {
     const gains = savedGains()
     const looks = savedLooks()
@@ -240,7 +245,7 @@ class Sampler extends Store<SamplerState> {
         toast.warn('Headphones disconnected', 'The Sampler was on CUE without +M, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-sampler' })
       }
     })
-    void this.restore()
+    this.restored = this.restore()
   }
 
   /** A pad, or the DROP key. */
@@ -263,7 +268,8 @@ class Sampler extends Store<SamplerState> {
     else this.set({ pads: this.state.pads.map((p, i) => (i === index ? { ...p, ...change } : p)) })
   }
 
-  private async restore(): Promise<void> {
+  private async restore(): Promise<number[]> {
+    const chosen: number[] = []
     for (let i = 0; i < SLOTS; i++) {
       try {
         type Saved = { name: string; data?: ArrayBuffer; sfx?: string; cleared?: boolean }
@@ -273,14 +279,17 @@ class Sampler extends Store<SamplerState> {
         const bundled = saved ? saved.sfx : DEFAULT_PADS[i]
         if (bundled) {
           this.hold(i, await sfx(bundled), sfxLabel(bundled))
+          if (saved) chosen.push(i)
           continue
         }
         if (!saved?.data) continue
         this.hold(i, await mixer.ctx.decodeAudioData(saved.data.slice(0)), saved.name)
+        chosen.push(i)
       } catch {
         /* a pad that cannot be restored simply stays empty */
       }
     }
+    return chosen
   }
 
   /** A sound now on a pad: cut as the pad was left, levelled, and drawn. */
@@ -337,6 +346,23 @@ class Sampler extends Store<SamplerState> {
     keep(LS_RAW, JSON.stringify(this.slots().flatMap((p, i) => (p.normalize ? [] : [i]))))
   }
 
+  /** The slot's sound as the pad plays it (its cut and its level), to hand to the Dub Box. */
+  render(index: number): AudioBuffer | null {
+    const buffer = this.buffers[index]
+    if (!buffer) return null
+    const { start, end } = this.slot(index)
+    const from = Math.floor(start * buffer.sampleRate)
+    const frames = Math.max(1, Math.min(buffer.length, Math.ceil(end * buffer.sampleRate)) - from)
+    const out = mixer.ctx.createBuffer(buffer.numberOfChannels, frames, buffer.sampleRate)
+    const level = this.padLevel(index)
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const all = buffer.getChannelData(c)
+      const d = out.getChannelData(c)
+      for (let i = 0; i < frames; i++) d[i] = clamp(all[from + i] * level, -1, 1)
+    }
+    return out
+  }
+
   /** How far into the sound a sounding pad is, in seconds. */
   position(index: number): number | null {
     const v = this.voices[index]
@@ -357,6 +383,7 @@ class Sampler extends Store<SamplerState> {
       this.stop(index)
       this.reset(index)
       this.hold(index, buffer, sfxLabel(id))
+      this.onSound.forEach((told) => told(index))
       await dbRun('readwrite', (s) => s.put({ name: sfxLabel(id), sfx: id }, index)).catch(() => undefined)
       return true
     } catch {
@@ -444,6 +471,7 @@ class Sampler extends Store<SamplerState> {
       const name = file.name.replace(/\.[^.]+$/, '')
       if (!normalize) this.keepNormalize(index, false)
       this.hold(index, buffer, name)
+      this.onSound.forEach((told) => told(index))
       await dbRun('readwrite', (s) => s.put({ name, data }, index)).catch(() => undefined)
       return true
     } catch {
@@ -465,6 +493,7 @@ class Sampler extends Store<SamplerState> {
     this.levels[index] = 1
     this.reset(index)
     this.patch(index, { name: null, duration: 0, start: 0, end: 0, peaks: [] })
+    this.onSound.forEach((told) => told(index))
     // Remembered as emptied, so a built-in effect does not come back on its own.
     void dbRun('readwrite', (s) => s.put({ cleared: true }, index)).catch(() => undefined)
   }

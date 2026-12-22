@@ -1,9 +1,17 @@
 import { useStore } from '../store'
-import { DEFAULT_SETTINGS, ZOOM_MAX, ZOOM_MIN, settings, type Settings } from '../settings'
+import { DEFAULT_SETTINGS, ZOOM_MAX, ZOOM_MIN, settings, type Settings, type SyncNewTrack } from '../settings'
 import { updateText, updates } from '../updates'
+import { Segment } from '../ui/kit'
 import { Tag } from './icons'
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+
+/** What SYNC does when the deck it follows gets a new track, and what each choice means. */
+const SYNC_NEW: { id: SyncNewTrack; label: string; hint: string }[] = [
+  { id: 'ask', label: 'ASK', hint: 'The deck on air keeps its tempo and a message offers to follow the new track' },
+  { id: 'keep', label: 'KEEP BPM', hint: 'The deck on air keeps its tempo and SYNC goes off' },
+  { id: 'follow', label: 'FOLLOW', hint: 'The deck on air takes the tempo of the new track' },
+]
 
 /** Colour pairs to try quickly (A, B). The first is the app's own. */
 const PAIRS: [string, string, string][] = [
@@ -93,6 +101,22 @@ export function SettingsPanel() {
           {toggle('snapBars', 'Snap to the bar', 'With the deck stopped, the jog and the track stick lightly to the head of each bar')}
           {toggle('jogInertia', 'On-screen jog inertia', 'Flicking the record with the mouse keeps it spinning')}
           {toggle('beatCounter', 'Beat counter', 'The 4 boxes of each deck on top')}
+        </div>
+      </section>
+
+      <section className="mx-sec ap2-unit" aria-label="Sync">
+        <header className="ap2-head">
+          <b>Sync</b>
+          <span>new track on the other deck</span>
+        </header>
+        <div className="ap2-body">
+          <Segment<SyncNewTrack>
+            label="New track on the followed deck"
+            items={SYNC_NEW}
+            value={s.syncNewTrack}
+            onChange={(syncNewTrack) => settings.update({ syncNewTrack })}
+          />
+          <span className="ap2-info">{SYNC_NEW.find((x) => x.id === s.syncNewTrack)?.hint}</span>
         </div>
       </section>
 

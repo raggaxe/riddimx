@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RiddimX — mockup das teclas 3D</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* Skin DARK (padrão) */
+  body {
+    --page: #0b0a08;
+    --panel: #17150f;
+    --panel-edge: #2c281f;
+    --ink: #e6dfce;
+    --dim: #8f8776;
+    --face-hi: #3a362e;
+    --face-lo: #26231d;
+    --wall: #100e0b;
+    --bevel: rgba(255, 255, 255, 0.16);
+    --lip: rgba(0, 0, 0, 0.35);
+    --socket: #070605;
+    --shade: rgba(0, 0, 0, 0.55);
+    background: var(--page);
+    color: var(--ink);
+    font: 12px/1.3 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    padding: 16px;
+    user-select: none;
+  }
+  /* Skin WHITE */
+  body.white {
+    --page: #d8d3c7;
+    --panel: #ece9e1;
+    --panel-edge: #c9c3b4;
+    --ink: #24211c;
+    --dim: #6a6456;
+    --face-hi: #ffffff;
+    --face-lo: #e7e2d6;
+    --wall: #a39c8b;
+    --bevel: rgba(255, 255, 255, 1);
+    --lip: rgba(0, 0, 0, 0.1);
+    --socket: #bdb7a8;
+    --shade: rgba(60, 50, 30, 0.32);
+  }
+
+  .wrap { max-width: 620px; margin: 0 auto; }
+  h1 { font-size: 16px; margin-bottom: 4px; }
+  .lead { color: var(--dim); margin-bottom: 12px; }
+
+  .switches { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; }
+  .sw { display: flex; align-items: center; gap: 8px; font-size: 10px; letter-spacing: 0.12em; color: var(--dim); }
+  .seg { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--socket); }
+  .seg button {
+    border: 0; background: none; color: var(--dim); font: 700 10px/1 inherit; font-family: inherit;
+    letter-spacing: 0.08em; padding: 7px 10px; border-radius: 6px; cursor: pointer;
+  }
+  body.white .seg button { color: #4c473c; }
+  .seg button.on { background: linear-gradient(var(--face-hi), var(--face-lo)); color: var(--ink); box-shadow: 0 1px 3px var(--shade); }
+
+  section {
+    background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 6px;
+    padding: 12px; margin-bottom: 12px; box-shadow: inset 0 1px 0 var(--bevel);
+  }
+  body:not(.white) section { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+  h2 { font-size: 10px; letter-spacing: 0.18em; color: var(--dim); margin-bottom: 8px; }
+  .row { display: flex; gap: 8px; }
+
+  /* ───── A tecla ─────
+     Face com brilho em cima, parede de 5px embaixo, sombra no chão. Apertada: desce 4px e a parede some.
+     A parede sai da altura da própria célula, então o layout não cresce. */
+  .k {
+    --wall-h: 5px;
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    border: 0; border-radius: 6px; cursor: pointer;
+    font: 700 11px/1.15 -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    letter-spacing: 0.08em; color: var(--ink); text-align: center;
+    background: linear-gradient(180deg, var(--face-hi) 0%, var(--face-lo) 100%);
+    margin-bottom: var(--wall-h);
+    box-shadow:
+      inset 0 1px 0 var(--bevel),
+      inset 0 -2px 0 var(--lip),
+      0 0 0 1px var(--socket),
+      0 var(--wall-h) 0 0 var(--wall),
+      0 var(--wall-h) 0 1px var(--socket),
+      0 calc(var(--wall-h) + 4px) 8px var(--shade);
+    transition: transform 70ms ease-out, box-shadow 70ms ease-out, background-color 120ms;
+  }
+  .k small { font-size: 9px; font-weight: 500; letter-spacing: 0.02em; opacity: 0.72; }
+  .k svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .k:active, .k.down {
+    transform: translateY(4px);
+    box-shadow:
+      inset 0 2px 5px var(--lip),
+      0 0 0 1px var(--socket),
+      0 1px 0 0 var(--wall),
+      0 1px 0 1px var(--socket),
+      0 2px 3px var(--shade);
+  }
+
+  /* Ligada: acesa por dentro, na cor da função */
+  .k.lit { --lit-hi: #ffe083; --lit-lo: #e8b01c; --lit-wall: #8a6408; --lit-ink: #241a02; --glow: rgba(242, 194, 48, 0.55); }
+  .k.lit.red { --lit-hi: #ff6a6e; --lit-lo: #c0252b; --lit-wall: #6e1216; --lit-ink: #fff6f4; --glow: rgba(229, 72, 77, 0.6); }
+  .k.lit {
+    color: var(--lit-ink);
+    background: radial-gradient(120% 100% at 50% 30%, var(--lit-hi) 0%, var(--lit-lo) 100%);
+    transform: translateY(2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      inset 0 -2px 0 rgba(0, 0, 0, 0.18),
+      0 0 0 1px var(--socket),
+      0 3px 0 0 var(--lit-wall),
+      0 3px 0 1px var(--socket),
+      0 0 16px var(--glow);
+  }
+  .k.lit:active { transform: translateY(4px); }
+
+  /* Luz pequena nas teclas que travam */
+  .led { width: 18px; height: 3px; border-radius: 2px; background: var(--socket); }
+  .k.lit .led { background: #fff; box-shadow: 0 0 5px #fff; }
+
+  /* FIRE é vermelho mesmo desligado */
+  .k.fire { color: #ff7a7e; background: linear-gradient(180deg, #5a2a2c, #3a191b); --wall: #1c0b0c; }
+  body.white .k.fire { color: #a5141a; background: linear-gradient(180deg, #ffd9d6, #f3b4b1); --wall: #b9605f; }
+  .k.fire.lit { color: #fff6f4; background: radial-gradient(120% 100% at 50% 30%, #ff6a6e, #c0252b); }
+
+  /* TALK fechado: tecla branca nas duas skins */
+  .k.talk { color: #201d17; background: linear-gradient(180deg, #fffdf6, #e4ddcb); --wall: #99917c; --bevel: #fff; --lip: rgba(0, 0, 0, 0.1); }
+  .k.talk.lit { color: #fff6f4; background: radial-gradient(120% 100% at 50% 30%, #ff6a6e, #b3202a); }
+
+  /* Pads coloridos (opção): vermelho em cima, amarelo embaixo */
+  body.colour .pads .k:nth-child(-n+4) { color: #2a0b0b; background: linear-gradient(180deg, #ff9a92, #e96a63); --wall: #8c332f; --bevel: rgba(255, 255, 255, 0.55); }
+  body.colour .pads .k:nth-child(n+5) { color: #2b1f02; background: linear-gradient(180deg, #ffd978, #eeb432); --wall: #8e660d; --bevel: rgba(255, 255, 255, 0.6); }
+  body.colour .pads .k.lit { filter: brightness(1.18); }
+
+  /* ───── Mais botão ─────
+     A tecla é um soquete parado; a tampa (::before) tem parede própria e a face afundada (::after).
+     Ao apertar, só a tampa e o texto descem. O tamanho ocupado é o mesmo. */
+  body.deep {
+    --cap-hi: #575145; --cap-lo: #37322a; --dish-a: #302c24; --dish-b: #443f35; --side: #1b1813;
+    --bezel: #030302; --rim: rgba(255, 255, 255, 0.34); --socket-edge: rgba(255, 255, 255, 0.09);
+  }
+  body.deep.white {
+    --cap-hi: #ffffff; --cap-lo: #ece7da; --dish-a: #e6e0d1; --dish-b: #fdfbf5; --side: #a79d85;
+    --bezel: #5d574a; --rim: #ffffff; --socket-edge: rgba(255, 255, 255, 0.85);
+  }
+  body.deep .k:not(#x) {
+    --d: 7px;
+    height: calc(var(--h) + 5px);
+    margin-bottom: 0;
+    padding-top: 3px; padding-bottom: calc(3px + var(--d));
+    border: 0; border-radius: 9px; isolation: isolate; transform: none;
+    background: var(--bezel);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 1px 0 var(--socket-edge);
+    transition: padding 60ms ease-out, box-shadow 120ms;
+  }
+  body.deep .k::before, body.deep .k::after {
+    content: ''; position: absolute; z-index: -1;
+    transition: transform 60ms ease-out, box-shadow 60ms ease-out;
+  }
+  body.deep .k::before {
+    inset: 3px 3px calc(3px + var(--d)) 3px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, var(--cap-hi) 0%, var(--cap-lo) 100%);
+    box-shadow:
+      inset 0 1.5px 0 var(--rim),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.22),
+      0 var(--d) 0 0 var(--side),
+      0 calc(var(--d) + 1px) 3px rgba(0, 0, 0, 0.55);
+  }
+  body.deep .k::after {
+    inset: 7px 8px calc(6px + var(--d)) 8px;
+    border-radius: 5px;
+    background: linear-gradient(180deg, var(--dish-a) 0%, var(--dish-b) 100%);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 0 var(--rim);
+  }
+  /* apertada */
+  body.deep .k:active:not(#x), body.deep .k.down:not(#x) { padding-top: 8px; padding-bottom: calc(var(--d) - 2px); }
+  body.deep .k:active::before, body.deep .k.down::before {
+    transform: translateY(5px);
+    box-shadow: inset 0 1.5px 0 var(--rim), 0 2px 0 0 var(--side), 0 2px 2px rgba(0, 0, 0, 0.5);
+  }
+  body.deep .k:active::after, body.deep .k.down::after { transform: translateY(5px); }
+  /* ligada e travada: meio afundada, acesa, o soquete brilha */
+  body.deep .k.lit:not(#x) {
+    --cap-hi: #ffe58f; --cap-lo: #e6ad14; --dish-a: #ffd64f; --dish-b: #fff0b4; --side: #8a6408;
+    --rim: rgba(255, 255, 255, 0.75);
+    padding-top: 6px; padding-bottom: calc(var(--d));
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55), 0 0 18px var(--glow);
+  }
+  body.deep .k.lit::before {
+    transform: translateY(3px);
+    box-shadow: inset 0 1.5px 0 var(--rim), 0 4px 0 0 var(--side), 0 4px 3px rgba(0, 0, 0, 0.45);
+  }
+  body.deep .k.lit::after { transform: translateY(3px); }
+  body.deep .k.lit:active::before, body.deep .k.lit.down::before { transform: translateY(5px); box-shadow: 0 2px 0 0 var(--side); }
+  body.deep .k.lit:active::after, body.deep .k.lit.down::after { transform: translateY(5px); }
+  body.deep .k.lit.red:not(#x) {
+    --cap-hi: #ff8084; --cap-lo: #c4222a; --dish-a: #dc3138; --dish-b: #ff7276; --side: #6c0f14;
+  }
+  /* FIRE é plástico vermelho */
+  body.deep .k.fire:not(#x) {
+    --cap-hi: #c9474c; --cap-lo: #8d1f25; --dish-a: #841b21; --dish-b: #ad2f35; --side: #430b0e; color: #fff0ee;
+  }
+  body.deep .k.fire.lit:not(#x) { --cap-hi: #ff8a8e; --cap-lo: #e02d35; --dish-a: #f23b43; --dish-b: #ff9497; --side: #7a1116; }
+  /* TALK fechado: branco */
+  body.deep .k.talk:not(#x) {
+    --cap-hi: #ffffff; --cap-lo: #e5dfce; --dish-a: #ded7c4; --dish-b: #fcf9f0; --side: #9a917a; --rim: #ffffff; color: #201d17;
+  }
+  body.deep .k.talk.lit:not(#x) { --cap-hi: #ff8084; --cap-lo: #b91d26; --dish-a: #d22a32; --dish-b: #ff6d72; --side: #660d12; color: #fff6f4; }
+  /* Pads com cor: a cor é do plástico */
+  body.deep.colour .pads .k:nth-child(-n+4):not(#x) { --cap-hi: #ffaaa2; --cap-lo: #e45b52; --dish-a: #e96b62; --dish-b: #ffa69e; --side: #8e2d27; --rim: rgba(255, 255, 255, 0.65); color: #2a0b0b; }
+  body.deep.colour .pads .k:nth-child(n+5):not(#x) { --cap-hi: #ffe28c; --cap-lo: #eca915; --dish-a: #f2b52a; --dish-b: #ffdc7a; --side: #8c6206; --rim: rgba(255, 255, 255, 0.7); color: #2b1f02; }
+
+  body.deep .presets .k:not(#x) { padding-left: 14px; padding-right: 14px; }
+  body.deep .presets .k::after, body.deep .cues .k::after, body.deep .modes .stack .k::after { inset: 5px 6px calc(5px + var(--d)) 6px; }
+  body.deep .led { width: 12px; }
+
+  /* ───── Escolhida no PRETO: entre o 3D leve e o mais botão ─────
+     Mesma tampa com face afundada, mas soquete fino, parede baixa e brilho contido. No branco vale o "mais botão". */
+  body.deep.soft:not(.white) {
+    --cap-hi: #48433a; --cap-lo: #322e26; --dish-a: #322e26; --dish-b: #3d382f; --side: #19160f;
+    --bezel: #090807; --rim: rgba(255, 255, 255, 0.17); --socket-edge: rgba(255, 255, 255, 0.05);
+  }
+  body.deep.soft:not(.white) .k:not(#x) {
+    --d: 5px;
+    padding: 2px 4px calc(2px + var(--d)); border-radius: 8px;
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 0 var(--socket-edge);
+  }
+  body.deep.soft:not(.white) .presets .k:not(#x) { padding-left: 12px; padding-right: 12px; }
+  body.deep.soft:not(.white) .k::before {
+    inset: 2px 2px calc(2px + var(--d)) 2px; border-radius: 6px;
+    box-shadow:
+      inset 0 1px 0 var(--rim),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+      0 var(--d) 0 0 var(--side),
+      0 calc(var(--d) + 1px) 3px rgba(0, 0, 0, 0.4);
+  }
+  body.deep.soft:not(.white) .k::after {
+    inset: 5px 6px calc(4px + var(--d)) 6px; border-radius: 4px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18), 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+  body.deep.soft:not(.white) .k.lit:not(#x) {
+    --rim: rgba(255, 255, 255, 0.45);
+    padding-top: 4px; padding-bottom: var(--d);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45), 0 0 11px var(--glow);
+  }
+  body.deep.soft:not(.white) .k.lit::before { transform: translateY(2px); box-shadow: inset 0 1px 0 var(--rim), 0 3px 0 0 var(--side), 0 3px 3px rgba(0, 0, 0, 0.4); }
+  body.deep.soft:not(.white) .k.lit::after { transform: translateY(2px); }
+  body.deep.soft:not(.white) .k:active:not(#x), body.deep.soft:not(.white) .k.down:not(#x) { padding-top: 5px; padding-bottom: calc(var(--d) - 1px); }
+  body.deep.soft:not(.white) .k:active::before, body.deep.soft:not(.white) .k.down::before {
+    transform: translateY(3px);
+    box-shadow: inset 0 1px 0 var(--rim), 0 2px 0 0 var(--side), 0 2px 2px rgba(0, 0, 0, 0.4);
+  }
+  body.deep.soft:not(.white) .k:active::after, body.deep.soft:not(.white) .k.down::after { transform: translateY(3px); }
+
+  /* ───── Como está hoje: plano ───── */
+  body.flat .k, body.flat .k:active, body.flat .k.down, body.flat .k.lit {
+    transform: none; box-shadow: none; margin-bottom: 0; border: 1px solid var(--panel-edge);
+  }
+  body.flat .k:active { filter: brightness(1.15); }
+  body.flat .k { height: calc(var(--h) + 5px) !important; }
+  body.flat .k.lit { background: color-mix(in srgb, var(--lit-lo) 18%, var(--face-lo)); color: var(--lit-lo); border-color: var(--lit-lo); }
+  body.flat.white .k.lit { color: var(--lit-wall); }
+  body.flat .k.talk.lit, body.flat .k.fire.lit { background: var(--lit-lo); color: #fff6f4; }
+  body.flat.colour .pads .k.lit { background: #fff; }
+  body.flat .led { display: none; }
+
+  /* Tamanhos (os mesmos do app em 1440×900) */
+  .k { height: var(--h); --h: 44px; }
+  .dub { display: grid; grid-template-columns: 148px 1fr; gap: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 6px; }
+  .big { --h: 58px; font-size: 16px; flex-direction: row; gap: 8px; }
+  .big .t { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+  .pads { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; align-content: start; }
+  .pads .k { --h: 70px; font-size: 16px; }
+  .modes { display: grid; grid-template-columns: 88px 1fr; gap: 12px; margin-top: 8px; }
+  .modes .stack .k { --h: 30px; width: 100%; flex-direction: row; gap: 6px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; }
+  .presets .k { --h: 28px; --wall-h: 3px; padding: 0 10px; font-size: 10px; }
+
+  .mic { display: grid; grid-template-columns: 124px 1fr; gap: 16px; align-items: start; }
+  .talk { --h: 100px; font-size: 14px; letter-spacing: 0.16em; }
+  .talk svg { width: 28px; height: 28px; }
+  .micside { display: flex; flex-direction: column; gap: 6px; }
+  .micside .row .k { flex: 1; --h: 34px; font-size: 10px; }
+
+  .transport { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 6px; }
+  .transport .k { --h: 40px; }
+  .cues { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .cues .k { --h: 30px; --wall-h: 4px; }
+  .fxrow { display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; margin-top: 8px; align-items: center; }
+  .fxrow .k { --h: 32px; }
+  .fxrow b { color: #e5484d; font-size: 11px; letter-spacing: 0.1em; }
+
+  .note { color: var(--dim); font-size: 11px; }
+</style>
+</head>
+<body class="deep soft">
+<div class="wrap">
+  <h1>Teclas 3D — mockup</h1>
+  <p class="lead">Aperte as teclas. Nada disto está no app ainda.</p>
+
+  <div class="switches">
+    <div class="sw">SKIN <span class="seg" data-switch><button class="on" data-v="">DARK</button><button data-v="white">WHITE</button></span></div>
+    <div class="sw">TECLAS <span class="seg" data-switch><button data-v="flat">HOJE</button><button data-v="">3D LEVE</button><button class="on" data-v="deep soft">ESCOLHIDA</button><button data-v="deep">MAIS BOTÃO</button></span></div>
+    <div class="sw">PADS <span class="seg" data-switch><button class="on" data-v="">NEUTROS</button><button data-v="colour">COM COR</button></span></div>
+  </div>
+
+  <section>
+    <h2>DUB PERFORMANCE</h2>
+    <div class="dub">
+      <div class="stack">
+        <button class="k fire big" data-hold>
+          <svg viewBox="0 0 24 24"><path d="M12 3c1 4 6 5 6 10a6 6 0 0 1-12 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 2-9z"/></svg>
+          <span class="t">FIRE<small>Classic siren</small></span>
+        </button>
+        <button class="k big" data-hold>
+          <svg viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6M5 21h14"/></svg>
+          <span class="t">DROP<small>bass cut</small></span>
+        </button>
+      </div>
+      <div class="pads">
+        <button class="k" data-hold>1<small>Classic siren</small></button>
+        <button class="k" data-hold>2<small>Laser</small></button>
+        <button class="k" data-hold>3<small>Air horn</small></button>
+        <button class="k" data-hold>4<small>Spring</small></button>
+        <button class="k" data-hold>5<small>Pull up!</small></button>
+        <button class="k" data-hold>6<small>Police</small></button>
+        <button class="k" data-hold>7<small>Zip</small></button>
+        <button class="k" data-hold>8<small>Thunder</small></button>
+      </div>
+    </div>
+    <div class="modes">
+      <div class="stack">
+        <button class="k" data-hold>FIRE</button>
+        <button class="k" data-hold>DROP</button>
+        <button class="k lit" data-toggle><span>DUB</span><span class="led"></span></button>
+      </div>
+      <div class="presets" data-pick>
+        <button class="k lit">CLASSIC</button><button class="k">DRY</button><button class="k">SPACE</button><button class="k">TAPE</button><button class="k">SHORT</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>MIC</h2>
+    <div class="mic">
+      <button class="k talk" data-toggle data-red data-on="ON AIR" data-off="TALK">
+        <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg>
+        <span class="label">TALK</span>
+      </button>
+      <div class="micside">
+        <div class="row" data-pick>
+          <button class="k lit">CLEAN</button><button class="k">DUB MC</button><button class="k">RADIO</button><button class="k">MEGA</button>
+        </div>
+        <div class="row">
+          <button class="k" data-hold>THROW</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>DECK A</h2>
+    <div class="transport">
+      <button class="k" data-hold>CUE</button>
+      <button class="k" data-toggle aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+      <button class="k" data-toggle>SYNC</button>
+      <button class="k" data-hold aria-label="Rewind"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+    </div>
+    <div class="cues">
+      <button class="k" data-hold>1</button><button class="k" data-hold>2</button><button class="k" data-hold>3</button><button class="k" data-hold>4</button>
+      <button class="k" data-hold>5</button><button class="k" data-hold>6</button><button class="k" data-hold>7</button><button class="k" data-hold>8</button>
+    </div>
+    <div class="fxrow">
+      <b>FX A</b>
+      <button class="k" data-toggle><span>DUB</span></button>
+      <button class="k" data-hold>THROW</button>
+    </div>
+  </section>
+
+  <p class="note">HOLD acende enquanto aperta (FIRE, pads, THROW); DUB, SYNC, PLAY e TALK travam. O FIRE e o TALK no ar ficam vermelhos.</p>
+</div>
+
+<script>
+  document.querySelectorAll('[data-switch]').forEach((seg) =>
+    seg.addEventListener('click', (e) => {
+      const b = e.target.closest('button')
+      if (!b) return
+      seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b))
+      const classes = (x) => x.dataset.v.split(' ').filter(Boolean)
+      seg.querySelectorAll('button').forEach((x) => classes(x).forEach((c) => document.body.classList.remove(c)))
+      classes(b).forEach((c) => document.body.classList.add(c))
+    }),
+  )
+  // teclas de segurar: acesas e afundadas enquanto o dedo está nelas
+  document.querySelectorAll('[data-hold]').forEach((k) => {
+    const set = (on) => {
+      k.classList.toggle('down', on)
+      k.classList.toggle('lit', on)
+      if (k.classList.contains('fire')) k.classList.toggle('red', on)
+    }
+    k.addEventListener('pointerdown', () => set(true))
+    ;['pointerup', 'pointerleave', 'pointercancel'].forEach((t) => k.addEventListener(t, () => set(false)))
+  })
+  document.querySelectorAll('[data-toggle]').forEach((k) =>
+    k.addEventListener('click', () => {
+      const on = k.classList.toggle('lit')
+      if (k.hasAttribute('data-red')) k.classList.toggle('red', on)
+      if (k.dataset.on) k.querySelector('.label').textContent = on ? k.dataset.on : k.dataset.off
+    }),
+  )
+  document.querySelectorAll('[data-pick]').forEach((group) =>
+    group.addEventListener('click', (e) => {
+      const k = e.target.closest('.k')
+      if (k) group.querySelectorAll('.k').forEach((x) => x.classList.toggle('lit', x === k))
+    }),
+  )
+</script>
+</body>
+</html>

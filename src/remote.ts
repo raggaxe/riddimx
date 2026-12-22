@@ -240,7 +240,7 @@ export function snapshot() {
       throwing: x.throwing,
       level: r2(x.level),
       slots: x.slots.slice(0, QUICK_PADS).map((sl) => sl?.name ?? null),
-      slot: x.slotPlaying,
+      slot: x.slotPlaying ?? x.ringing.filter((i) => i < QUICK_PADS).pop() ?? null,
     },
     sampler: sampler.get().pads.map((p) => ({ name: padName(p), on: p.playing })),
     panel: panelValues(),

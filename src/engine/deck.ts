@@ -57,6 +57,7 @@ export interface DeckState {
   anchor: number | null // beat grid: position (s) of one beat; null = grid unknown
   barAt: number | null // position (s) of the one of a bar (on the grid); null = not known, bars counted from the anchor
   syncOn: boolean // following the other deck's tempo and beat phase
+  syncHeld: boolean // SYNC let go because the followed deck changed track: the tempo stays where it was
   blocked: boolean // YouTube refuses to play this video outside youtube.com
   cue: number
   hotcues: (number | null)[]
@@ -228,6 +229,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       anchor: null,
       barAt: null,
       syncOn: false,
+      syncHeld: false,
       blocked: false,
       cue: 0,
       hotcues: Array(8).fill(null),
@@ -366,6 +368,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.bend = 1
     this.taps = []
     this.tapPositions = []
+    this.releaseFollowers()
     this.syncMaster = null
     this.bpmTrusted = false
     this.set({
@@ -387,6 +390,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       anchor: null,
       barAt: null,
       syncOn: false,
+      syncHeld: false,
       blocked: false,
       cue: 0,
       hotcues: Array(8).fill(null),
@@ -500,7 +504,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         onError: (e: any) => this.onYtError(e.data),
         // YouTube snaps tempo to 0.05 steps: show the rate it actually applied.
         onPlaybackRateChange: (e: any) => {
-          if (this.state.kind === 'youtube' && !this.state.syncOn && this.bend === 1 && e.data !== this.state.rate) {
+          if (this.state.kind === 'youtube' && !this.state.syncOn && !this.state.syncHeld && this.bend === 1 && e.data !== this.state.rate) {
             this.set({ rate: e.data })
           }
         },
@@ -1317,7 +1321,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (this.pitchNode) setPitch(this.pitchNode, ratio)
     if (this.tapShifter) setPitch(this.tapShifter, ratio)
     // While sync is on, syncStep() drives the YouTube rate itself (it alternates between 5% steps).
-    if (this.state.kind === 'youtube' && this.ytReady && !this.state.syncOn) this.yt.setPlaybackRate(rate)
+    if (this.state.kind === 'youtube' && this.ytReady && !this.state.syncOn && !this.state.syncHeld) this.yt.setPlaybackRate(rate)
   }
 
   /** Manual tempo change (pitch fader, MIDI): takes the deck out of sync. */
@@ -1325,7 +1329,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     if (!this.canPitch) return
     if (this.state.syncOn) this.syncOff()
     this.reanchor()
-    this.set({ rate: clamp(rate, 0.5, 2) })
+    this.set({ rate: clamp(rate, 0.5, 2), syncHeld: false })
     this.pushRate()
   }
 
@@ -1562,8 +1566,10 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       return
     }
     if (other.get().syncOn) other.syncOff() // two decks cannot follow each other
+    // The other deck follows this one's tempo from here on: nothing left to decide there.
+    if (other.get().syncHeld) other.set({ syncHeld: false })
     this.syncMaster = other
-    this.set({ syncOn: true, error: null })
+    this.set({ syncOn: true, syncHeld: false, error: null })
     this.syncStep()
     this.syncJump()
   }
@@ -1573,6 +1579,30 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.set({ syncOn: false })
     this.setBend(1)
     this.pushRate()
+  }
+
+  /**
+   * This track is leaving the deck. A deck on air that SYNCs to it would take the next track's tempo
+   * in the middle of the set, so (unless the DJ chose FOLLOW) it lets go and stays where it is.
+   */
+  private releaseFollowers(): void {
+    if (settings.get().syncNewTrack === 'follow') return
+    for (const d of decks) {
+      if (d === this || d.syncMaster !== this || !d.state.playing) continue
+      d.set({ syncHeld: true })
+      d.syncOff()
+    }
+  }
+
+  /** YouTube only plays in 5% steps: hop between the two around a held tempo so it stays right on average. */
+  private holdStep(): void {
+    const rate = this.state.rate
+    const lo = Math.floor(rate / 0.05 + 1e-6) * 0.05
+    const up = (performance.now() % 2000) / 2000 < (rate - lo) / 0.05
+    const step = Math.round((up ? lo + 0.05 : lo) * 100) / 100
+    if (step === this.ytApplied) return
+    this.yt.setPlaybackRate(step)
+    this.ytApplied = step
   }
 
   /** Rate that makes this deck's tempo equal the master's (allowing half/double time). */
@@ -1731,7 +1761,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       if (!this.keyKnown) this.liveKey?.sample()
     }
     // Only steady playback is analysed (while SYNC is on the speed hops between steps).
-    if (s.kind !== 'youtube' || !s.playing || s.syncOn || this.bend !== 1) {
+    if (s.kind !== 'youtube' || !s.playing || s.syncOn || s.syncHeld || this.bend !== 1) {
       live.reset()
       return
     }
@@ -2285,6 +2315,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     const s = this.state
     if (s.kind === 'youtube' && this.ytReady && !s.duration) this.ytMeta()
     if (s.syncOn) this.syncStep()
+    else if (s.syncHeld && s.kind === 'youtube' && this.ytReady) this.holdStep()
     if (this.ticks % 40 === 20) this.updateClipKey()
     if (this.ticks % 10 === 9 && s.fxOn) this.pushFx() // keeps the echo on the beat when the tempo moves
     // Clip waveform grows while it is scanned / played: redraw twice a second.

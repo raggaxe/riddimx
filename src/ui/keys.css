@@ -1,0 +1,237 @@
+/* ═════════ The RiddimX key: one material for every button and pad ═════════
+   Every <button> in the app IS a key, new ones included: nothing to add. Cap with a lip and a dished
+   face, set in a socket, with a side wall; pressed, it goes down. Lit, the face glows in its family
+   colour (--fam), red for FIRE / ON AIR / KILL, the deck colour on a deck.
+   Not keys (left flat): navigation tabs, switches (recessed track), list and table rows, bare icons.
+   A new button that must stay flat takes class="flat". A key that is not a <button> takes class="key".
+   Only shadows and `translate` are used, so the layout never changes. Colours live in tokens.css.
+   Pads: neutral in DARK, their colour only while they play; skins may colour them at rest. */
+
+/* 1. Sizes (zero specificity, later wins): d = height of the wall, lip = width of the cap's rim. */
+:where(.app, .ui-kit) :where(button, .sample, .key) {
+  --d: calc(3px + var(--cap-extra));
+  --lip: calc(2px + var(--cap-extra) / 2);
+  --socket: calc(1.5px + var(--cap-extra) / 2);
+}
+:where(.app, .ui-kit) :where(.tb-zone, .tb-notes, .dk-jump, .dk-head, .dk-load, .pc, .toast, .sample-foot, .jx-aux, .jx-foot, .cue-pair, .dx-side, .dx-pick, .dx-line) :where(button) {
+  --d: calc(2px + var(--cap-extra) / 2);
+  --lip: 1px;
+  --socket: 1px;
+}
+:where(.app, .ui-kit) :where(.sample, .dx-pad, .mic-talk, .dbn-sendfire, .btn.cue, .btn.play, .btn.sync, .btn.rew) {
+  --d: calc(4px + var(--cap-extra));
+  --lip: calc(3px + var(--cap-extra) / 2);
+  --socket: calc(2px + var(--cap-extra) / 2);
+}
+
+/* 2. The key. Three ids of weight: it wins over the per-page rules without !important, and box-shadow
+   animations (KILL breathing) still play. */
+:where(.app, .ui-kit) :is(button:not(:where([role='tab'], .tabs *, .ctr-tabs *, .sub-tabs *, .dx-tabs *, .dbn-tabs *, .slb-tabs *, .ui-navtabs *, .ui-subtabs *, .pad-modes *, .dx-seg *, .ai-seg *, .dbn-seg *, .je-seg *, .cp-seg *, .seg *, .echo-mode *, .dm-sync *, .ph-where *, .tb-mode *, .ui-seg *, li *, tr *, .lib-list, .slb-name, .slb-more, .dbn-name, .dbn-more, .sample-hit, .ai-pick, .toast-x, .eject, .tb-clock, .pc-read, .tv-zoom *, .sed-colors *, .sm-side *, .sx-card, .flat, [data-flat])), .sample, .key):not(#_):not(#__):not(#___) {
+  --wall: var(--d);
+  box-shadow:
+    inset 0 1px 0 var(--cap-rim),
+    inset 0 0 0 var(--lip) var(--cap-lip),
+    inset 0 0 0 calc(var(--lip) + 1px) var(--cap-groove),
+    0 var(--wall) 0 0 var(--cap-side),
+    0 0 0 var(--socket) var(--cap-bezel),
+    0 var(--d) 0 var(--socket) var(--cap-bezel),
+    0 calc(var(--d) + 2px) 4px var(--socket) var(--cap-shade),
+    var(--key-glow, 0 0 0 transparent);
+  scale: none;
+  transition:
+    translate 60ms ease-out,
+    box-shadow 60ms ease-out,
+    background-color 120ms ease,
+    color 120ms ease;
+
+  &:active:not(:disabled),
+  &:has(> .sample-hit:active) {
+    --wall: 1px;
+    translate: 0 calc(var(--d) - 1px);
+  }
+  &.editing,
+  &.selected {
+    --key-glow: 0 0 0 calc(var(--socket) + 1.5px) var(--fam, var(--ui-fam));
+  }
+  &.taking {
+    --key-glow: 0 0 0 calc(var(--socket) + 1.5px) var(--ui-fire);
+  }
+}
+
+/* 3. Dark pads: one neutral face, whatever colour they carry. */
+:where(.app, .ui-kit) :is(.sample, button.dx-pad, button.pad:not(:disabled)):not(#_):not(#__):not(#___) {
+  border-color: transparent;
+  background: var(--cap-pad-face);
+  color: var(--cap-pad-ink);
+
+  & :is(b, small, span, i:not(.sample-bar)) {
+    color: inherit;
+  }
+}
+
+/* A looper slot is a pad too: its face only, the warnings on it keep their colours. */
+:where(.app) .ai-pad:not(#_):not(#__):not(#___) {
+  background: var(--cap-pad-face);
+}
+
+/* The wave inside a sampler pad is neutral too, until the pad plays. */
+:where(.app) .sample:not(.playing) .sample-wave path:not(#_):not(#__):not(#___) {
+  stroke: var(--cap-wave);
+}
+:where(.app) .sample.playing :is(.sample-hit, .sample-bar):not(#_):not(#__):not(#___) {
+  background: transparent;
+}
+:where(.app) .sample.playing .sample-wave path:not(#_):not(#__):not(#___) {
+  stroke: var(--cap-lit-ink);
+}
+:where(.app) .sample.playing .sample-bar:not(#_):not(#__):not(#___):not(#____) {
+  background: var(--cap-lit-ink);
+}
+
+/* 4. Lit: the face glows. A pad is lit while it plays or is held, in its own colour. */
+:where(.app, .ui-kit) :is(button:not(:where([role='tab'], .tabs *, .ctr-tabs *, .sub-tabs *, .dx-tabs *, .dbn-tabs *, .slb-tabs *, .ui-navtabs *, .ui-subtabs *, .pad-modes *, .dx-seg *, .ai-seg *, .dbn-seg *, .je-seg *, .cp-seg *, .seg *, .echo-mode *, .dm-sync *, .ph-where *, .tb-mode *, .ui-seg *, li *, tr *, .lib-list, .slb-name, .slb-more, .dbn-name, .dbn-more, .sample-hit, .ai-pick, .toast-x, .eject, .tb-clock, .pc-read, .tv-zoom *, .sed-colors *, .sm-side *, .sx-card, .flat, [data-flat])), .sample, .key):is(.on, .now, .lit, .playing, [aria-pressed='true'], [aria-checked='true'], .dx-pad:active:not(.vacant), .pad:active:not(:disabled), .sample.loaded:has(> .sample-hit:active)):not(#_):not(#__):not(#___):not(#____) {
+  --lit: var(--fam, var(--ui-fam));
+  --lit-ink: var(--cap-lit-ink);
+  --wall: max(1px, calc(var(--d) - 2px));
+  --cap-rim: var(--cap-lit-rim);
+  --cap-lip: var(--cap-lit-lip);
+  --cap-side: color-mix(in srgb, var(--lit) 55%, var(--cap-black));
+  --key-glow: 0 0 11px 1px color-mix(in srgb, var(--lit) 45%, transparent);
+  translate: 0 2px;
+  border-color: transparent;
+  background: radial-gradient(120% 100% at 50% 30%, color-mix(in srgb, var(--lit) 55%, var(--p-white)), var(--lit));
+  color: var(--lit-ink);
+
+  & :is(b, small, span, em, svg) {
+    color: var(--lit-ink) !important;
+  }
+  &:active:not(:disabled) {
+    translate: 0 calc(var(--d) - 1px);
+  }
+  /* Which colour it lights in. */
+  &:is(.dp-fire, .dx-big.fire, .dbn-sendfire, .tb-panic, .tb-mic, .rec, .mic-talk, .md-kill, .mx-kill, .mr-kill) {
+    --lit: var(--ui-fire);
+    --lit-ink: var(--cap-red-ink);
+  }
+  &:where(.deck-a :not(.dk-fx *), .xf-side.a) {
+    --lit: var(--a);
+    --lit-ink: var(--cap-red-ink);
+  }
+  &:where(.deck-b :not(.dk-fx *), .xf-side.b) {
+    --lit: var(--b);
+    --lit-ink: var(--cap-red-ink);
+  }
+  /* A helper that is not the music (the metronome's click) takes class="lit-plain": it lights white. */
+  &.lit-plain {
+    --lit: var(--cap-plain);
+    --lit-ink: var(--cap-plain-ink);
+  }
+  /* Red that means something: FIRE, taking a recording, and CUE that also stays on the floor (+M). */
+  &:is(.cp-fire, .dbx-fire, .dbn-fires .dp-key, .jam-rec, .sg-rec, .dr-rec, .cue-key.plus, .cue-plus) {
+    --lit: var(--ui-fire);
+    --lit-ink: var(--cap-red-ink);
+  }
+  /* Keys that pick a deck light in its colour. */
+  &:is(.jam-d-a, .fdk-a) {
+    --lit: var(--a);
+    --lit-ink: var(--cap-red-ink);
+  }
+  &:is(.jam-d-b, .fdk-b) {
+    --lit: var(--b);
+    --lit-ink: var(--cap-red-ink);
+  }
+  /* The kit's keys carry their family (data-fam), deck and FIRE. */
+  &.ui-key {
+    --lit: var(--ui-fam);
+  }
+  &.ui-key.fire {
+    --lit: var(--ui-fire);
+    --lit-ink: var(--cap-red-ink);
+  }
+  &.ui-key:is(.deck-a, .deck-b) {
+    --lit: var(--ui-deck-a);
+    --lit-ink: var(--cap-red-ink);
+  }
+  &.ui-key.deck-b {
+    --lit: var(--ui-deck-b);
+  }
+  /* AUX keys light in the colour of their group. */
+  &:is(.desk-auxkey, .desk-send button) {
+    --lit: var(--aux-c, var(--fam, var(--ui-fam)));
+  }
+  &.dm-ax {
+    --lit: var(--c, var(--fam, var(--ui-fam)));
+  }
+  &.sample {
+    --lit: var(--pad, var(--fam, var(--ui-fam)));
+    --lit-ink: var(--cap-lit-ink);
+  }
+  &.pad.set {
+    --lit: var(--tint, var(--a));
+    --lit-ink: var(--cap-lit-ink);
+  }
+  /* The picked loop, playing: lit, and still ringed. */
+  &.ai-pad.selected {
+    --key-glow: 0 0 0 calc(var(--socket) + 1.5px) var(--cap-pad-ink);
+  }
+}
+
+/* ═════════ WHITE skin ═════════
+   The app's chassis is still the dark one turned to daylight (styles.css); keys are turned back and drawn
+   in their true colours: white caps, dark sockets, coloured pads. */
+html[data-theme='light'] :where(.app) :is(button:not(:where([role='tab'], .tabs *, .ctr-tabs *, .sub-tabs *, .dx-tabs *, .dbn-tabs *, .slb-tabs *, .ui-navtabs *, .ui-subtabs *, .pad-modes *, .dx-seg *, .ai-seg *, .dbn-seg *, .je-seg *, .cp-seg *, .seg *, .echo-mode *, .dm-sync *, .ph-where *, .tb-mode *, .ui-seg *, li *, tr *, .lib-list, .slb-name, .slb-more, .dbn-name, .dbn-more, .sample-hit, .ai-pick, .toast-x, .eject, .tb-clock, .pc-read, .tv-zoom *, .sed-colors *, .sm-side *, .sx-card, .flat, [data-flat])), .sample, .key):not(#_):not(#__):not(#___) {
+  filter: invert(1) hue-rotate(180deg);
+  border-color: transparent;
+  background: var(--cap-face);
+  color: var(--cap-ink);
+
+  & :is(b, small, span, em) {
+    color: var(--cap-ink) !important;
+  }
+  /* Keys and pictures inside a key that is already turned back are not turned twice. */
+  & :is(button, img, video, .sx-swatch) {
+    filter: none;
+  }
+  /* FIRE is red plastic. */
+  &:is(.dp-fire, .dx-big.fire) {
+    --cap-side: var(--cap-fire-side);
+    background: var(--cap-fire-face);
+    color: var(--cap-red-ink);
+
+    & :is(b, small, span, em) {
+      color: var(--cap-red-ink) !important;
+    }
+  }
+  /* Coloured pads: DUB pads by row, sampler pads in their own colour, deck pads in the cue's. */
+  &.dx-pad:not(.vacant) {
+    --pad-c: var(--cap-pad-1);
+  }
+  &.dx-pad:not(.vacant):nth-of-type(n + 5) {
+    --pad-c: var(--cap-pad-2);
+  }
+  &.sample.loaded {
+    --pad-c: var(--pad, var(--cap-pad-2));
+  }
+  &.pad.set {
+    --pad-c: var(--tint, var(--a));
+  }
+  &:is(.dx-pad:not(.vacant), .sample.loaded, .pad.set) {
+    --cap-side: color-mix(in srgb, var(--pad-c) 60%, var(--cap-black));
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pad-c) 80%, var(--p-white)), color-mix(in srgb, var(--pad-c) 55%, var(--p-white)));
+    color: var(--cap-lit-ink);
+
+    & :is(b, small, span, em) {
+      color: var(--cap-lit-ink) !important;
+    }
+  }
+}
+html[data-theme='light'] :where(.app) :is(button, .sample, .key):is(.on, .now, .lit, .playing, [aria-pressed='true'], [aria-checked='true'], .dx-pad:active:not(.vacant), .pad:active:not(:disabled)):not(#_):not(#__):not(#___):not(#____):not(:where([role='tab'], .tabs *, .ctr-tabs *, .sub-tabs *, .dx-tabs *, .dbn-tabs *, .slb-tabs *, .pad-modes *, .dx-seg *, .dbn-seg *, .cp-seg *, .seg *, .tb-mode *, li *, tr *, .sm-side *, .sx-card, .ai-pick, .flat)) {
+  color: var(--lit-ink);
+
+  & :is(b, small, span, em) {
+    color: var(--lit-ink) !important;
+  }
+  &:is(.dx-pad, .sample, .pad.set) {
+    filter: invert(1) hue-rotate(180deg) brightness(1.15);
+  }
+}

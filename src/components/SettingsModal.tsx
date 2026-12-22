@@ -18,7 +18,7 @@ import { ExtensionsPanel } from './ExtensionsPanel'
 
 const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string }[] = [
   { id: 'geral', icon: 'gear', label: 'General', hint: 'Size, colours, jog and track' },
-  { id: 'skins', icon: 'layers', label: 'Skins', hint: 'Dark, light and more looks' },
+  { id: 'skins', icon: 'layers', label: 'Skins', hint: 'Dark, white and more looks' },
   { id: 'ext', icon: 'plus', label: 'Extensions', hint: 'Effects, sounds, skins and controllers' },
   { id: 'decks', icon: 'disc', label: 'Decks', hint: 'DUB and ◀◀ Rewind buttons' },
   { id: 'audio', icon: 'speaker', label: 'Audio', hint: 'Master output, headphones, mic input' },

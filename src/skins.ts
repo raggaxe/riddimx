@@ -24,9 +24,9 @@ export const SKINS: Skin[] = [
   { id: 'dark', name: 'Dark', kind: 'colour', hint: 'The sound-system look: warm black, gold on what is on', ready: true, swatch: ['#0e0d0a', '#2c281f', '#f2c230'] },
   {
     id: 'light',
-    name: 'Light',
+    name: 'White',
     kind: 'colour',
-    hint: 'Daylight: paper white, the same colours by function',
+    hint: 'White caps in dark sockets, coloured pads, the same colours by function',
     ready: true,
     beta: true,
     swatch: ['#f1ede4', '#d9d2c3', '#b8860b'],

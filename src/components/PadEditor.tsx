@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { PAD_COLORS, PAD_NAME_MAX, PLAY_MODES, padName, sampler, type Pad } from '../engine/sampler'
 import { useStore } from '../store'
 import { PadGain } from './PadGain'
+import { PadToDub } from './PadToDub'
 import { putOnPad } from './SoundLibrary'
 import { SoundEditor } from './SoundEditor'
 import { Tag } from './icons'
@@ -62,6 +63,7 @@ export function PadEditor({ index, pad, onPick }: { index: number; pad: Pad; onP
                 ✎
               </button>
             )}
+            {name && <PadToDub key={index + name} index={index} name={name} />}
           </>
         )}
       </header>

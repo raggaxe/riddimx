@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { dropKey, holds } from '../engine/dropkey'
 import { SFX } from '../engine/soundsystem'
-import { DUB_PRESET_DRAG, dubBox, FACTORY, PATCH_LIMITS, SOUND_PADS, SURPRISE_PRESET } from '../engine/dubbox'
+import { DUB_PRESET_DRAG, dubBox, FACTORY, padLit, PATCH_LIMITS, SOUND_PADS, SURPRISE_PRESET } from '../engine/dubbox'
 import { dropToEdit, myDrops } from '../engine/mydrops'
 import { outboard } from '../engine/outboard'
 import { DROP_PAD, PAD_GAIN, PAD_PAGE, padName, sampler } from '../engine/sampler'
@@ -69,18 +69,18 @@ const cog = (
 
 // ───────────────────────── a list that opens where it was asked for ─────────────────────────
 
-interface At {
+export interface At {
   x: number
   y: number
 }
 
 /** Where a right click (or a click on a name) opens its list: under the thing clicked. */
-const under = (e: MouseEvent<HTMLElement>): At => {
+export const under = (e: MouseEvent<HTMLElement>): At => {
   const r = e.currentTarget.getBoundingClientRect()
   return { x: r.left, y: r.bottom + 6 }
 }
 
-function Pop({ at, label, onClose, children }: { at: At; label: string; onClose(): void; children: ReactNode }) {
+export function Pop({ at, label, onClose, children }: { at: At; label: string; onClose(): void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(at.y)
   useEffect(() => {
@@ -275,7 +275,7 @@ function SoundPad({ index }: { index: number }) {
   return (
     <>
       <button
-        className={'dx-key dx-pad' + (slot ? '' : ' vacant') + (d.slotPlaying === index ? ' on' : '') + (over ? ' over' : '')}
+        className={'dx-key dx-pad' + (slot ? '' : ' vacant') + (padLit(d, index) ? ' on' : '') + (over ? ' over' : '')}
         onPointerDown={(e) => {
           if (e.button !== 0 || e.ctrlKey) return
           e.currentTarget.setPointerCapture(e.pointerId)
@@ -359,10 +359,7 @@ function CueOfBox({ className }: { className?: string }) {
 
 function Pads({ page, show, cue }: { page: number; show(next: Partial<View>): void; cue: boolean }) {
   const d = useStore(dubBox)
-  const sounding = (p: number) => {
-    const first = p * PAD_PAGE
-    return d.slotPlaying !== null && d.slotPlaying >= first && d.slotPlaying < first + PAD_PAGE
-  }
+  const sounding = (p: number) => Array.from({ length: PAD_PAGE }, (_, i) => p * PAD_PAGE + i).some((i) => padLit(d, i))
   const first = page * PAD_PAGE
   return (
     <section className="dx-padsec" aria-label="Dub pads">

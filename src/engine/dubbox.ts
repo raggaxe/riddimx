@@ -3,7 +3,7 @@ import { mixer } from './mixer'
 import { gate, needPhones, onPhonesLost, type CueMode } from './cue'
 import { toast } from '../toasts'
 import { decks } from './deck'
-import { sampler } from './sampler'
+import { padName, sampler } from './sampler'
 import { discard, loopCeiling, decayBars, decaySeconds, letGoFeedback, type DecayBars } from './echoloop'
 import { sfx, sfxLabel } from './soundsystem'
 
@@ -45,7 +45,7 @@ export interface Patch {
   feedback: number // 0..0.95
   echoTone: number // Hz, each repeat is darkened here
   spring: number // 0..1 spring reverb on the channel
-  sample: string | null // sample voice: 'sfx:<id>' (comes with the app) or 'file:<uuid>' (the DJ's own)
+  sample: string | null // sample voice: 'sfx:<id>' (comes with the app), 'file:<uuid>' (the DJ's own) or 'pad:<n>' (a Sampler pad's)
   sampleName: string
   loop: boolean // sample: repeats while FIRE is held (off = plays once, to its end)
   reverse: boolean
@@ -270,6 +270,7 @@ export interface DubBoxState {
   decay: DecayBars // bars the echo rings on after FIRE, a pad or THROW is let go
   slots: ({ name: string; patch: Patch } | null)[] // the SOUNDS pads, each a whole sound; the first four are the quick pads
   slotPlaying: number | null
+  ringing: number[] // pads whose one-shot (a sample, a spring hit) is still sounding: lit until it ends
   fire2: { name: string; patch: Patch } // the second FIRE key: its own sound, whatever FIRE has
   fire2Playing: boolean // it has a voice of its own: it sounds over FIRE and the pads
   basePreset: string | null // last preset chosen, for the Repor button
@@ -299,6 +300,9 @@ export interface EditSound {
   basePreset: string | null // the bank sound it started from, for RESET
 }
 
+/** A pad of the bank is lit while it sounds: held or latched, or a one-shot still playing out. */
+export const padLit = (d: DubBoxState, index: number): boolean => d.slotPlaying === index || d.ringing.includes(index)
+
 /** Sounds on the SOUNDS pads of the DUB page. */
 export const SOUND_PADS = 16
 /** The first of them are the quick pads: on the mixer, in the Dub Box tab, on the phone and the controller. */
@@ -314,6 +318,9 @@ const factoryPads = (): DubBoxState['slots'] =>
   })
 
 const LS = 'vx_dubbox'
+const LS_FOLLOW = 'vx_dubbox_follow' // the Sampler pads filled before the bank followed them have been brought up
+/** The sample of a pad of the bank that is the Sampler pad with the same number. */
+const padKey = (index: number): string => 'pad:' + index
 /** Name of the temporary preset holding the last SURPRISE sound (one at a time, kept until the next one). */
 export const SURPRISE_PRESET = 'Last surprise'
 
@@ -333,6 +340,7 @@ function restore(): DubBoxState {
     sampler: false,
     slots: factoryPads(),
     slotPlaying: null,
+    ringing: [],
     fire2: { name: 'Spring', patch: FACTORY.find((f) => f.name === 'Spring')!.patch },
     fire2Playing: false,
     basePreset: FACTORY[0].name,
@@ -613,8 +621,64 @@ class DubBox extends Store<DubBoxState> {
     for (const ref of [this.state.patch, ...this.state.user.map((u) => u.patch), ...this.state.slots.map((x) => x?.patch), this.state.fire2.patch]) {
       if (ref?.sample) void this.ensureSample(ref.sample)
     }
+    // A pad of the bank takes the sound the DJ puts on the Sampler pad with the same number.
+    sampler.onSound.add((index) => this.followPad(index))
+    sampler.subscribe(() => this.followNames())
+    void sampler.restored.then((chosen) => this.followOnce(chosen))
     // Keep the echo on the beat of whatever is playing.
     window.setInterval(() => this.retime(), 500)
+  }
+
+  // ───────────────────────── the Sampler's pads on the bank ─────────────────────────
+
+  private padMade = new Map<number, { from: AudioBuffer; cut: string }>()
+
+  /** The sound of a Sampler pad as that pad plays it: made again only after it changed. */
+  private padSample(index: number): boolean {
+    const from = sampler.buffer(index)
+    if (!from) return this.samples.delete(padKey(index)) && false
+    const { start, end, gain, normalize } = sampler.slot(index)
+    const cut = [start, end, gain, normalize].join()
+    const made = this.padMade.get(index)
+    if (made?.from !== from || made.cut !== cut) {
+      this.samples.set(padKey(index), sampler.render(index)!)
+      this.padMade.set(index, { from, cut })
+    }
+    return true
+  }
+
+  /** A sound put on a Sampler pad comes up on the bank; taken off, it leaves the bank too. */
+  private followPad(index: number): void {
+    if (index >= SOUND_PADS) return
+    const name = padName(sampler.slot(index))
+    if (name && this.padSample(index)) this.assignSlot(index, { name, patch: { ...base, ...DubBox.withSample(base, padKey(index), name) } })
+    else if (this.state.slots[index]?.patch.sample === padKey(index)) this.clearSlot(index)
+  }
+
+  /** A Sampler pad renamed: the pad of the bank that follows it is renamed with it. */
+  private followNames(): void {
+    let changed = false
+    const slots = this.state.slots.map((slot, i) => {
+      if (slot?.patch.sample !== padKey(i)) return slot
+      const name = padName(sampler.slot(i))
+      if (!name || name === slot.name) return slot
+      changed = true
+      return { name, patch: { ...slot.patch, sampleName: name } }
+    })
+    if (!changed) return
+    this.set({ slots })
+    this.save()
+  }
+
+  /** Once: sounds the DJ had already put on Sampler pads come up too, onto pads of the bank still as they came. */
+  private followOnce(chosen: number[]): void {
+    if (localStorage.getItem(LS_FOLLOW)) return
+    const own = factoryPads()
+    for (const i of chosen) {
+      const slot = this.state.slots[i]
+      if (i < SOUND_PADS && (!slot || slot.name === own[i]?.name)) this.followPad(i)
+    }
+    localStorage.setItem(LS_FOLLOW, '1')
   }
 
   /** The echo and the spring of the channel: made at start, and again by PANIC (the old ones thrown away). */
@@ -698,6 +762,8 @@ class DubBox extends Store<DubBoxState> {
       if (down) this.assignSlot(index)
       return
     }
+    // Cut or levelled again on the Sampler since the last press: heard as it is now.
+    if (down && slot.patch.sample === padKey(index)) this.padSample(index)
     if (this.state.padMode === 'latch') {
       if (down) this.state.slotPlaying === index ? this.release() : this.trigger(slot.patch, index)
     } else if (down) this.trigger(slot.patch, index)
@@ -723,7 +789,24 @@ class DubBox extends Store<DubBoxState> {
     this.voice = sound
     const sustained = DubBox.sustained(p)
     this.set({ playing: sustained && slot === null, slotPlaying: sustained ? slot : null })
-    if (!sustained) this.playedOnce(sound)
+    if (sustained) return
+    if (slot !== null && slot >= 0) this.ring(slot, sound.end)
+    this.playedOnce(sound)
+  }
+
+  private ringTimers = new Map<number, number>()
+
+  /** A one-shot on a pad lights it until it has played. */
+  private ring(index: number, end: number): void {
+    window.clearTimeout(this.ringTimers.get(index))
+    this.ringTimers.set(index, window.setTimeout(() => this.unring(index), Math.max(0, end - this.ctx.currentTime) * 1000))
+    if (!this.state.ringing.includes(index)) this.set({ ringing: [...this.state.ringing, index] })
+  }
+
+  private unring(index: number): void {
+    window.clearTimeout(this.ringTimers.get(index))
+    this.ringTimers.delete(index)
+    if (this.state.ringing.includes(index)) this.set({ ringing: this.state.ringing.filter((i) => i !== index) })
   }
 
   /** A one-shot has no release of its own: the echo starts to end when it has played. */
@@ -829,6 +912,7 @@ class DubBox extends Store<DubBoxState> {
     if (this.state.throwing) this.throw(false)
     this.holdEcho()
     this.oneShotEnd = 0
+    ;[...this.ringTimers.keys()].forEach((i) => this.unring(i))
     const voices = this.voiceBus
     this.voiceBus = this.ctx.createGain()
     this.voiceBus.connect(this.input)
@@ -1109,6 +1193,7 @@ class DubBox extends Store<DubBoxState> {
   /** Decodes a sample (from the app's sounds or the DJ's saved files) so it can play instantly. */
   private async ensureSample(key: string | null): Promise<boolean> {
     if (!key) return false
+    if (key.startsWith('pad:')) return this.padSample(Number(key.slice(4)))
     if (this.samples.has(key)) return true
     try {
       let buffer: AudioBuffer | null = null
@@ -1180,6 +1265,13 @@ class DubBox extends Store<DubBoxState> {
     if (!(await this.ensureSample(key))) return
     const name = sfxLabel(id)
     this.assignSlot(index, { name, patch: { ...base, ...DubBox.withSample(base, key, name) } })
+  }
+
+  /** An audio file as the sound of a pad of the bank (a Sampler pad sent up to the DUB page). */
+  async setSlotFile(index: number, file: File): Promise<boolean> {
+    const kept = await this.keepFile(file)
+    if (kept) this.assignSlot(index, { name: kept.name, patch: { ...base, ...DubBox.withSample(base, kept.key, kept.name) } })
+    return !!kept
   }
 
   private sampleOnFire2(key: string, name: string): void {
@@ -1586,6 +1678,7 @@ class DubBox extends Store<DubBoxState> {
     const slots = [...this.state.slots]
     slots[index] = null
     if (this.state.slotPlaying === index) this.release()
+    this.unring(index)
     this.set({ slots })
     this.save()
   }
