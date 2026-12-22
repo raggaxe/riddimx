@@ -1,24 +1,20 @@
-RiddimX 0.7.8 — a new look, JAM instruments, LEAD and BACKING vocals, and EXPORT STEMS
+RiddimX 0.7.9 — one pad bank on DUB, a big piano roll, and a wider Stems desk
 
-Look
-- New look across the app: each function has its colour (MIX cyan, FX orange, DUB green); decks stay red and blue.
-- Knobs are easier to read, with the same spacing everywhere; mode switches (HOLD/LATCH, KEEP/CUT…) no longer look like presets.
-- Fewer frames inside frames: MIXER, DUB, MIC, MASTER, Dub FX and Stems are cleaner and fit without scrolling.
-
-Deck
-- LOAD beside the eject: pick a track from the library and put it on the deck with one tap (handy on a small screen).
-- Beat jump ‹ ›: back or forward by 1 beat, or 1, 2, 4, 8 or 16 bars; tap the size to change it.
-- CUE / LOOP / STEMS / RIDDIM look like tabs, and keys on an empty deck say "Load a track first".
+DUB
+- One bank of pads: the DUB page plays the Dub Box sounds only. Right-click a pad to put a synth sound or one of the app's samples (Air horn, Pull up!, Jah!…) on it.
+- The Dub Box panel keeps just its settings; FIRE and DROP live on the DUB page.
+- FIRE and DROP settings use the usual cog icon.
 
 JAM
-- Instruments: BASS, ORGAN, LEAD and more, with their own sound editor; the instrument column is narrower, so the piano roll gets the room.
-- MY SOUNDS: save a sound you edited and load it again later.
-- DRUMS: four kits, ROOTS 808, STEPPERS, DIGITAL and ROCKERS.
+- EXPAND: open the piano roll (or the drum grid) in a big window, with REC, STOP, PLAY, tempo and swing on top. Esc closes it.
 
 Stems
-- LEAD and BACKING: the voice splits into the lead singer and the backing vocals, on the deck pads and in the stems.
-- EXPORT STEMS (right-click a track in the library): a level and MUTE per stem, PREVIEW, then one WAV.
-- AUX sends in the app's colours, with room around every knob.
+- VOL, FX ALL and AUX 1–4 sit on each deck's line, so the six strips are wider.
+- AUX keys show just their number, like the JAM; the numbers under the send knobs open that AUX in the effect column.
 
-Download
-- A clearer Download tab: what links it takes, a row per download with its source and progress, LOAD A / B when done and RETRY when it fails.
+Look
+- Knob trails are gold again; the function colour stays where it belongs (FX orange, DUB green, decks red and blue).
+- A small light on the bottom tabs (Dub Box, Dub FX, Stems) while an effect is on.
+- Mixer isolator: each band's name under its knob, KILL beside it; GAIN and FILTER look different from the EQ.
+- Pads feel like MPC pads, and every fader has the same cap.
+- Audio In: the input key says ON / OFF. The IA tag is gone from the deck pads.
