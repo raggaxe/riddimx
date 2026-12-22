@@ -5,7 +5,7 @@ import { useStore } from '../store'
 import { JamPage } from './JamPage'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
-import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, QUICK_PADS } from '../engine/dubbox'
+import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, padLit, QUICK_PADS } from '../engine/dubbox'
 import { sampler, padName, padLength } from '../engine/sampler'
 import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
 import { MicPage } from './CentrePages'
@@ -283,7 +283,7 @@ export function DubBoxStrip() {
       {d.slots.slice(0, QUICK_PADS).map((slot, i) => (
         <button
           key={i}
-          className={'dbx-slot' + (slot ? '' : ' empty') + (d.slotPlaying === i ? ' on' : '')}
+          className={'dbx-slot' + (slot ? '' : ' empty') + (padLit(d, i) ? ' on' : '')}
           onPointerDown={(e) => {
             if (e.button !== 0) return
             e.currentTarget.setPointerCapture(e.pointerId)
@@ -386,7 +386,7 @@ export function DubBoxStrip() {
           </>
         )}
         <button
-          className={'pfl' + (d.pfl ? ' on' : '')}
+          className={'pfl lit-plain' + (d.pfl ? ' on' : '')}
           aria-pressed={d.pfl}
           aria-label="Pre-listen the Dub Box in the headphones"
           title="Pre-listen: hear the Dub Box in the headphones"

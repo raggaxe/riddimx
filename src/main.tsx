@@ -5,6 +5,7 @@ import './gamepad'
 import './styles.css'
 import './ui/tokens.css'
 import './ui/ui.css'
+import './ui/keys.css'
 
 void spotify.handleRedirect()
 // JAM clock test hook (dev only): window.__jam = { clock, scheduler, metronome }.

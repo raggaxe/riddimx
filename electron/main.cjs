@@ -327,6 +327,9 @@ app.whenReady().then(async () => {
     icon: path.join(__dirname, 'icon.png'),
     width: 1440,
     height: 900,
+    // Narrower than 960 (75 % of the 1280 layout, see fitZoom) controls get cut off.
+    minWidth: 960,
+    minHeight: 600,
     backgroundColor: '#0f1115',
     title: 'RiddimX',
     autoHideMenuBar: true, // Windows: no File / Edit menu bar over the decks (Alt shows it)

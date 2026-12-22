@@ -166,7 +166,7 @@ function InputColumn({ onSetup }: { onSetup: (el: HTMLElement) => void }) {
         <Knob label="Input gain" tag={dB(s.gain)} value={s.gain} min={-12} max={36} reset={0} origin={-12} onChange={(v) => audioIn.update({ gain: Math.round(v * 2) / 2 })} />
       </div>
       <div className="ai-row ai-mon">
-        <button className={'jam-key' + (s.monitor ? ' on' : '')} aria-pressed={s.monitor} aria-label="Monitor" onClick={() => audioIn.update({ monitor: !s.monitor })} title="MONITOR: hear the input through the app. Off: listen on the interface's direct monitor (the loops still play)">
+        <button className={'jam-key lit-plain' + (s.monitor ? ' on' : '')} aria-pressed={s.monitor} aria-label="Monitor" onClick={() => audioIn.update({ monitor: !s.monitor })} title="MONITOR: hear the input through the app. Off: listen on the interface's direct monitor (the loops still play)">
           <Tag icon="phones">MON</Tag>
         </button>
         <button className={'jam-key' + (s.bypass ? ' on' : '')} aria-pressed={s.bypass} onClick={() => audioIn.update({ bypass: !s.bypass })} title="BYPASS: past the four effects at once">
@@ -237,7 +237,8 @@ function Levels() {
   )
 }
 
-const WAVE = { rec: '#ff6a5e', play: '#58c272', still: '#7d7565' }
+// A loop that plays lights its pad: the wave is drawn in ink on it.
+const WAVE = { rec: '#ff6a5e', play: '#1c1505', still: '#7d7565' }
 
 /** A loop's shape, its bars and where it is, redrawn every frame. */
 function LoopWave({ i }: { i: number }) {
@@ -260,7 +261,8 @@ function LoopWave({ i }: { i: number }) {
       c.clearRect(0, 0, w, h)
       const s = looper.get().slots[i]
       if (!s.length) return
-      c.fillStyle = '#2c2822'
+      const lit = s.mode === 'play'
+      c.fillStyle = lit ? 'rgba(0, 0, 0, 0.2)' : '#2c2822'
       for (let b = 1; b < s.bars; b++) c.fillRect(Math.round((b / s.bars) * w), 0, 1, h)
       const pos = looper.position(i)
       c.fillStyle = s.mode === 'rec' || s.mode === 'overdub' ? WAVE.rec : pos !== null ? WAVE.play : WAVE.still
@@ -273,7 +275,7 @@ function LoopWave({ i }: { i: number }) {
         c.fillRect(k * 2, h / 2 - half, 1.25, half * 2)
       }
       if (pos !== null) {
-        c.fillStyle = '#f7d35f'
+        c.fillStyle = lit ? '#fff' : '#f7d35f'
         c.fillRect(Math.round(pos * (w - 1)), 0, 1, h)
       }
     }
@@ -294,7 +296,7 @@ function LoopPad({ i, onMenu }: { i: number; onMenu: (el: HTMLElement) => void }
   const word = s.mode === 'rec' ? 'REC' : s.mode === 'overdub' ? 'OVR' : s.mode === 'armed' ? 'WAIT' : !s.length ? '' : off ? s.bpm.toFixed(1) : s.bars + (s.bars > 1 ? ' BARS' : ' BAR')
   return (
     <div
-      className={'ai-pad' + (active === i ? ' on' : '') + (s.mode === 'rec' || s.mode === 'overdub' ? ' taking' : '')}
+      className={'ai-pad key' + (active === i ? ' selected' : '') + (s.mode === 'play' ? ' playing' : '') + (s.mode === 'rec' || s.mode === 'overdub' ? ' taking' : '')}
       onContextMenu={(e) => {
         e.preventDefault()
         looper.select(i)
@@ -304,7 +306,7 @@ function LoopPad({ i, onMenu }: { i: number; onMenu: (el: HTMLElement) => void }
       <button className="ai-pick" aria-pressed={active === i} aria-label={'Loop ' + name} onClick={() => looper.select(i)} title={`Loop ${name}${s.length ? `: ${s.bars} bars at ${s.bpm.toFixed(1)} BPM` : ', empty: pick it and press REC'}. Right-click: level, save, clear`} />
       <div className="ai-pad-head">
         <button
-          className={'ai-go' + (sounds(s) ? ' live' : '') + (s.mode === 'armed' ? ' armed' : '')}
+          className={'ai-go' + (s.length ? '' : ' flat') + (sounds(s) ? ' live' : '') + (s.mode === 'armed' ? ' armed' : '')}
           disabled={!s.length}
           onClick={() => {
             looper.select(i)

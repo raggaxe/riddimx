@@ -95,7 +95,7 @@ export function JamTop({ children }: { children?: React.ReactNode }) {
           FILL
         </button>
         <div className="dm-beatkeys">
-          <button className={'jam-key dm-t dm-click' + (met.on ? ' on' : '')} aria-pressed={met.on} aria-label="Click" onClick={() => metronome.toggle()} title={'CLICK: a tick on every beat while the JAM clock runs, ' + (hp ? 'in the headphones only' : 'on the speakers (no headphones set up)')}>
+          <button className={'jam-key dm-t dm-click lit-plain' + (met.on ? ' on' : '')} aria-pressed={met.on} aria-label="Click" onClick={() => metronome.toggle()} title={'CLICK: a tick on every beat while the JAM clock runs, ' + (hp ? 'in the headphones only' : 'on the speakers (no headphones set up)')}>
             <Icon name="metronome" size={14} />
           </button>
           <button className="jam-key dm-t dm-tapkey" aria-label="Tap" onClick={() => clock.tap()} title="TAP: press in time to set the tempo (SYNC goes to INT)">

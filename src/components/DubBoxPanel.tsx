@@ -17,6 +17,7 @@ import {
   type Patch,
   type Voice,
   SOUND_PADS,
+  padLit,
 } from '../engine/dubbox'
 import { mixer } from '../engine/mixer'
 import { SFX } from '../engine/soundsystem'
@@ -301,7 +302,7 @@ function DubSend() {
     const there = d.slots[to]
     return there ? 'Pad ' + (to + 1) + ' has ' + there.name + '. Click twice: replace it with ' + name : 'Pad ' + (to + 1) + ' is empty. Click: put ' + name + ' there'
   }
-  const look = (to: 'fire' | number) => (here(to) ? ' on' : '') + (to !== 'fire' && !d.slots[to] ? ' vacant' : '') + (ask === to ? ' asking' : '') + (over === to ? ' over' : '') + (to !== 'fire' && d.slotPlaying === to ? ' playing' : '')
+  const look = (to: 'fire' | number) => (here(to) ? ' on' : '') + (to !== 'fire' && !d.slots[to] ? ' vacant' : '') + (ask === to ? ' asking' : '') + (over === to ? ' over' : '') + (to !== 'fire' && padLit(d, to) ? ' playing' : '')
   const label = (to: 'fire' | number) => (to === 'fire' ? 'FIRE' : String(to + 1))
   const drag = (to: 'fire' | number) => ({
     onDragOver: (e: React.DragEvent) => {

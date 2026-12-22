@@ -75,9 +75,9 @@
   --p-green: #35c46a;
   --p-white: #ffffff;
   /* Function families: a key that is on takes the colour of what it belongs to. */
-  --p-mix: #4fd1c5;
+  --p-mix: #f2c230;
   --p-fx: #f08a3c;
-  --p-dub: #5ccf7a;
+  --p-dub: #f2c230;
 
   /* Scales. */
   --fs-1: 9px;
@@ -158,4 +158,43 @@
   --ui-on-ring: color-mix(in srgb, var(--ui-fam) 45%, transparent);
   --ui-on-ink: color-mix(in srgb, var(--ui-fam) 88%, var(--p-white));
   --ui-on-sub: color-mix(in srgb, var(--ui-fam) 65%, var(--p-n7));
+}
+
+/* ── The key material (keys.css) ── */
+:root {
+  --cap-extra: 0px;
+  --cap-black: #000000;
+  --cap-rim: rgb(255 255 255 / 0.17);
+  --cap-lip: rgb(255 255 255 / 0.055);
+  --cap-groove: rgb(0 0 0 / 0.24);
+  --cap-side: #19160f;
+  --cap-bezel: #090807;
+  --cap-shade: rgb(0 0 0 / 0.4);
+  --cap-pad-face: linear-gradient(180deg, #322e26, #3d382f);
+  --cap-pad-ink: #ece6d8;
+  --cap-wave: #7d766a;
+  --cap-lit-rim: rgb(255 255 255 / 0.5);
+  --cap-lit-lip: rgb(255 255 255 / 0.28);
+  --cap-lit-ink: #1c1505;
+  --cap-plain: #e4dfd2;
+  --cap-plain-ink: #1c1a15;
+  --cap-red-ink: #fff6f4;
+}
+/* WHITE skin: deeper caps and a harder socket. */
+html[data-theme='light'] {
+  --cap-plain: #4a453b; /* on white caps the plain light is the dark one */
+  --cap-plain-ink: #fffaf0;
+  --cap-extra: 1px;
+  --cap-rim: #ffffff;
+  --cap-lip: rgb(255 255 255 / 0.9);
+  --cap-groove: rgb(0 0 0 / 0.13);
+  --cap-side: #a79d85;
+  --cap-bezel: #5d574a;
+  --cap-shade: rgb(60 50 30 / 0.32);
+  --cap-face: linear-gradient(180deg, #e6e0d1, #fdfbf5);
+  --cap-ink: #24211c;
+  --cap-fire-face: linear-gradient(180deg, #841b21, #b3333a);
+  --cap-fire-side: #430b0e;
+  --cap-pad-1: #e96a63;
+  --cap-pad-2: #f2b52a;
 }

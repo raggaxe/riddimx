@@ -27,7 +27,7 @@ const phones = (
 
 /**
  * CUE with its +M: the one pair every screen uses (DUB page, Dub Box, Sampler). CUE says its mode by
- * colour (yellow: headphones only; red with +M). Without `onMode`, CUE alone: the small version.
+ * colour (white: headphones only; red with +M). Without `onMode`, CUE alone: the small version.
  */
 export function CuePair({
   on,
@@ -48,7 +48,7 @@ export function CuePair({
 }) {
   return (
     <span className={'cue-pair cue-std' + (className ? ' ' + className : '')}>
-      <button className={'cue-key' + (mode === 'main' && onMode ? ' plus' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={disabled} onClick={onToggle} title={title}>
+      <button className={'cue-key lit-plain' + (mode === 'main' && onMode ? ' plus' : '') + (on ? ' on' : '')} aria-pressed={on} disabled={disabled} onClick={onToggle} title={title}>
         {phones}
         CUE
       </button>

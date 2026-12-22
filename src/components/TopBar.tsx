@@ -17,6 +17,27 @@ import { panic } from '../panic'
 import { LiveBar } from './LiveBar'
 import { mic } from '../engine/mic'
 import { Tag } from './icons'
+import { SKINS } from '../skins'
+
+/** The skin shortcut: a click goes to the next ready skin, a right click opens all of them. */
+function SkinKey({ current }: { current: string }) {
+  const ready = SKINS.filter((x) => x.ready)
+  const at = Math.max(0, ready.findIndex((x) => x.id === current))
+  const next = ready[(at + 1) % ready.length]
+  return (
+    <button
+      className="tb-skin"
+      onClick={() => settings.update({ skin: next.id })}
+      onContextMenu={(e) => {
+        e.preventDefault()
+        ui.openSettings('skins')
+      }}
+      title={`Skin: ${ready[at].name}. Click: ${next.name}. Right-click: all skins`}
+    >
+      <Tag icon="layers">{ready[at].name.toUpperCase()}</Tag>
+    </button>
+  )
+}
 
 /** Master level, left over right, as two thin horizontal bars. */
 function MasterMeter() {
@@ -282,6 +303,7 @@ export function TopBar() {
               <Tag icon="pro">PRO</Tag>
             </button>
           </div>
+          <SkinKey current={set.skin} />
           <button
             className={'tb-gear' + (open ? ' on' : '')}
             onClick={() => ui.openSettings(open ? null : 'geral')}

@@ -69,7 +69,7 @@ function EditWave({
     for (let x = 0; x < w; x++) {
       const bar = Math.max(1, (top > 0 ? heights[x] / top : 0) * h * 0.94)
       const t = (x / w) * length
-      g.fillStyle = t >= a && t <= b ? '#4fc26a' : '#3d3a31'
+      g.fillStyle = t >= a && t <= b ? '#f2c230' : '#3d3a31'
       g.fillRect(x, (h - bar) / 2, 1, bar)
     }
   }, [buffer, a, b, length, size])
