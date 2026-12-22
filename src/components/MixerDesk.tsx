@@ -35,9 +35,9 @@ export const phonesIcon = (
 )
 
 /** A knob with its name beside it (the knob's own readout still shows while it turns). */
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Row({ label, kind, children }: { label: string; kind?: 'trim' | 'filter'; children: React.ReactNode }) {
   return (
-    <div className="md-krow">
+    <div className={'md-krow' + (kind ? ' ' + kind : '')}>
       {children}
       <span className="md-klabel">{label}</span>
     </div>
@@ -66,9 +66,10 @@ export function DeckChannel({ deck }: { deck: Deck }) {
       </header>
       <div className="md-chbody">
         <div className={'md-knobs' + (bypassed ? ' bypassed' : '')} title={bypassed ? 'Not available for YouTube/Spotify outside the desktop app' : undefined}>
-          <Row label="GAIN">
+          <Row label="GAIN" kind="trim">
             <Knob label="GAIN" value={s.gain} format={gainDb} onChange={(v) => deck.setGain(v)} />
           </Row>
+          <i className="md-ksep" aria-hidden="true" />
           <Row label="HIGH">
             <Knob label="HIGH" value={s.high} format={eqDb} onChange={(v) => deck.setEq('high', v)} />
           </Row>
@@ -78,7 +79,8 @@ export function DeckChannel({ deck }: { deck: Deck }) {
           <Row label="LOW">
             <Knob label="LOW" value={s.low} format={eqDb} onChange={(v) => deck.setEq('low', v)} />
           </Row>
-          <Row label="FILTER">
+          <i className="md-ksep" aria-hidden="true" />
+          <Row label="FILTER" kind="filter">
             <Knob label="FILTER" value={s.filter} format={filterText} onChange={(v) => deck.setFilter(v)} />
           </Row>
         </div>

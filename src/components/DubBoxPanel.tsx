@@ -1,13 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { dropKey } from '../engine/dropkey'
-import { myDrops } from '../engine/mydrops'
-import { padName, sampler } from '../engine/sampler'
-import { ui } from '../ui'
 import { ColumnHead, lineIcon } from './ColumnHead'
 import { CuePair } from './CueKeys'
-import { AiFireKey, AiFireSay, FireButton } from './CentrePages'
-import { FEATURES } from '../ui'
-import { DubSoundMenu } from './DubSoundMenu'
 import { Meter } from './Meter'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { DecayKeys } from './DecayKeys'
@@ -26,12 +19,11 @@ import {
   SOUND_PADS,
 } from '../engine/dubbox'
 import { mixer } from '../engine/mixer'
-import { outboard } from '../engine/outboard'
 import { SFX } from '../engine/soundsystem'
 import { clamp, useStore } from '../store'
 import { Knob } from './Knob'
 import { useToastError } from './Toaster'
-import { Icon, Tag, namedIcon, type IconName } from './icons'
+import { Tag, namedIcon, type IconName } from './icons'
 
 type Numeric = keyof typeof PATCH_LIMITS
 
@@ -261,13 +253,6 @@ const flame = (
   </span>
 )
 
-const dice = (
-  <svg viewBox="0 0 16 16" aria-hidden="true">
-    <rect x="2" y="2" width="12" height="12" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    <path d="M5.5 5.5h.01M10.5 10.5h.01M8 8h.01M10.5 5.5h.01M5.5 10.5h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-  </svg>
-)
-
 const ICONS = {
   builder: lineIcon('M12 11v2M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.5 5.5a9 9 0 000 13M18.5 5.5a9 9 0 010 13'),
   bank: lineIcon('M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4'),
@@ -278,49 +263,6 @@ const ICONS = {
 }
 
 const VOICE_TAG: Record<Voice, string> = { siren: 'SIREN', noise: 'NOISE', spring: 'SPRING', sample: 'SAMPLE' }
-
-/** DROP of the DUB page, here too: plays the drop on it (from the Drops tab); with none, the bass out for one bar. */
-function DropFire() {
-  const slot = useStore(sampler).drop
-  const { waiting } = useStore(dropKey)
-  const { dropping } = useStore(outboard)
-  const playing = useStore(dubBox).dropPlaying
-  const name = padName(slot)
-  return (
-    <button
-      className={'dbn-key dbn-dropkey' + (playing || (!name && dropping) ? ' on' : '') + (waiting ? ' waiting' : '')}
-      onClick={() => dropKey.press()}
-      title={name ? 'DROP: plays ' + name + ' (press again to stop)' : 'DROP: the bass out for one bar, back in on the one. Send a drop to it from the Drops tab'}
-    >
-      <b>
-        <Tag icon="voice">DROP</Tag>
-      </b>
-      <small>{waiting ? 'on the bar…' : (name ?? 'bass cut')}</small>
-    </button>
-  )
-}
-
-/** Under DROP: its drop, with the arrows that step through the bank of drops. */
-function DropPicker() {
-  const { list } = useStore(myDrops)
-  const name = padName(useStore(sampler).drop)
-  return (
-    <div className="dbn-picker">
-      <button className="dbn-key" disabled={!list.length} onClick={() => dropKey.step(-1)} aria-label="Previous drop" title="Previous drop">
-        ‹
-      </button>
-      <div className="dbx-menu">
-        <button className="dbx-pick" onClick={() => ui.open('voice')} title="The drops are made and kept in the Drops tab">
-          <Icon name="voice" />
-          <span>{name ?? 'no drop'}</span>
-        </button>
-      </div>
-      <button className="dbn-key" disabled={!list.length} onClick={() => dropKey.step(1)} aria-label="Next drop" title="Next drop">
-        ›
-      </button>
-    </div>
-  )
-}
 
 /** How long a first press waits for the second. */
 const ASK_MS = 4000
@@ -517,42 +459,6 @@ export function DubBoxPanel() {
         {/* ── DUB BUILDER ── */}
         <section className="dbn-col dbn-builder" aria-label="Dub builder">
           <ColumnHead className="dbn-head" mark={ICONS.builder} title="DUB BUILDER" note="Create, edit and perform dubs" />
-          <div className="dbn-fires">
-            <AiFireSay />
-            <FireButton target={1} label="FIRE" />
-            <DropFire />
-            <div className="dbn-icons">
-              <button
-                className={'dbn-key dbn-icon' + (d.preset === SURPRISE_PRESET ? ' on' : '')}
-                aria-label="Surprise"
-                onClick={() => dubBox.surprise()}
-                title="SURPRISE: a random take on the FIRE sound (Last surprise in the bank)"
-              >
-                {dice}
-              </button>
-              <AiFireKey icon />
-              {FEATURES.dubFx && (
-                <HoldButton
-                  className="dbn-key dbn-fx"
-                  on={d.throwing}
-                  label="FX"
-                  title="FX: hold to throw everything into the Dub Box echo. Release: only the tail is left"
-                  press={(down) => dubBox.throw(down)}
-                />
-              )}
-            </div>
-            {/* The second row: the sound of each key under it. */}
-            <div className="dbn-picker">
-              <button className="dbn-key" onClick={() => dubBox.stepPreset(-1)} aria-label="Previous FIRE sound" title="Previous sound">
-                ‹
-              </button>
-              <DubSoundMenu target={1} />
-              <button className="dbn-key" onClick={() => dubBox.stepPreset(1)} aria-label="Next FIRE sound" title="Next sound">
-                ›
-              </button>
-            </div>
-            <DropPicker />
-          </div>
           <div className="dbn-tabs" role="tablist" aria-label="Settings of the sound being edited">
             {PAGES.map((x) => (
               <button key={x.id} role="tab" aria-selected={page === x.id} className={'dbn-key' + (page === x.id ? ' on' : '')} onClick={() => open(x.id)}>

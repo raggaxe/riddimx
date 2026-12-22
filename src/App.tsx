@@ -31,11 +31,40 @@ import { startPlayedWatch } from './playedWatch'
 import { SIMPLE_TABS, shownTab, ui, type Tab } from './ui'
 import { padModes } from './padmode'
 import { Tag, type IconName } from './components/icons'
+import { plugin } from './engine/plugin'
+import { dubAi } from './engine/dubai'
+import { outboard } from './engine/outboard'
+import { dubBox } from './engine/dubbox'
 
 // Errors, warnings and new versions reach the DJ as toasts.
 startToastWatch()
 // Tracks count as played once they have been on air (the ✓ in the library).
 startPlayedWatch()
+
+/** A small light on a bottom tab while something on that page is working (as on the deck's pad tabs). */
+function LiveDot({ on }: { on: boolean }) {
+  return on ? <i className="dot on live" aria-label="In use" /> : null
+}
+/** Dub FX: a deck's DUB held or latched, or a THROW in the echo. */
+function DubFxLive() {
+  const a = useStore(deckA).dubbing
+  const b = useStore(deckB).dubbing
+  const t = useStore(outboard).throwing
+  return <LiveDot on={a || b || t.A || t.B} />
+}
+/** Stems: an AUX that is not on BYP with something sent into it, a dub scene, or the AI dub. */
+function StemsLive() {
+  const p = useStore(plugin)
+  const ai = useStore(dubAi)
+  const sending = p.aux.some(
+    (x, i) => x.fx !== 'none' && !x.bypass && x.ret > 0 && (['A', 'B'] as const).some((d) => Object.values(p.send[i][d]).some((v) => v > 0)),
+  )
+  return <LiveDot on={sending || p.scene !== null || Object.values(ai.on).some(Boolean)} />
+}
+/** Dub Box: its FX thrown. */
+function DubBoxLive() {
+  return <LiveDot on={useStore(dubBox).throwing} />
+}
 
 export function App() {
   const { tab, layout, mode, centre } = useStore(ui)
@@ -76,11 +105,12 @@ export function App() {
     }
   }, [])
 
-  const tabButton = (id: Tab, icon: IconName, label: string, on?: boolean) =>
+  const tabButton = (id: Tab, icon: IconName, label: string, on?: boolean, live?: React.ReactNode) =>
     shownTab(id) && (!simple || SIMPLE_TABS.includes(id)) && (
-    <button className={'tab' + (tab === id ? ' active' : '')} onClick={() => setTab(id)}>
+    <button className={'tab tab-' + id + (tab === id ? ' active' : '')} onClick={() => setTab(id)}>
       <Tag icon={icon}>{label}</Tag>
       {on !== undefined && <i className={'dot' + (on ? ' on' : '')} />}
+      {live}
     </button>
   )
 
@@ -100,10 +130,10 @@ export function App() {
         <nav className="tabs">
           {tabButton('library', 'library', 'Library')}
           {tabButton('sampler', 'pads', 'Sampler')}
-          {tabButton('dubbox', 'siren', 'Dub Box')}
-          {tabButton('echo', 'echo', 'Dub FX')}
+          {tabButton('dubbox', 'siren', 'Dub Box', undefined, <DubBoxLive />)}
+          {tabButton('echo', 'echo', 'Dub FX', undefined, <DubFxLive />)}
           {tabButton('voice', 'voice', 'Drops')}
-          {tabButton('plugin', 'layers', 'Stems')}
+          {tabButton('plugin', 'layers', 'Stems', undefined, <StemsLive />)}
           {tabButton('master', 'gauge', 'Master')}
           {tabButton('spotify', 'disc', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'download', 'Download')}

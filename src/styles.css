@@ -34698,3 +34698,365 @@ body {
   color: var(--dim);
   white-space: nowrap;
 }
+
+/* Knob trails: gold by default (the mixer, master, MIC, JAM). Areas with their own colour keep it:
+   FX orange, DUB green, deck units red / blue. The AUX sends and the mixer channels have their own rules. */
+:root {
+  --knob-arc: #f2c230;
+}
+.app .mixer.centre-dub,
+.app .dbn,
+.app .dbx-body,
+.app .sampler,
+.app .dro-cols,
+.app .engine-panel,
+.app .dubfx,
+.app .echo-panel,
+.app .plg2,
+.app .dro-fx,
+.app .deck.dv2 > .dk-fx,
+.app .mixer .cp-deckfx,
+.deck,
+.deck-b,
+.strip,
+.strip-b,
+.ch-b,
+.app .bottom .plg2-row.a .knob-dial,
+.app .bottom .plg2-row.b .knob-dial,
+.app .bottom .echo-panel .echo-throwline.a,
+.app .bottom .echo-panel .echo-throwline.b {
+  --knob-arc: var(--accent);
+}
+.app .knob-ring .value {
+  stroke: var(--knob-arc);
+}
+.app .knob-ring .tick.lit {
+  fill: var(--knob-arc);
+}
+
+/* The stem pads no longer carry an "IA" tag once the stems are ready. */
+.app .pad-set[data-ai='ready']::after {
+  content: none;
+}
+
+/* Mixer centre isolator: the band name under its knob (6 px, like every knob), KILL beside it. */
+.app .mixer .md .md-isorow:not(#x) {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: 12px;
+}
+.app .mixer .md .md-isorow .md-klabel:not(#x) {
+  display: none;
+}
+.app .mixer .md .md-isorow .knob:not(#x) {
+  gap: 6px;
+}
+.app .mixer .md .md-isorow .knob > span:not(#x) {
+  position: static;
+  translate: none;
+  color: #bdb4a2;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 10px;
+  letter-spacing: 0.08em;
+}
+/* With the name under it, three rows must fit: 24 px dials, and the ISOLATOR title keeps its air. */
+.app .mixer.centre-mixer .md .md-isorow .knob-dial:not(#x):not(#y) {
+  width: 24px;
+  height: 24px;
+}
+.app .mixer.centre-mixer .md .md-iso > .md-cap:not(#x) {
+  margin-bottom: 3px;
+}
+
+/* Bottom tabs: a small light while something on that page works (DUB held, a THROW, an AUX sending…),
+   like the light on the deck's pad tabs. In the page's own colour. */
+.app .bottom .tabs .tab:not(#x) {
+  position: relative;
+}
+.app .bottom .tabs .tab .dot.live:not(#x) {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--live, var(--fam-mix));
+  box-shadow: 0 0 5px var(--live, var(--fam-mix));
+}
+.app .bottom .tabs .tab-dubbox {
+  --live: var(--fam-dub);
+}
+.app .bottom .tabs .tab-echo {
+  --live: var(--fam-fx);
+}
+
+/* Mixer channel: GAIN (input trim) and FILTER (sweep) are other jobs than the three EQ bands. A hairline
+   sets the EQ apart, and their knobs wear a metal cap with a ring in the deck's colour. */
+.app .mixer .md .md-ksep {
+  display: block;
+  flex: none;
+  height: 1px;
+  margin-right: 4px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.app .mixer .md .md-krow.trim .knob-cap:not(#x),
+.app .mixer .md .md-krow.filter .knob-cap:not(#x) {
+  background: radial-gradient(circle at 50% 35%, #6b655a 0%, #3c3830 70%, #2c2924 100%);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--dc, #cfc8b8) 70%, transparent),
+    0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.app .mixer .md .md-krow.trim .md-klabel,
+.app .mixer .md .md-krow.filter .md-klabel {
+  color: #ece6d8;
+}
+
+/* Pads like an MPC: a soft rubber pad, a little domed (light on top, shade underneath), pressed it
+   sinks; sounding it lights from below in its family colour. Keys keep their 6 px corners. */
+.app .mixer .cp-dubx .dx-grid .dx-pad:not(.vacant):not(#x),
+.app .sampler .sample:not(.tinted):not(.playing):not(#x),
+.app .deck.dv2 .pad-set .pad:not(.set):not(:disabled):not(#x) {
+  border: 1px solid #121110;
+  border-radius: 6px;
+  background: radial-gradient(120% 95% at 50% 28%, #3b3730 0%, #2b2823 55%, #221f1b 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.45),
+    0 2px 3px rgba(0, 0, 0, 0.55);
+}
+.app .mixer .cp-dubx .dx-grid .dx-pad.on:not(#x) {
+  border-color: color-mix(in srgb, var(--fam) 55%, #121110);
+  background: radial-gradient(110% 95% at 50% 45%, color-mix(in srgb, var(--fam) 42%, #2b2823) 0%, color-mix(in srgb, var(--fam) 16%, #221f1b) 100%);
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--fam) 45%, transparent),
+    0 0 8px color-mix(in srgb, var(--fam) 30%, transparent);
+  color: #ffffff;
+}
+.app .mixer .cp-dubx .dx-grid .dx-pad,
+.app .sampler .sample-hit,
+.app .deck.dv2 .pad-set .pad {
+  transition:
+    scale 100ms ease-out,
+    box-shadow 100ms ease-out;
+}
+.app .mixer .cp-dubx .dx-grid .dx-pad:not(:disabled):active,
+.app .sampler .sample:has(.sample-hit:active),
+.app .deck.dv2 .pad-set .pad:not(:disabled):active {
+  scale: 0.97;
+}
+.app .mixer .cp-dubx .dx-grid .dx-pad:not(.vacant):not(:disabled):active:not(#x),
+.app .deck.dv2 .pad-set .pad:not(.set):not(:disabled):active:not(#x) {
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.6),
+    0 1px 1px rgba(0, 0, 0, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .mixer .cp-dubx .dx-grid .dx-pad:active,
+  .app .sampler .sample:has(.sample-hit:active),
+  .app .deck.dv2 .pad-set .pad:active {
+    scale: none;
+  }
+}
+
+/* ═════════ One fader ═════════
+   Every fader (MIXER, JAM MIX, the JAM's DRUMS / INSTR, STEMS, MASTER output, Dub Box, Sampler, Drops) has
+   the MIXER's cap: 28 × 14, a dark cap with a line in the channel's colour. A fader that sets the
+   output of a whole page is ivory with a dark line, as the MIXER's master. The pitch fader stays apart. */
+.desk-fader .desk-cap:not(#x):not(#y) {
+  left: 50%;
+  width: 28px;
+  height: 14px;
+  margin-left: -14px;
+  border: 1px solid color-mix(in srgb, var(--cap-line, #e6e0d4) 45%, #4d4840);
+  border-radius: 0;
+  background: linear-gradient(to bottom, #3b3833 0 40%, var(--cap-line, #e6e0d4) 40% 60%, #2a2824 60% 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+.dro-fader .desk-cap:not(#x):not(#y),
+.app .sampler .sp-fader .desk-cap:not(#x):not(#y),
+.mr-fader .desk-cap:not(#x):not(#y),
+.app .dbn .desk-fader .desk-cap:not(#x):not(#y) {
+  border-color: #8f877a;
+  background: linear-gradient(to bottom, #e9e2d3 0 42%, #1a1814 42% 58%, #cfc7b6 58% 100%);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+.app .bottom .desk .desk-deck.fxall {
+  --cap-line: #e2bb45;
+}
+.app .bottom .desk .desk-deck.sof {
+  --cap-line: var(--sof);
+}
+.app .jam .dm .vfader.dm-fader:not(#x) {
+  --cap: 14px;
+}
+.app .jam .dm .dm-fader::-webkit-slider-thumb {
+  width: 28px;
+  margin-left: -12px;
+  border-radius: 0;
+}
+
+/* DUB page: one bank of pads (Dub Box sounds, synth or sample), titled like the other sections. */
+.app .mixer .cp-dubx .dx-padcap {
+  color: #a89f8c;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+/* JAM editor, EXPAND: the piano roll (or the drum grid) in a big window over the app, the JAM transport on
+   top. The tab keeps a line that says where it went. No frame of its own beyond the window. */
+.je-away {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  color: #a89f8c;
+  font-size: 11px;
+}
+.je-float-back {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 7, 6, 0.6);
+}
+.je-float {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: min(1400px, calc(100vw - 48px));
+  height: calc(100vh - 48px);
+  min-width: 640px;
+  min-height: 360px;
+  padding: 12px;
+  overflow: hidden;
+  resize: both;
+  border: 1px solid #3a352d;
+  border-radius: 8px;
+  background: #1a1814;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+.je-float .je-float-head:not(#x) {
+  display: flex;
+  flex-direction: row;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+}
+.je-float-head > .dm {
+  flex: 1;
+  min-width: 0;
+}
+.je-float .je-float-x {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.je-float-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.je-float-body > .jam {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+/* STEMS, AUX keys like the JAM's: the number alone, two by two under VOL and FX ALL (the effect's name is
+   in the column between the decks and in the key's tooltip). Down: that deck's faders are its sends.
+   The numbers under the send knobs open that AUX in the effect column. */
+.app .bottom .desk .desk-strips .desk-page:not(#x) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: start;
+  gap: 4px;
+}
+.app .bottom .desk .desk-strips .desk-page > .desk-key:not(#x),
+.app .bottom .desk .desk-strips .desk-page > .gap:not(#x) {
+  grid-column: 1 / -1;
+}
+.app .bottom .desk .desk-page .desk-auxkey:not(#x) {
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 28px;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: inset 0 -2px 0 var(--aux-c), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+.app .bottom .desk .desk-page .desk-auxkey.on:not(#x) {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+}
+.app .bottom .desk .desk-auxkey b:not(#x) {
+  font-size: 11px;
+  line-height: 12px;
+}
+.app .bottom .desk .desk-auxkey i:not(#x) {
+  top: 3px;
+  right: 3px;
+  width: 4px;
+  height: 4px;
+}
+.app .bottom .desk .desk-grp.edit:not(#x) {
+  border-color: transparent;
+  background: none;
+  color: var(--aux-c);
+  font-weight: 800;
+  cursor: pointer;
+}
+.app .bottom .desk .desk-grp.edit.on:not(#x) {
+  border-color: var(--aux-c);
+  background: color-mix(in srgb, var(--aux-c) 22%, #1d1a15);
+  color: #f6f1e6;
+}
+@media (max-height: 850px) {
+  .app .bottom .desk .desk-page .desk-auxkey:not(#x) {
+    height: 22px;
+  }
+}
+
+/* STEMS: VOL, FX ALL and AUX 1–4 on the deck's line, beside its name, so the six strips take the width
+   the side column had. The printed scale is the first column. */
+.app .bottom .desk .desk-strips:not(#x) {
+  grid-template-columns: 22px repeat(6, minmax(0, 1fr));
+}
+.app .bottom .desk .desk-strips .desk-scale:not(#x) {
+  grid-column: 1;
+}
+.app .bottom .desk .desk-deckhead .desk-page:not(#x):not(#y) {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
+  margin: 0 0 0 6px;
+}
+.app .bottom .desk .desk-deckhead .desk-page > .gap:not(#x):not(#y) {
+  width: 3px;
+  height: auto;
+}
+.app .bottom .desk .desk-deckhead .desk-page > .desk-key:not(#x):not(#y) {
+  width: auto;
+  height: 18px;
+  padding: 0 6px;
+}
+.app .bottom .desk .desk-deckhead .desk-page .desk-auxkey:not(#x):not(#y) {
+  flex: none;
+  width: 22px;
+  height: 18px;
+}
+.app .bottom .desk .desk-deckhead .desk-page .desk-auxkey b:not(#x) {
+  font-size: 10px;
+}

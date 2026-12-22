@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { dropKey, holds } from '../engine/dropkey'
+import { SFX } from '../engine/soundsystem'
 import { DUB_PRESET_DRAG, dubBox, FACTORY, PATCH_LIMITS, SOUND_PADS, SURPRISE_PRESET } from '../engine/dubbox'
 import { dropToEdit, myDrops } from '../engine/mydrops'
 import { outboard } from '../engine/outboard'
-import { DROP_PAD, PAD_GAIN, PAD_PAGE, padLength, padName, sampler } from '../engine/sampler'
+import { DROP_PAD, PAD_GAIN, PAD_PAGE, padName, sampler } from '../engine/sampler'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { AiFireKey, AiFireSay, FireButton } from './CentrePages'
@@ -12,8 +13,7 @@ import { DecayKeys } from './DecayKeys'
 import { DubChoice, DubDecay, DubKnobs, DubPresets, DubReset } from './DubControls'
 import { DubSoundMenu } from './DubSoundMenu'
 import { Knob } from './Knob'
-import { padHold } from './padHold'
-import { DROP_DRAG, putOnPad } from './SoundLibrary'
+import { DROP_DRAG } from './SoundLibrary'
 import { Tag, namedIcon, type IconName } from './icons'
 
 const pct = (v: number): string => Math.round(v * 100) + '%'
@@ -24,7 +24,6 @@ const filterText = (v: number): string => (Math.abs(v) < 0.04 ? 'OFF' : v < 0 ? 
 const dbText = (db: number): string => (db > 0 ? '+' : '') + db.toFixed(1).replace('-', '−') + ' dB'
 
 type SettingsTab = 'fire' | 'drop' | 'dub'
-type Bank = 'sounds' | 'sampler'
 const TABS: { id: SettingsTab; icon: IconName; label: string; hint: string }[] = [
   { id: 'fire', icon: 'siren', label: 'FIRE', hint: 'The sound of the FIRE key' },
   { id: 'drop', icon: 'voice', label: 'DROP', hint: 'The DROP key' },
@@ -33,7 +32,6 @@ const TABS: { id: SettingsTab; icon: IconName; label: string; hint: string }[] =
 
 interface View {
   tab: SettingsTab
-  bank: Bank
   page: number
 }
 
@@ -42,9 +40,9 @@ const LS_VIEW = 'vx_dubpage'
 function savedView(): View {
   try {
     const v = JSON.parse(localStorage.getItem(LS_VIEW) || '{}')
-    return { tab: TABS.some((t) => t.id === v.tab) ? v.tab : 'dub', bank: v.bank === 'sampler' ? 'sampler' : 'sounds', page: v.page === 1 ? 1 : 0 }
+    return { tab: TABS.some((t) => t.id === v.tab) ? v.tab : 'dub', page: v.page === 1 ? 1 : 0 }
   } catch {
-    return { tab: 'dub', bank: 'sounds', page: 0 }
+    return { tab: 'dub', page: 0 }
   }
 }
 
@@ -54,9 +52,18 @@ const dice = (
     <path d="M5.5 5.5h.01M10.5 10.5h.01M8 8h.01M10.5 5.5h.01M5.5 10.5h.01" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
   </svg>
 )
-const wave = (
-  <svg viewBox="0 0 16 16" aria-hidden="true">
-    <path d="M2 6.5v3M5 4v8M8 2v12M11 5v6M14 6.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+
+/** Settings: the same cog as the top bar. */
+const cog = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      d="M10.3 3h3.4l.5 2.4 1.6.9 2.3-.8 1.7 2.9-1.8 1.6v1.9l1.8 1.6-1.7 2.9-2.3-.8-1.6.9-.5 2.4h-3.4l-.5-2.4-1.6-.9-2.3.8-1.7-2.9 1.8-1.6v-1.9L4.2 8.4l1.7-2.9 2.3.8 1.6-.9z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinejoin="round"
+    />
+    <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1.6" />
   </svg>
 )
 
@@ -125,7 +132,7 @@ function Side({ of, roll, rollTitle, rollOff, editing, edit }: { of: string; rol
       </button>
       {edit && (
         <button className={'dx-key' + (editing ? ' on' : '')} aria-pressed={editing} onClick={edit} aria-label={'Settings of ' + of} title={'Settings of the ' + of + ' key, below'}>
-          {wave}
+          {cog}
         </button>
       )}
     </div>
@@ -310,6 +317,14 @@ function SoundPad({ index }: { index: number }) {
               </button>
             ))}
           </div>
+          <h5>Samples</h5>
+          <div className="dbx-pop-grid">
+            {SFX.map((x) => (
+              <button key={x.id} role="menuitemradio" aria-checked={slot?.name === x.label} className={slot?.name === x.label ? 'on' : ''} onClick={() => choose(() => void dubBox.setSlotSfx(index, x.id))}>
+                <Tag opt icon="voice">{x.label}</Tag>
+              </button>
+            ))}
+          </div>
           <div className="dbx-pop-foot">
             <button role="menuitem" onClick={() => choose(() => dubBox.assignSlot(index))} title="Keeps on this pad the sound FIRE has now, knobs included">
               <Tag icon="copy">Copy FIRE</Tag>
@@ -326,41 +341,7 @@ function SoundPad({ index }: { index: number }) {
   )
 }
 
-/** One of the sampler's pads. */
-function SamplerPad({ index }: { index: number }) {
-  const s = useStore(sampler)
-  const pad = s.pads[index]
-  const [over, setOver] = useState(false)
-  // Bumped on every new play, so the drain bar starts again when the pad is retriggered.
-  const [plays, setPlays] = useState(0)
-  useEffect(() => {
-    if (pad.playing) setPlays((n) => n + 1)
-  }, [pad.playing])
-  return (
-    <button
-      className={'dx-key dx-pad' + (pad.name ? '' : ' vacant') + (pad.playing ? ' on' : '') + (over ? ' over' : '')}
-      {...(pad.name ? padHold(index) : { onClick: () => ui.open('sampler') })}
-      onDragOver={(e) => {
-        e.preventDefault()
-        setOver(true)
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        e.stopPropagation()
-        setOver(false)
-        putOnPad(index, e.dataTransfer)
-      }}
-      title={pad.name ? 'Pad ' + (index + 1) + ': ' + padName(pad) : 'Pad ' + (index + 1) + ' empty: pick a sound in the Sampler tab'}
-    >
-      {pad.playing && <i key={plays} className={'dx-bar' + (pad.looping ? ' loop' : '')} style={{ animationDuration: padLength(pad) + 's' }} />}
-      <b>{index + 1}</b>
-      <small>{padName(pad) ?? '+ sound'}</small>
-    </button>
-  )
-}
-
-/** Eight pads on screen out of sixteen, Dub Box sounds or sampler, with the CUE of the Dub Box under them. */
+/** Eight pads on screen out of sixteen, all Dub Box sounds (synth or sample), with the CUE of the Dub Box under them. */
 /** CUE | +M of the Dub Box (FIRE and its pads): the same pair as on the Dub Box and Sampler tabs. */
 function CueOfBox({ className }: { className?: string }) {
   const d = useStore(dubBox)
@@ -376,32 +357,17 @@ function CueOfBox({ className }: { className?: string }) {
   )
 }
 
-function Pads({ bank, page, show, cue }: { bank: Bank; page: number; show(next: Partial<View>): void; cue: boolean }) {
+function Pads({ page, show, cue }: { page: number; show(next: Partial<View>): void; cue: boolean }) {
   const d = useStore(dubBox)
-  const s = useStore(sampler)
   const sounding = (p: number) => {
     const first = p * PAD_PAGE
-    if (bank === 'sampler') return s.pads.slice(first, first + PAD_PAGE).some((x) => x.playing)
     return d.slotPlaying !== null && d.slotPlaying >= first && d.slotPlaying < first + PAD_PAGE
   }
   const first = page * PAD_PAGE
   return (
     <section className="dx-padsec" aria-label="Dub pads">
       <header className="dx-head">
-        <div className="dx-seg" role="radiogroup" aria-label="Pads play">
-          {(['sounds', 'sampler'] as const).map((b) => (
-            <button
-              key={b}
-              role="radio"
-              aria-checked={bank === b}
-              className={'dx-key' + (bank === b ? ' on' : '')}
-              onClick={() => show({ bank: b })}
-              title={b === 'sounds' ? 'Pads play the Dub Box sounds' : 'Pads play the sampler'}
-            >
-              <Tag icon={b === 'sounds' ? 'siren' : 'pads'}>{b.toUpperCase()}</Tag>
-            </button>
-          ))}
-        </div>
+        <small className="dx-padcap">PADS</small>
         <span className="dx-fill" />
         <div className="dx-seg" role="radiogroup" aria-label="Pads on screen">
           {Array.from({ length: SOUND_PADS / PAD_PAGE }, (_, p) => (
@@ -412,7 +378,9 @@ function Pads({ bank, page, show, cue }: { bank: Bank; page: number; show(next: 
         </div>
       </header>
       <div className="dx-grid">
-        {Array.from({ length: PAD_PAGE }, (_, k) => (bank === 'sounds' ? <SoundPad key={'d' + (first + k)} index={first + k} /> : <SamplerPad key={'s' + (first + k)} index={first + k} />))}
+        {Array.from({ length: PAD_PAGE }, (_, k) => (
+          <SoundPad key={first + k} index={first + k} />
+        ))}
       </div>
       {cue && <CueOfBox className="dx-cuerow" />}
     </section>
@@ -616,7 +584,7 @@ export function DubPage() {
           <FireKeyBlock editing={pro && tab === 'fire'} edit={edit('fire')} />
           <DropKeyBlock editing={pro && tab === 'drop'} edit={edit('drop')} />
         </section>
-        <Pads bank={view.bank} page={view.page} show={show} cue={!pro} />
+        <Pads page={view.page} show={show} cue={!pro} />
       </div>
       {pro && (
         <section className={'dx-box dx-set ' + tab} aria-label="Settings">
