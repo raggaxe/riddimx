@@ -150,9 +150,9 @@ function InputColumn({ onSetup }: { onSetup: (el: HTMLElement) => void }) {
   }
   return (
     <section className="ai-in" aria-label="Input">
-      <button className={'jam-key' + (s.on ? ' on' : '')} aria-pressed={s.on} onClick={toggle} title={s.on ? 'Close the input' : 'Open the input of the sound interface'}>
+      <button className={'jam-key' + (s.on ? ' on' : '')} aria-pressed={s.on} aria-label="Input" onClick={toggle} title={s.on ? 'Input on. Click: close it' : 'Input off. Click: open the input of the sound interface'}>
         <i className="ai-led" aria-hidden="true" />
-        <Tag icon="jack">INPUT</Tag>
+        <Tag icon="power">{s.on ? 'ON' : 'OFF'}</Tag>
       </button>
       <div className="ai-row" role="radiogroup" aria-label="Input channel">
         {PICKS.map((p) => (

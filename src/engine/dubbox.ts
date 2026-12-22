@@ -1174,6 +1174,14 @@ class DubBox extends Store<DubBoxState> {
     if (await this.ensureSample(key)) this.sampleOnFire2(key, sfxLabel(id))
   }
 
+  /** One of the app's sound-system effects on a pad of the bank (the DUB page's pads are all Dub Box sounds). */
+  async setSlotSfx(index: number, id: string): Promise<void> {
+    const key = 'sfx:' + id
+    if (!(await this.ensureSample(key))) return
+    const name = sfxLabel(id)
+    this.assignSlot(index, { name, patch: { ...base, ...DubBox.withSample(base, key, name) } })
+  }
+
   private sampleOnFire2(key: string, name: string): void {
     const p = this.state.fire2.patch
     this.putFire2({ name, patch: { ...p, ...DubBox.withSample(p, key, name) } })

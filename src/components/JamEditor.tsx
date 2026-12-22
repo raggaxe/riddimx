@@ -15,6 +15,7 @@ import { jamEdit, MAX_ZOOM_Y, MIN_ZOOM_Y } from './jamEdit'
 import { InstIcon } from './InstIcon'
 import { useInstSound } from './InstSound'
 import { Icon, Tag } from './icons'
+import { JamTop } from './JamTop'
 
 /** The tools over the big roll: DRAW / SELECT, edits, length, zoom, loop, quantize, octave. */
 function RollTools() {
@@ -180,6 +181,14 @@ export function JamEditor() {
   const picker = useRef<HTMLInputElement>(null)
   const [loaded, setLoaded] = useState<{ file: SmfFile; name: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // EXPAND: the editor in a big window over the app, with the JAM transport in it. Esc or the X puts it back.
+  const [big, setBig] = useState(false)
+  useEffect(() => {
+    if (!big) return
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setBig(false)
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [big])
 
   const open = async (f: File | undefined) => {
     if (!f) return
@@ -207,6 +216,20 @@ export function JamEditor() {
   }
 
   const empty = TRACKS.every((t) => !s.tracks[t.id].notes.length)
+  const editor = (
+    <div className="jam">
+      {drumsOpen ? (
+        <DrumEditor />
+      ) : (
+        <div className="je" tabIndex={-1} onKeyDown={rollKeys}>
+          <div className="je-main">
+            <RollTools />
+            <PianoRoll keysW={46} big />
+          </div>
+        </div>
+      )}
+    </div>
+  )
   return (
     <div className="je-panel">
       {slot &&
@@ -251,22 +274,43 @@ export function JamEditor() {
                 </button>
               </div>
             )}
+            <div className="je-picks">
+              <button className={'jam-key' + (big ? ' on' : '')} aria-pressed={big} onClick={() => setBig(!big)} title={big ? 'Back to the tab (Esc)' : 'EXPAND: the editor in a big window, with REC, PLAY and the tempo'}>
+                <Tag icon="expand">{big ? 'BACK' : 'EXPAND'}</Tag>
+              </button>
+            </div>
             <input ref={picker} type="file" accept=".mid,.midi,audio/midi" hidden onChange={(e) => void open(e.target.files?.[0]).finally(() => (e.target.value = ''))} />
           </div>,
           slot,
         )}
-      <div className="jam">
-        {drumsOpen ? (
-          <DrumEditor />
-        ) : (
-          <div className="je" tabIndex={-1} onKeyDown={rollKeys}>
-            <div className="je-main">
-              <RollTools />
-              <PianoRoll keysW={46} big />
-            </div>
-          </div>
+      {big ? (
+        <div className="je-away">
+          <span>The editor is in the big window.</span>
+          <button className="jam-key" onClick={() => setBig(false)}>
+            <Tag icon="back">BACK</Tag>
+          </button>
+        </div>
+      ) : (
+        editor
+      )}
+      {big &&
+        createPortal(
+          <div className="je-float-back" onPointerDown={(e) => e.target === e.currentTarget && setBig(false)}>
+            <section className="je-float" role="dialog" aria-modal="true" aria-label={drumsOpen ? 'Drum editor' : 'Piano roll'}>
+              <div className="jam je-float-head">
+                <div className="dm">
+                  <JamTop />
+                </div>
+                <button className="jam-key je-float-x" aria-label="Close the big window" title="Back to the tab (Esc)" onClick={() => setBig(false)}>
+                  <Icon name="close" size={13} />
+                </button>
+              </div>
+              <div className="je-float-body">{editor}</div>
+            </section>
+          </div>,
+          // Inside the app, so the app's styles reach the transport and the roll.
+          document.querySelector('.app') ?? document.body,
         )}
-      </div>
       {sound.overlays}
       {error && (
         <div className="roll-error" role="alert">
