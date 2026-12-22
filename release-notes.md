@@ -1,18 +1,20 @@
-RiddimX 0.8.0 — lay out a song on the JAM, cleaner backing vocals, and skins
+RiddimX 0.8.1 — real keys, the White skin, and SYNC that holds your tempo
 
-JAM
-- SESSION (JAM tab below): the song on a timeline. Each part is a drum pattern (A–D) for a number of bars, with BASS, KEYS and LEAD in or out. Add parts, drag a part's edge for more or fewer bars, press the ruler to go there, FIT or ⌘ + wheel to zoom.
-- PLAY SONG: the drums and instruments follow the parts; LOOP goes back to the start, or the JAM stops at the end.
-- REC TAKE: play live (switch patterns, mute and unmute instruments) and every bar is written as parts.
-- The saved sessions open from SESSIONS ▾ and keep the song.
-- The centre keeps MIX, DRUMS and AUDIO IN. BASS, KEYS and LEAD are tabs on the drum machine and open their piano roll in the JAM tab below.
-- BASS, KEYS and LEAD each have their own channel: level, AUX, CUE and A / B / M.
-- MIX looks like the Stems strips: AUX keys on top turn the fader into that send; name, CUE and A / B / M below.
-- Piano roll: QUANT, GRID, INPUT Q and AMOUNT sit together. The JAM tab is always there.
+SYNC
+- Loading a new track on the deck you synced to no longer changes the tempo of the deck that is playing.
+- Settings → Sync: ASK (the default, a message offers to follow), KEEP BPM or FOLLOW.
 
-Backing vocals
-- LEAD and BACKING split sharper (the lead voice no longer sounds muffled). Tracks split before are split again.
-- Progress shows in the loading light and on the deck's BACKING pad.
+Keys and skins
+- Every button and pad is now a real key: it goes down when pressed and lights when on.
+- Dark: pads stay neutral and show their colour only while they sound.
+- The Light skin is now White, with coloured pads. The DARK / WHITE key in the top bar switches.
+- Green and cyan went back to yellow. The metronome, MON and headphone CUE light white (CUE with +M is red).
 
-Settings
-- New look, plus SKINS (Dark, and Light in beta) and an EXTENSIONS page for what comes next.
+Pads
+- DUB pad N takes the sound you put on Sampler pad N. The Dub Box can still send its own sound to any of the sixteen.
+- TO DUB PAD on a Sampler pad copies it to the DUB pad you choose.
+- A DUB pad stays lit while its sound plays.
+
+Also
+- JAM, AUDIO IN: a bigger REC and lower loop slots.
+- The window no longer goes small enough to cut controls off.
