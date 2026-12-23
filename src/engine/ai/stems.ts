@@ -1,5 +1,6 @@
 import { MODEL, SAMPLE_RATE, SOURCES, type Source } from './demucs'
-import { desktop, type StemFiles } from '../ytremote'
+import { copyChannels } from '../slices'
+import { desktop, storePcm, type StemFiles } from '../ytremote'
 
 /**
  * The built-in stem separator, as the app uses it: one worker holding the model, one job per track,
@@ -79,9 +80,8 @@ export class Cancelled extends Error {
   }
 }
 
-async function to441(buffer: AudioBuffer): Promise<[Float32Array, Float32Array]> {
-  if (buffer.sampleRate === SAMPLE_RATE && buffer.numberOfChannels >= 2)
-    return [buffer.getChannelData(0).slice(), buffer.getChannelData(1).slice()]
+async function to441(buffer: AudioBuffer): Promise<Float32Array<ArrayBuffer>[]> {
+  if (buffer.sampleRate === SAMPLE_RATE && buffer.numberOfChannels >= 2) return copyChannels(buffer)
   const length = Math.ceil(buffer.duration * SAMPLE_RATE)
   const ctx = new OfflineAudioContext(2, length, SAMPLE_RATE)
   const src = ctx.createBufferSource()
@@ -89,15 +89,15 @@ async function to441(buffer: AudioBuffer): Promise<[Float32Array, Float32Array]>
   src.connect(ctx.destination)
   src.start()
   const out = await ctx.startRendering()
-  return [out.getChannelData(0).slice(), out.getChannelData(1).slice()]
+  return copyChannels(out)
 }
 
-/** Separates `buffer` into drums, bass, other and vocals: interleaved stereo float32 at 44.1 kHz. */
-async function separateStems(id: string, buffer: AudioBuffer, task: Task): Promise<Record<Source, Float32Array>> {
+/** Separates `buffer` into drums, bass, other and vocals: a 44.1 kHz WAV file each. */
+async function separateStems(id: string, buffer: AudioBuffer, task: Task): Promise<Record<Source, ArrayBuffer>> {
   const [left, right] = await to441(buffer)
   if (task.cancelled) throw new Cancelled()
   const w = engine()
-  return new Promise<Record<Source, Float32Array>>((resolve, reject) => {
+  return new Promise<Record<Source, ArrayBuffer>>((resolve, reject) => {
     const listen = (e: MessageEvent) => {
       const m = e.data
       if (m.id !== task.key) return
@@ -107,9 +107,9 @@ async function separateStems(id: string, buffer: AudioBuffer, task: Task): Promi
       }
       if (m.engine) stemsEngine = m.engine
       if (typeof m.progress === 'number') task.listeners.forEach((f) => f(m.progress))
-      if (m.stems) {
+      if (m.wavs) {
         done()
-        resolve(m.stems)
+        resolve(m.wavs)
       }
       if (m.error) {
         done()
@@ -152,8 +152,11 @@ export function stemsFor(id: string, buffer: () => Promise<AudioBuffer>, onProgr
     const made: Task = { job: Promise.resolve(null), listeners: new Set(), queued, started: false, cancelled: false, key: 'job' + ++jobs }
     made.job = (async () => {
       if ((await stemsModel(id)) === MODEL) return app.stemsCached(id)
+      // Made already by the DJ's server: LEAD and BACKING come with them.
+      if (await app.stemsFetch?.(id).catch(() => false)) return app.stemsCached(id)
       const stems = await separateStems(id, await buffer(), made)
-      return app.stemsSave!(id, stems, SAMPLE_RATE)
+      await storePcm(id, stems)
+      return app.stemsSave!(id)
     })()
     task = made
     pending.set(id, made)

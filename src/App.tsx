@@ -14,6 +14,7 @@ import { PluginPanel } from './components/PluginPanel'
 import { MasterPanel } from './components/MasterPanel'
 import { DubFxPanel } from './components/DubFxPanel'
 import { SettingsModal } from './components/SettingsModal'
+import { LoadGuard } from './components/LoadGuard'
 import { SpotifyPanel } from './components/SpotifyPanel'
 import { DownloadPanel } from './components/DownloadPanel'
 import { Splitter } from './components/Splitter'
@@ -156,6 +157,7 @@ export function App() {
         </div>
       </section>
       <SettingsModal />
+      <LoadGuard />
       <GuestPanel />
     </div>
   )

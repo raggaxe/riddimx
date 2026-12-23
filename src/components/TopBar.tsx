@@ -69,7 +69,8 @@ function MasterMeter() {
         const target = peak > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(peak) + 48) / 48)) : 0
         level[i] = target > level[i] ? target : level[i] * 0.93
         const bar = bars.current[i]
-        if (bar) bar.style.transform = `scaleX(${level[i]})`
+        const to = `scaleX(${Math.round(level[i] * 500) / 500})`
+        if (bar && bar.style.transform !== to) bar.style.transform = to
       })
       box.current?.classList.toggle('clip', now < hotUntil)
     }

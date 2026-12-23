@@ -13,6 +13,27 @@ function fmt(seconds: number): string {
   return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0')
 }
 
+/** Writing the same text again would still lay it out again. */
+const say = (el: HTMLElement | null, text: string): void => {
+  if (el && el.textContent !== text) el.textContent = text
+}
+
+/** The whole track's bars in one colour, drawn once and copied to the screen every frame after that. */
+function barsOf(peaks: Float32Array, w: number, h: number, dpr: number, color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, w)
+  c.height = Math.max(1, h)
+  const g = c.getContext('2d')
+  if (!g) return c
+  g.fillStyle = color
+  const bw = w / peaks.length
+  for (let i = 0; i < peaks.length; i++) {
+    const bh = Math.max(dpr, peaks[i] * h * 0.92)
+    g.fillRect(i * bw, (h - bh) / 2, Math.max(1, bw - 0.5), bh)
+  }
+  return c
+}
+
 /** Overview waveform (or plain progress bar for streaming sources) drawn every frame; click/drag to seek. */
 export function Waveform({ deck, children, info }: { deck: Deck; children?: React.ReactNode; info?: React.ReactNode }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -23,6 +44,9 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
 
   useEffect(() => {
     let raf = 0
+    let shown = '' // what the last frame showed: nothing new, nothing drawn
+    let shownState: unknown = null
+    let bars: { key: string; peaks: Float32Array; ahead: HTMLCanvasElement; played: HTMLCanvasElement } | null = null
     const draw = () => {
       raf = requestAnimationFrame(draw)
       const c = canvas.current
@@ -43,6 +67,18 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
       const x = (t: number) => (dur > 0 ? (t / dur) * w : 0)
       const px = x(pos)
       const color = deck.side === 0 ? settings.get().colorA : settings.get().colorB
+      const blink = Math.floor(performance.now() / 500) % 2
+      const left = (dur - pos) / (s.rate || 1)
+      // Beat light: flashes on every beat of this deck's grid, so alignment between decks is visible.
+      let light = 0
+      if (s.anchor !== null && s.bpm && s.playing) {
+        const phase = ((((pos - s.anchor) / (60 / s.bpm)) % 1) + 1) % 1
+        light = Math.round(Math.max(0, 1 - phase * 3) * 12) / 12
+      }
+      const now = [w, h, dpr, Math.round(px * 4), Math.floor(pos * 10), Math.floor(left * 10), light, color, s.playing && blink].join()
+      if (now === shown && s === shownState) return
+      shown = now
+      shownState = s
       g.clearRect(0, 0, w, h)
 
       // The last 30 s of the track are tinted, so the end never comes by surprise.
@@ -52,14 +88,12 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
       }
 
       if (s.peaks) {
-        const n = s.peaks.length
-        const bw = w / n
-        for (let i = 0; i < n; i++) {
-          const bx = i * bw
-          const bh = Math.max(dpr, s.peaks[i] * h * 0.92)
-          g.fillStyle = bx < px ? '#5a5346' : color
-          g.fillRect(bx, (h - bh) / 2, Math.max(1, bw - 0.5), bh)
-        }
+        const key = [w, h, dpr, color].join()
+        if (bars?.key !== key || bars.peaks !== s.peaks)
+          bars = { key, peaks: s.peaks, ahead: barsOf(s.peaks, w, h, dpr, color), played: barsOf(s.peaks, w, h, dpr, '#5a5346') }
+        const cut = Math.round(Math.min(w, Math.max(0, px)))
+        if (cut > 0) g.drawImage(bars.played, 0, 0, cut, h, 0, 0, cut, h)
+        if (cut < w) g.drawImage(bars.ahead, cut, 0, w - cut, h, cut, 0, w - cut, h)
       } else if (dur > 0) {
         g.fillStyle = '#2a261d'
         g.fillRect(0, h * 0.42, w, h * 0.16)
@@ -83,11 +117,8 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
         g.fillRect(px - dpr, 0, 2 * dpr, h)
       }
 
-      // Beat light: flashes on every beat of this deck's grid, so alignment between decks is visible.
-      if (s.anchor !== null && s.bpm && s.playing) {
-        const beat = 60 / s.bpm
-        const phase = ((((pos - s.anchor) / beat) % 1) + 1) % 1
-        g.globalAlpha = Math.max(0, 1 - phase * 3)
+      if (light > 0) {
+        g.globalAlpha = light
         g.fillStyle = '#ffffff'
         g.beginPath()
         g.arc(w - 10 * dpr, 10 * dpr, 5 * dpr, 0, Math.PI * 2)
@@ -95,11 +126,10 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
         g.globalAlpha = 1
       }
 
-      if (elapsed.current) elapsed.current.textContent = dur > 0 ? fmt(pos) : '0:00.0'
-      if (total.current) total.current.textContent = dur > 0 ? fmt(dur / (s.rate || 1)) : '0:00.0'
-      const left = (dur - pos) / (s.rate || 1)
+      say(elapsed.current, dur > 0 ? fmt(pos) : '0:00.0')
+      say(total.current, dur > 0 ? fmt(dur / (s.rate || 1)) : '0:00.0')
       if (remaining.current) {
-        remaining.current.textContent = dur > 0 ? fmt(left) : '0:00.0'
+        say(remaining.current, dur > 0 ? fmt(left) : '0:00.0')
         const ending = s.playing && dur > 0 && left < END_WARNING
         remaining.current.classList.toggle('ending', ending)
         remaining.current.classList.toggle('blink', ending && Math.floor(performance.now() / 500) % 2 === 0)
@@ -110,9 +140,9 @@ export function Waveform({ deck, children, info }: { deck: Deck; children?: Reac
           const beats = Math.floor((pos - s.anchor) / (60 / s.bpm))
           const bar = Math.floor(beats / 4) + 1
           const beat = (((beats % 4) + 4) % 4) + 1
-          counter.current.textContent = bar > 0 ? bar + '.' + beat : ''
+          say(counter.current, bar > 0 ? bar + '.' + beat : '')
           counter.current.classList.toggle('downbeat', beat === 1 && bar % 4 === 1)
-        } else counter.current.textContent = ''
+        } else say(counter.current, '')
       }
     }
     raf = requestAnimationFrame(draw)

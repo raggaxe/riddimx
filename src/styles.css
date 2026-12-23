@@ -1861,6 +1861,7 @@ tr.fresh {
   inset: 0;
   background: #0a0907;
   transform-origin: top;
+  will-change: transform; /* moves every frame: slid by the graphics chip, not painted again */
 }
 
 .meter.clip {
@@ -11530,6 +11531,29 @@ button.ru-ear:disabled {
   white-space: nowrap;
 }
 
+.ap2-out {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 230px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.ap2-out b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap2-out i {
+  color: var(--dim);
+  font-size: 10px;
+  font-style: normal;
+}
+
 .ap2-hint {
   flex-basis: 100%;
   margin: 2px 2px 0;
@@ -21039,6 +21063,11 @@ button.lv-chip {
   background: var(--panel-2);
   border: 1px solid var(--line);
 }
+.dl-server-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .dl-server label {
   color: var(--dim);
   font-size: 10px;
@@ -21054,6 +21083,10 @@ button.lv-chip {
 .dl-server-row input {
   flex: 1 1 220px;
   min-width: 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
   font-size: 12px;
 }
 .dl-server p {
@@ -35979,4 +36012,168 @@ html[data-theme='light'] .app :is(img, video, .sx-swatch) {
 }
 .sg-ses .jam-ses-row .jam-key {
   flex: 1;
+}
+
+/* ═════════ Faders: smooth under a controller ═════════
+   What moves with every message has a layer of its own, so a frame redraws the cap and not the mixer around
+   it. The crossfader's A and B follow its position: no colour fade on top (it never got to finish). */
+.app .mixer .xf-side,
+.app .mixer .xf-track,
+.app .mixer .vfader {
+  will-change: transform;
+}
+.app .mixer .xf-side {
+  transition-property: transform;
+}
+
+/* ═════════ Library: the DJ's own server ═════════ */
+.srv-head {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 6px 8px;
+}
+.srv-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.srv-head > i {
+  flex: 1;
+}
+.srv-head > button {
+  flex: none;
+}
+.library .lib-tracks tr.gap,
+.library .lib-tracks tr.gap:hover {
+  background: none;
+}
+.library .lib-tracks tr.gap td {
+  padding: 0;
+  border: 0;
+}
+.library .lib-lists .lib-list.lib-server {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.library .lib-lists {
+  overflow-x: hidden;
+}
+.library .lib-lists .lib-list {
+  min-width: 0;
+}
+.library .lib-lists .lib-list > button:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srv-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(560px, 100%);
+  margin: auto;
+  padding: 12px;
+}
+.srv-setup strong {
+  font-size: 16px;
+}
+.srv-setup p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.srv-setup p.err {
+  color: var(--err);
+}
+.srv-setup .dl-server-field {
+  width: 100%;
+}
+.srv-setup label,
+.srv-facts dt {
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.srv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.srv-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.srv-keys {
+  display: flex;
+  gap: 8px;
+}
+
+/* ═════════ "Load anyway?" ═════════ */
+.lg {
+  display: grid;
+  gap: 16px;
+  width: min(540px, 100%);
+  padding: 24px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.lg h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.lg p {
+  margin: 0 0 6px;
+  color: var(--ui-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lg p b {
+  color: var(--ui-text);
+}
+.lg-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st .ap2-info.lg-note {
+  flex-basis: 100%;
+  line-height: 1.4;
+  white-space: normal;
+}
+.lg-cancel {
+  margin-left: auto;
+}
+.lg footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ui-text-2);
+  font-size: 11px;
+}
+.lg footer button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
 }

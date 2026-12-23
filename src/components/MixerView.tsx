@@ -150,7 +150,7 @@ function Crossfader() {
     return (
       <button
         className={'xf-side ' + (n === 0 ? 'a' : 'b') + (fading ? ' fading' : '')}
-        style={{ '--lit': level } as React.CSSProperties}
+        style={{ '--lit': Math.round(level * 20) / 20 } as React.CSSProperties}
         aria-pressed={fading}
         onClick={() => mixer.autoFade(n, fadeSeconds())}
         title={

@@ -10,6 +10,8 @@ const HOTCUE_COLORS = ['#e5484d', '#4aa8ff', '#c77dff', '#ff8a3d', '#3dd68c', '#
 const END_WARNING = 30
 const R = 48 // ring radius in the 100×100 viewBox
 const LENGTH = 2 * Math.PI * R
+/** The ring moves in steps of about half a pixel: redrawing it every frame cost more than the rest of the deck. */
+const RING_STEP = 0.3
 
 /**
  * Turntable platter. It spins with the music; drag it round to nudge the tempo while playing,
@@ -39,15 +41,24 @@ export function Jog({ deck }: { deck: Deck }) {
 
   useEffect(() => {
     let raf = 0
+    let turnedTo = NaN
+    let drawn = NaN
     const spin = () => {
       raf = requestAnimationFrame(spin)
       const pos = deck.getPosition()
-      if (disc.current) disc.current.style.transform = `rotate(${(pos * DEG_PER_SEC) % 360}deg)`
+      if (disc.current && pos !== turnedTo) {
+        turnedTo = pos
+        disc.current.style.transform = `rotate(${(pos * DEG_PER_SEC) % 360}deg)`
+      }
       const st = deck.get()
       const c = ring.current
       if (c) {
         const done = st.duration > 0 ? Math.min(1, pos / st.duration) : 0
-        c.style.strokeDashoffset = String(LENGTH * (1 - done))
+        const offset = Math.round((LENGTH * (1 - done)) / RING_STEP) * RING_STEP
+        if (offset !== drawn) {
+          drawn = offset
+          c.style.strokeDashoffset = String(offset)
+        }
         const left = (st.duration - pos) / (st.rate || 1)
         const ending = st.playing && st.duration > 0 && left < END_WARNING
         c.classList.toggle('ending', ending)

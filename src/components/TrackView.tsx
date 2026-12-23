@@ -55,6 +55,8 @@ export function TrackView() {
 
   useEffect(() => {
     let raf = 0
+    let shown = '' // what the last frame showed: nothing new, nothing drawn
+    let shownStates: unknown[] = []
     const draw = () => {
       raf = requestAnimationFrame(draw)
       const c = canvas.current
@@ -69,6 +71,15 @@ export function TrackView() {
       }
       const g = c.getContext('2d')
       if (!g) return
+      const at = performance.now()
+      const states: unknown[] = [settings.get(), ...decks.map((d) => d.get())]
+      const playing = decks.some((d) => d.get().playing)
+      const now0 = [w, h, dpr, zoom.current, ...decks.map((d) => d.getPosition()), playing && Math.floor(at / 500) % 2].join()
+      const zooming = at - zoomShown.current < 1300 && zoomShown.current > 0
+      // Lyrics can arrive without the deck changing: with them on, every frame is drawn.
+      if (!LYRICS_ON && !zooming && now0 === shown && states.every((s, i) => s === shownStates[i])) return
+      shown = now0
+      shownStates = states
       g.clearRect(0, 0, w, h)
       const cx = Math.round(w / 2)
       const laneH = h / 2

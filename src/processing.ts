@@ -21,7 +21,7 @@ export interface TrackProcessing {
  * files the app can no longer reach).
  */
 export function processingOf(entry: Entry): TrackProcessing | null {
-  if (entry.kind !== 'local' || !library.reachable(entry)) return null
+  if (entry.kind !== 'local' || library.remote(entry) || !library.reachable(entry)) return null
   if (library.unreadable(entry)) {
     return { bpm: 'error', key: 'error', stems: 'error', vox: 'error', error: 'The file is damaged or not an audio format the app reads.' }
   }

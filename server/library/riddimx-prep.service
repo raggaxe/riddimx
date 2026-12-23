@@ -1,0 +1,21 @@
+[Unit]
+Description=RiddimX: BPM, key and stems of the music library, made ahead of time
+After=network-online.target sunnify.service
+Wants=network-online.target
+
+[Service]
+User=rafael
+WorkingDirectory=/home/rafael/riddimx-prep
+ExecStart=/home/rafael/riddimx-prep/node/bin/node riddimx-prep.mjs --out ready --models models --threads 3
+Restart=always
+RestartSec=60
+# The gate and the cameras come first: this only takes what is left over.
+Nice=19
+CPUWeight=1
+CPUQuota=300%
+IOSchedulingClass=idle
+MemoryMax=5G
+OOMScoreAdjust=900
+
+[Install]
+WantedBy=multi-user.target

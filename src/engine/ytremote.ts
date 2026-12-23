@@ -34,12 +34,45 @@ export interface DownloadState {
   id: number
   url: string
   status: 'downloading' | 'done' | 'error' | 'cancelled'
-  stage?: 'server' // still being fetched by the DJ's MeTube server (received / total = percent)
+  stage?: 'server' // still being fetched by the DJ's MeTube / Sunnify server (received / total = percent)
   name?: string
   received?: number
   total?: number
   path?: string
   error?: string
+  onServer?: boolean // a Spotify playlist / album: it goes to the Sunnify server, nothing comes to this Mac
+  list?: string // onServer: the list its tracks are in, on that server
+  fresh?: number // onServer: tracks that arrived
+  had?: number // onServer: tracks the server already had
+  partial?: boolean // onServer: some of its tracks could not be found
+}
+
+/** The music on the DJ's own server (server/library/riddimx_library.py). */
+export interface ServerTrack {
+  id: string // SHA-1 of the file
+  title: string
+  artist: string
+  dur: number // seconds, 0 = unknown
+  size: number
+  added: number // seconds since 1970
+  name: string // file name
+  bpm?: number | null // measured by the server (server/library/prep.ts)
+  key?: string | null
+  ready?: boolean // its stems are made: they come over with it
+}
+export interface ServerJob {
+  id: string
+  url: string
+  state: 'running' | 'done' | 'error'
+  list: string | null
+  new: number
+  had: number
+}
+export interface ServerLibrary {
+  tracks: ServerTrack[]
+  lists: { name: string; ids: string[] }[]
+  jobs: ServerJob[]
+  prepares?: boolean // it makes BPM, key and stems by itself (server/library/prep.ts)
 }
 
 /** The watched music folder (electron/musicfolder.cjs). */
@@ -65,6 +98,10 @@ interface DesktopBridge {
   dlFolder?(): Promise<string | null>
   dlServer?(): Promise<string | null> // the MeTube server's address, '' when none
   dlSetServer?(url: string): Promise<{ ok: boolean; server?: string; error?: string } | null>
+  stemsFetch?(id: string): Promise<boolean> // the stems the DJ's server made of this file, stored here; false when it has none
+  dlLibrary?(): Promise<{ data?: ServerLibrary; error?: 'old' | 'away' } | null>
+  dlSunnify?(): Promise<string | null> // the Sunnify (Spotify) server's address, '' when none
+  dlSetSunnify?(url: string): Promise<{ ok: boolean; server?: string; error?: string } | null>
   onDownload?(callback: (state: DownloadState) => void): () => void
   capture(webContentsId: number): Promise<boolean>
   pathOf(file: File): string | null
@@ -96,11 +133,13 @@ interface DesktopBridge {
   onRemoteClients?(callback: (n: number) => void): () => void
   onZoomKey?(callback: (step: number) => void): () => void // ⌘+ (1) / ⌘− (−1) / ⌘0 (0)
   stemsCached(id: string): Promise<StemFiles | null>
-  stemsSave(id: string, stems: Record<StemPart, Float32Array>, rate: number): Promise<StemFiles | null>
+  /** One piece of a WAV file on its way to be stored (`first` starts the file). See storePcm. */
+  pcmPart(id: string, name: string, bytes: Uint8Array, first: boolean): Promise<boolean | null>
+  stemsSave(id: string): Promise<StemFiles | null> // the four sent with pcmPart
   onStemsProgress(callback: (id: string, progress: number) => void): () => void
   voxHas?(id: string): Promise<string | null> // the model that made the stored LEAD and BACKING
   voxCached?(id: string): Promise<{ lead: Uint8Array; backing: Uint8Array } | null>
-  voxSave?(id: string, parts: { lead: Float32Array; backing: Float32Array }, rate: number): Promise<boolean | null>
+  voxSave?(id: string): Promise<boolean | null> // the two sent with pcmPart
   exportFolder?(): Promise<string | null>
   exportWrite?(dir: string, name: string, pcm: Float32Array, rate: number, bits: 16 | 24): Promise<string | null>
   exportReveal?(file: string): Promise<void>
@@ -117,6 +156,19 @@ interface DesktopBridge {
   speak?(text: string, voice: string, rate: number): Promise<Uint8Array | null>
 }
 export const desktop: DesktopBridge | undefined = (window as any).vxDesktop
+
+/** Bytes handed to the desktop app at a time: each piece holds the page's thread for a millisecond or two. */
+const PCM_PIECE = 1 << 20
+
+/** Sends WAV files over to be stored for a track, in pieces (whole ones froze the picture while they were copied). */
+export async function storePcm(id: string, files: Record<string, ArrayBuffer>): Promise<void> {
+  for (const [name, file] of Object.entries(files)) {
+    for (let at = 0; at < file.byteLength; at += PCM_PIECE) {
+      const piece = new Uint8Array(file, at, Math.min(PCM_PIECE, file.byteLength - at))
+      if (!(await desktop?.pcmPart(id, name, piece.slice(), at === 0))) throw new Error('not stored')
+    }
+  }
+}
 
 /** How much later the captured sound arrives compared with the player's reported position (measured). */
 export const CAPTURE_LATENCY = 0.036

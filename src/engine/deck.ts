@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { settings } from '../settings'
-import { integratedLufs, matchDb } from './loudness'
+import { matchDb } from './loudness'
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
-import { computeDetail, computePeaks, detectBeatAnchor, detectBpm, detectDownbeat } from './analyze'
+import { measureGrid, measureTrack } from './analysisworker'
+import { toBuffer } from './slices'
 import { loadYT } from './youtube'
 import { CAPTURE_LATENCY, RemotePlayer, desktop } from './ytremote'
 import { tapEnvelope } from './envelope'
@@ -85,6 +86,18 @@ export interface DeckState {
   voxProgress: number // 0..1 while the vocal is being split
   aiProgress: number // 0..1 while the separation runs
 }
+
+/** A tempo ratio kept near 1 by halving or doubling it: beats still fall together. */
+function foldRate(rate: number): number {
+  while (rate > 1.42) rate /= 2
+  while (rate < 0.71) rate *= 2
+  return rate
+}
+
+/** Told when a track leaves a deck for another: the echo and the AUX sends of that deck clean up after it. */
+export const trackLeft = new Set<(deck: 'A' | 'B') => void>()
+/** Set by midi.ts: a knob of a connected controller works this action, so the app does not move it by itself. */
+export const knob = { held: (_action: string): boolean => false }
 
 const YT_UNSTARTED = -1
 const YT_ENDED = 0
@@ -347,6 +360,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.wave.close()
     this.stopSource()
     this.buffer = null
+    this.reversed = null
     this.stemBuffers = null
     this.fileId = null
     this.localDetail = null
@@ -370,6 +384,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.tapPositions = []
     this.releaseFollowers()
     this.syncMaster = null
+    const clean = settings.get()
+    if (this.state.kind !== 'none') this.cleanChannel()
     this.bpmTrusted = false
     this.set({
       kind: 'none',
@@ -379,11 +395,11 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       playing: false,
       loading: false,
       error: null,
-      rate: 1,
+      rate: clean.cleanTempo ? 1 : this.state.rate,
       bpm: null,
       key: null,
-      transpose: 0,
-      voxShift: 0,
+      transpose: clean.cleanTempo ? 0 : this.state.transpose,
+      voxShift: clean.cleanTempo ? 0 : this.state.voxShift,
       loopIn: null,
       cover: null,
       ref: null,
@@ -396,8 +412,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       hotcues: Array(8).fill(null),
       loop: null,
       peaks: null,
-      stems: { ...ALL_STEMS },
-      stemVol: { ...FULL_LEVELS },
+      stems: clean.cleanStems ? { ...ALL_STEMS } : this.state.stems,
+      stemVol: clean.cleanStems ? { ...FULL_LEVELS } : this.state.stemVol,
       aiStems: 'off',
       aiProgress: 0,
       vox: 'off',
@@ -410,6 +426,23 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.applyTrim()
   }
 
+  /** What the last track had on this channel goes back to normal, as set in Settings → Decks. */
+  private cleanChannel(): void {
+    const { cleanStems, cleanFx, cleanEq, cleanGain } = settings.get()
+    const mine = (id: string): boolean => !knob.held('deck' + this.name + '.' + id)
+    if (cleanStems && this.state.stemCue) this.cueStem(null)
+    if (cleanFx && this.state.fxOn) {
+      this.set({ fxOn: false })
+      this.pushFx()
+    }
+    if (cleanEq) {
+      for (const band of ['low', 'mid', 'high'] as const) if (this.state[band] && mine(band)) this.setEq(band, 0)
+      if (this.state.filter && mine('filter')) this.setFilter(0)
+    }
+    if (cleanGain && this.state.gain && mine('gain')) this.setGain(0)
+    trackLeft.forEach((tell) => tell(this.name as 'A' | 'B'))
+  }
+
   private fail(token: number, e: unknown): void {
     if (token !== this.token) return
     this.set({ loading: false, error: e instanceof Error ? e.message : String(e) })
@@ -418,6 +451,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   /** Take the track off the deck. Only while stopped, so a playing track is never cut by accident. */
   eject(): void {
     if (this.state.playing || this.state.kind === 'none') return
+    this.followNext = null
     this.unload()
     this.wantPlay = false
   }
@@ -435,30 +469,28 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         if (cover) URL.revokeObjectURL(cover)
         return
       }
-      this.buffer = buffer
       this.set({ cover })
       // No picture in the file: the album's cover from the online catalogue, if it knows the track.
       if (!cover) this.findCoverOnline(token)
-      this.localDetail = computeDetail(buffer)
       void detectKey(buffer).then((key) => {
         if (token === this.token) this.set({ key })
       })
-      const bpm = detectBpm(buffer)
-      const anchor = bpm ? detectBeatAnchor(buffer, bpm) : null
-      this.set({
-        loading: false,
-        duration: buffer.duration,
-        peaks: computePeaks(buffer),
-        bpm,
-        anchor,
-        barAt: bpm && anchor !== null ? detectDownbeat(buffer, bpm, anchor) : null,
-      })
-      // Loudness, a moment later so the deck is ready first; the match fades in.
-      window.setTimeout(() => {
+      // Measured in a worker: nothing on screen or on the other deck stops while a track loads.
+      const { look, rest } = await measureTrack(buffer)
+      if (token !== this.token) return
+      this.buffer = buffer
+      this.localDetail = look.detail
+      this.set({ loading: false, duration: buffer.duration, peaks: look.peaks, bpm: look.bpm, anchor: look.anchor, barAt: look.barAt })
+      // Loudness, a moment later so the deck is ready first; the match fades in. With it, the track
+      // backwards: made now, so the first scratch back answers at once.
+      void rest.then(async ({ lufs, reversed }) => {
         if (token !== this.token) return
-        this.set({ lufs: integratedLufs(buffer) })
+        this.set({ lufs })
         this.applyTrim()
-      }, 50)
+        if (!reversed) return
+        const back = await toBuffer(reversed, buffer.sampleRate)
+        if (token === this.token) this.reversed ??= back
+      })
       void this.loadAiStems(token, fingerprint).finally(() => this.autoLyrics(token, fingerprint))
     } catch {
       this.fail(token, new Error('Audio format not supported'))
@@ -935,7 +967,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    * A new track is on its way (the library is fetching it): the deck shows it is loading from this
    * moment, so a PLAY pressed now waits for the new track instead of starting the old one.
    */
-  prepare(title: string): void {
+  /** `follow`: what the DJ answered about a deck on air in SYNC with this one (undefined: as in the settings). */
+  prepare(title: string, follow?: boolean): void {
+    this.followNext = follow ?? null
     if (this.state.playing) return
     this.wantPlay = false
     this.set({ loading: true, title, artist: '', error: null })
@@ -1432,16 +1466,32 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   }
 
   private jogInput(ticks: number): void {
+    const now = performance.now()
     this.jogTicks += ticks
-    this.jogLastInput = performance.now()
+    this.jogLastInput = now
     if (!this.jogRaf) {
-      this.jogLastFrame = performance.now()
+      this.jogLastFrame = now - 8
       this.jogRaf = requestAnimationFrame(this.jogFrame)
     }
+    // A file follows the hand as each message comes in, not at the next frame: up to 16 ms sooner to the ear.
+    // (A streaming player is told once a frame, as many calls as it can take.)
+    if (this.state.kind === 'local' && now - this.jogLastFrame >= Deck.JOG_STEP) this.jogMove(now)
   }
 
+  /** Shortest time between two moves of the jog (ms): messages closer than this go together. */
+  private static readonly JOG_STEP = 3
+
   private jogFrame = (): void => {
-    const now = performance.now()
+    if (this.jogMove(performance.now())) {
+      this.jogRaf = 0
+      this.jogVel = 0
+      return
+    }
+    this.jogRaf = requestAnimationFrame(this.jogFrame)
+  }
+
+  /** Takes the movement since the last call to the sound; true once the hand has gone and all is settled. */
+  private jogMove(now: number): boolean {
     const dt = Math.max(0.001, (now - this.jogLastFrame) / 1000)
     this.jogLastFrame = now
     const moved = this.jogTicks * Deck.TICK // seconds of music the hand moved this frame
@@ -1472,12 +1522,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     } else {
       done = this.scratchFrame(dt, idle)
     }
-    if (done) {
-      this.jogRaf = 0
-      this.jogVel = 0
-      return
-    }
-    this.jogRaf = requestAnimationFrame(this.jogFrame)
+    return done
   }
 
   /** A reversed copy of the track, so scratching backwards plays the sound backwards. */
@@ -1574,6 +1619,18 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.syncJump()
   }
 
+  private followNext: boolean | null = null
+
+  /** The deck on air that follows this one with SYNC: a new track here would change its tempo. */
+  get followerOnAir(): Deck | null {
+    return decks.find((d) => d !== this && d.syncMaster === this && d.state.playing) ?? null
+  }
+
+  /** The tempo this deck would play at, following a track of `bpm` at its original tempo. */
+  tempoWith(bpm: number): number | null {
+    return this.state.bpm && this.state.bpm * foldRate(bpm / this.state.bpm)
+  }
+
   private syncOff(): void {
     this.syncMaster = null
     this.set({ syncOn: false })
@@ -1586,7 +1643,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
    * in the middle of the set, so (unless the DJ chose FOLLOW) it lets go and stays where it is.
    */
   private releaseFollowers(): void {
-    if (settings.get().syncNewTrack === 'follow') return
+    const follow = this.followNext ?? settings.get().syncNewTrack === 'follow'
+    this.followNext = null
+    if (follow) return
     for (const d of decks) {
       if (d === this || d.syncMaster !== this || !d.state.playing) continue
       d.set({ syncHeld: true })
@@ -1610,10 +1669,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     const mine = this.state.bpm
     const m = master.get()
     if (!mine || !m.bpm) return null
-    let rate = (m.bpm * m.rate) / mine
-    while (rate > 1.42) rate /= 2
-    while (rate < 0.71) rate *= 2
-    return rate
+    return foldRate((m.bpm * m.rate) / mine)
   }
 
   /**
@@ -1838,10 +1894,13 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.taps = []
     const ref = this.state.ref
     if (ref) bpmStore.remember(ref, null)
-    const bpm = this.buffer ? detectBpm(this.buffer) : null
-    const anchor = this.buffer && bpm ? detectBeatAnchor(this.buffer, bpm) : null
-    const barAt = this.buffer && bpm && anchor !== null ? detectDownbeat(this.buffer, bpm, anchor) : null
-    this.set({ bpm, anchor, barAt, error: null })
+    this.set({ bpm: null, anchor: null, barAt: null, error: null })
+    const buffer = this.buffer
+    if (buffer)
+      void measureGrid(buffer).then((grid) => {
+        // Tapped or typed meanwhile: that one counts.
+        if (this.buffer === buffer && !this.bpmTrusted && !this.taps.length) this.set(grid)
+      })
     if (ref) bpmStore.rememberAnchor(ref, null)
     this.live?.clear()
     this.scanGrid?.clear()

@@ -10,6 +10,7 @@ import { midi, runAction } from './midi'
 import { settings } from './settings'
 import { MOVES, type Move } from './engine/moves'
 import { panelLayout, panelValues, setPanel } from './remotePanels'
+import { loadGuard } from './loadguard'
 import { library } from './library'
 import { bpmStore } from './engine/bpm'
 import { keyStore } from './engine/key'
@@ -134,8 +135,9 @@ export function controlMessage(msg: Record<string, unknown>, reply: (text: strin
       return
     }
     library.load(entry, deck)
-    const ok = library.playable(entry)
-    reply(JSON.stringify({ t: 'load', ok, error: ok ? '' : library.get().error ?? 'Not ready yet.' }))
+    const asking = loadGuard.get().ask?.deck === deck
+    const ok = !asking && library.playable(entry)
+    reply(JSON.stringify({ t: 'load', ok, error: ok ? '' : asking ? 'The other deck is in SYNC with this one: answer on the RiddimX screen.' : library.get().error ?? 'Not ready yet.' }))
     if (ok) midi.say(who + ' · ' + entry.title + ' → deck ' + deck.name)
     return
   }

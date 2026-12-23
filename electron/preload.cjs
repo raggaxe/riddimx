@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   dlFolder: () => ipcRenderer.invoke('vx:dl-folder'),
   dlServer: () => ipcRenderer.invoke('vx:dl-server'),
   dlSetServer: (url) => ipcRenderer.invoke('vx:dl-set-server', url),
+  stemsFetch: (id) => ipcRenderer.invoke('vx:stems-fetch', id),
+  dlLibrary: () => ipcRenderer.invoke('vx:dl-library'),
+  dlSunnify: () => ipcRenderer.invoke('vx:dl-sunnify'),
+  dlSetSunnify: (url) => ipcRenderer.invoke('vx:dl-set-sunnify', url),
   onDownload: (callback) => {
     const listener = (_event, state) => callback(state)
     ipcRenderer.on('vx:dl', listener)
@@ -90,11 +94,13 @@ contextBridge.exposeInMainWorld('vxDesktop', {
     return () => ipcRenderer.removeListener('vx:zoom-key', listener)
   },
   stemsCached: (id) => ipcRenderer.invoke('vx:stems-cached', id),
-  stemsSave: (id, stems, rate) => ipcRenderer.invoke('vx:stems-save', id, stems, rate),
+  // The stems' WAV files go over in pieces (pcmPart), then stemsSave / voxSave stores what was sent.
+  pcmPart: (id, name, bytes, first) => ipcRenderer.invoke('vx:pcm-part', id, name, bytes, first),
+  stemsSave: (id) => ipcRenderer.invoke('vx:stems-save', id),
   // LEAD and BACKING of a track (its VOCAL stem split again): stored beside its stems.
   voxHas: (id) => ipcRenderer.invoke('vx:vox-has', id),
   voxCached: (id) => ipcRenderer.invoke('vx:vox-cached', id),
-  voxSave: (id, parts, rate) => ipcRenderer.invoke('vx:vox-save', id, parts, rate),
+  voxSave: (id) => ipcRenderer.invoke('vx:vox-save', id),
   // EXPORT STEMS: pick a folder, write WAV files into it (pcm = interleaved stereo float32), show one in Finder.
   exportFolder: () => ipcRenderer.invoke('vx:export-folder'),
   exportWrite: (dir, name, pcm, rate, bits) => ipcRenderer.invoke('vx:export-write', dir, name, pcm, rate, bits),

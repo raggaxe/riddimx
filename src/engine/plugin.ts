@@ -1,6 +1,7 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
-import { decks } from './deck'
+import { settings } from '../settings'
+import { decks, trackLeft } from './deck'
 import { STEMS, type Stem } from './stems'
 import { airLevel, liveDeck } from './outboard'
 import { ECHO_OVER, RUNAWAY_OVER, guardEcho } from './echoguard'
@@ -502,6 +503,7 @@ class Plugin extends Store<PluginState> {
       : null
     super({ aux, send, scene, sceneBase: fullBase, link: restoreLink(s.link) })
     this.units = aux.map(() => new Aux(mixer.ctx))
+    trackLeft.add((deck) => this.trackLeft(deck))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
     decks.forEach((d) => d.liveAux.forEach((post, i) => post.connect(this.units[i].input)))
     this.units.forEach((u, i) => u.apply(aux[i]))
@@ -672,6 +674,15 @@ class Plugin extends Store<PluginState> {
   /** Every send back to what its knob says (after the AI pads stop). */
   settle(): void {
     this.pushSends()
+  }
+
+  /** A new track on a deck: the sends made for the last one close. */
+  private trackLeft(deck: 'A' | 'B'): void {
+    if (!settings.get().cleanSends || !this.state.send.some((x) => STEMS.some((st) => x[deck][st] > 0))) return
+    const send = this.state.send.map((x) => ({ ...x, [deck]: zero() }))
+    this.set({ send, link: this.reshapeAll(send) })
+    send.forEach((_, i) => STEMS.forEach((st) => this.pushSend(i, deck, st)))
+    this.persist()
   }
 
   /** Every send of one AUX back to zero. */

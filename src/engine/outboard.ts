@@ -1,6 +1,7 @@
 import { Store, clamp } from '../store'
 import { mixer } from './mixer'
-import { decks, type Deck } from './deck'
+import { settings } from '../settings'
+import { decks, knob, trackLeft, type Deck } from './deck'
 import { isolator } from './isolator'
 import { mic } from './mic'
 import { ECHO_OVER, RUNAWAY_OVER, guardEcho, musicLevel } from './echoguard'
@@ -196,6 +197,7 @@ class Outboard extends Store<OutboardState> {
       A: ctx.createGain(),
       B: ctx.createGain(),
     }
+    trackLeft.add((deck) => this.trackLeft(deck))
     for (const d of decks) {
       const send = this.sends[d.name as 'A' | 'B']
       send.gain.value = this.state.send[d.name as 'A' | 'B']
@@ -588,6 +590,11 @@ class Outboard extends Store<OutboardState> {
     level.gain.value = 1.6
     src.connect(level).connect(this.springIn)
     src.start()
+  }
+
+  /** A new track on a deck: the last one's send does not wait for it. */
+  private trackLeft(deck: 'A' | 'B'): void {
+    if (settings.get().cleanFx && this.state.send[deck] && !knob.held('rack.send' + deck)) this.setSend(deck, 0)
   }
 
   /** Continuous send of a deck into the echo (the SEND knob); THROW still sends everything while held. */

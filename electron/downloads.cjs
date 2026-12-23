@@ -48,6 +48,24 @@ function youTubeId(raw) {
   return /^[\w-]{11}$/.test(id) ? id : ''
 }
 
+/** 'track' | 'playlist' | 'album' | 'artist' | 'other' for a Spotify link, '' when not one. */
+function spotifyKind(raw) {
+  let url
+  try {
+    url = new URL(String(raw).trim())
+  } catch {
+    return ''
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return ''
+  const host = url.hostname.replace(/^www\./, '')
+  if (host !== 'open.spotify.com' && host !== 'spotify.com' && !host.endsWith('.spotify.com')) return ''
+  const kind = url.pathname
+    .split('/')
+    .filter(Boolean)
+    .find((s) => s === 'track' || s === 'playlist' || s === 'album' || s === 'artist')
+  return kind || 'other'
+}
+
 /** "http://host:8083" → "http://host:8083/"; anything that is not an http(s) address → ''. */
 function serverBase(raw) {
   try {
@@ -64,6 +82,7 @@ function serverBase(raw) {
 
 const METUBE_FOLDER = 'RiddimX'
 const METUBE_WAIT_MS = 20 * 60 * 1000
+const SUNNIFY_WAIT_MS = 30 * 60 * 1000
 
 /**
  * Asks the MeTube server at `base` for the audio of a YouTube video and waits until it is ready.
@@ -131,6 +150,109 @@ async function viaMeTube({ net, base, link, id, signal, progress, video = false 
   throw new Refused('Your MeTube server is taking too long (over 20 minutes). It may still finish there.')
 }
 
+/**
+ * Hands a single Spotify track to the Sunnify server and waits for it; returns the address of the
+ * finished file on that server (fetched like any direct link). Playlists / albums go to sunnifyFire.
+ */
+async function viaSunnify({ net, base, link, signal, progress }) {
+  const json = async (res) => {
+    try {
+      return await res.json()
+    } catch {
+      return null
+    }
+  }
+  let res
+  try {
+    res = await net.fetch(base + 'api/download', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: link }),
+    })
+  } catch (e) {
+    if (signal.aborted) throw e
+    throw new Refused("Can't reach your Sunnify server at " + base + '. Check the address, and that Tailscale is on when you are away from home.')
+  }
+  const started = await json(res)
+  if (!res.ok || !started?.id) {
+    throw new Refused('Your Sunnify server refused the link' + (started?.error ? ': ' + started.error : ' (' + res.status + ').'))
+  }
+  const id = started.id
+  const until = Date.now() + SUNNIFY_WAIT_MS
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 2000))
+    if (signal.aborted) throw new Error('cancelled')
+    const list = await json(await net.fetch(base + 'api/tasks', { signal }))
+    if (!Array.isArray(list)) continue
+    const t = list.find((x) => x && x.id === id)
+    if (!t) continue
+    if (t.status === 'Concluído') {
+      if (!t.file) throw new Refused('Sunnify finished but there was no single track to bring over.')
+      return base + 'api/file/' + encodeURIComponent(id)
+    }
+    if (t.status === 'Erro') {
+      const why = String(t.output || '')
+        .split('\n')
+        .filter(Boolean)
+        .pop()
+      throw new Refused('Your Sunnify server could not get it' + (why ? ': ' + why : '.'))
+    }
+    progress(t.url || '')
+  }
+  throw new Refused('Your Sunnify server is taking too long. It may still finish there.')
+}
+
+/** Sends a Spotify playlist / album to the Sunnify server; it downloads there and stays there. Returns its job's id. */
+async function sunnifyFire({ net, base, link, signal }) {
+  let res
+  try {
+    res = await net.fetch(base + 'api/download', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: link }),
+    })
+  } catch (e) {
+    if (signal.aborted) throw e
+    throw new Refused("Can't reach your Sunnify server at " + base + '.')
+  }
+  let started = null
+  try {
+    started = await res.json()
+  } catch {
+    started = null
+  }
+  if (!res.ok || !started?.id) {
+    throw new Refused('Your Sunnify server refused the link' + (started?.error ? ': ' + started.error : ' (' + res.status + ').'))
+  }
+  return started.id
+}
+
+/**
+ * Follows a playlist job on the server until it ends: how many tracks arrived and in which list. Null when
+ * the server does not have the library part (server/library), or `signal` stops the watching; the server
+ * carries on by itself.
+ */
+async function watchSunnify({ net, base, id, signal, progress }) {
+  let misses = 0
+  while (!signal.aborted) {
+    try {
+      const res = await net.fetch(base + 'api/riddimx/tasks', { signal })
+      if (res.status === 404) return null
+      const job = (await res.json()).find((j) => j.id === id)
+      if (!job) return null
+      misses = 0
+      if (job.state !== 'running') return job
+      progress(job)
+    } catch {
+      if (++misses > 20) return null // out of reach for a minute
+    }
+    await new Promise((r) => setTimeout(r, 3000))
+  }
+  return null
+}
+
 /** Share links that point at a page about the file, turned into the link of the file itself. */
 function direct(raw) {
   let url
@@ -158,7 +280,7 @@ function direct(raw) {
     throw new Refused('YouTube links are downloaded only through your MeTube server (Server, above). Or paste them in the library search to play them.')
   }
   if (host.endsWith('spotify.com')) {
-    throw new Refused('Spotify links are not downloaded: paste them in the library search to play them.')
+    throw new Refused('Spotify links need your own Sunnify server (Server, above). Or paste them in the library search to play them.')
   }
   return url.toString()
 }
@@ -208,13 +330,21 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
   const tell = (state) => {
     if (!win.isDestroyed()) win.webContents.send('vx:dl', state)
   }
-  // The DJ's MeTube server, kept in the app's own folder (never in the shared settings).
+  // The DJ's own servers, kept in the app's own folder (never in the shared settings).
   const serverFile = path.join(app.getPath('userData'), 'download-server.json')
-  let server = ''
+  let server = '' // MeTube, for YouTube
+  let sunnify = '' // Sunnify, for Spotify
   try {
-    server = serverBase(JSON.parse(fs.readFileSync(serverFile, 'utf8')).metube)
+    const saved = JSON.parse(fs.readFileSync(serverFile, 'utf8'))
+    server = serverBase(saved.metube)
+    sunnify = serverBase(saved.sunnify)
   } catch {
     server = ''
+    sunnify = ''
+  }
+  const saveServers = async () => {
+    await fs.promises.mkdir(path.dirname(serverFile), { recursive: true })
+    await fs.promises.writeFile(serverFile, JSON.stringify({ metube: server, sunnify }))
   }
 
   async function run(id, link, abort) {
@@ -224,6 +354,7 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
     try {
       let url
       const yt = youTubeId(link)
+      const spotify = spotifyKind(link)
       if (yt && server) {
         tell({ ...base, status: 'downloading', stage: 'server', name: '', received: 0, total: 0 })
         url = await viaMeTube({
@@ -235,6 +366,33 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
           progress: (title, percent) => tell({ ...base, status: 'downloading', stage: 'server', name: title, received: percent, total: 100 }),
           video: true, // the video stays on the server (its YouTube folder), only the audio comes here
         })
+      } else if (spotify && sunnify) {
+        tell({ ...base, status: 'downloading', stage: 'server', name: '', received: 0, total: 0 })
+        if (spotify === 'track') {
+          url = await viaSunnify({
+            net,
+            base: sunnify,
+            link: link.trim(),
+            signal: abort.signal,
+            progress: (title) => tell({ ...base, status: 'downloading', stage: 'server', name: title, received: 0, total: 0 }),
+          })
+        } else {
+          // A playlist / album / artist: it downloads on the server and stays there (too many files for one row).
+          const job = await sunnifyFire({ net, base: sunnify, link: link.trim(), signal: abort.signal })
+          const row = { ...base, name: '', received: 0, total: 0, onServer: true }
+          tell({ ...row, status: 'downloading', stage: 'server' })
+          const end = await watchSunnify({
+            net,
+            base: sunnify,
+            id: job,
+            signal: abort.signal,
+            progress: (j) => tell({ ...row, status: 'downloading', stage: 'server', name: j.list || '', list: j.list, fresh: j.new, had: j.had }),
+          })
+          // Some tracks of a list may fail and the others still arrive: that is not a failed download.
+          if (end?.state === 'error' && !end.new && !end.had) throw new Refused('Your Sunnify server could not get it' + (end.note ? ': ' + end.note : '.'))
+          tell({ ...row, status: 'done', name: end?.list || '', list: end?.list, fresh: end?.new, had: end?.had, partial: end?.state === 'error' })
+          return
+        }
       } else {
         url = direct(link)
       }
@@ -323,10 +481,75 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
       }
     }
     server = addr
-    await fs.promises.mkdir(path.dirname(serverFile), { recursive: true })
-    await fs.promises.writeFile(serverFile, JSON.stringify({ metube: server }))
+    await saveServers()
     return { ok: true, server }
   })
+  // The music on that server, for the library's MY SERVER page (server/library). 'old': it needs that part.
+  ipcMain.handle('vx:dl-library', async (event) => {
+    if (!ours(event) || !sunnify) return null
+    try {
+      const res = await net.fetch(sunnify + 'api/riddimx/library', { signal: AbortSignal.timeout(20000) })
+      if (res.status === 404) return { error: 'old' }
+      const data = await res.json()
+      if (!res.ok || !Array.isArray(data?.tracks) || !Array.isArray(data?.lists)) return { error: 'old' }
+      return { data }
+    } catch {
+      return { error: 'away' }
+    }
+  })
+  // The Sunnify server (Spotify): its address, or '' when none. Setting '' turns it off.
+  ipcMain.handle('vx:dl-sunnify', (event) => (ours(event) ? sunnify : null))
+  ipcMain.handle('vx:dl-set-sunnify', async (event, raw) => {
+    if (!ours(event) || typeof raw !== 'string' || raw.length > 500) return null
+    const addr = raw.trim() ? serverBase(raw) : ''
+    if (raw.trim() && !addr) return { ok: false, error: 'Use the full address, like http://192.168.1.10:8097' }
+    if (addr) {
+      try {
+        const res = await net.fetch(addr + 'api/tasks', { signal: AbortSignal.timeout(6000) })
+        const list = await res.json()
+        if (!res.ok || !Array.isArray(list)) throw new Error('not Sunnify')
+      } catch {
+        return { ok: false, error: 'No Sunnify server answers at ' + addr + '. Check the address, and Tailscale when away from home.' }
+      }
+    }
+    sunnify = addr
+    await saveServers()
+    return { ok: true, server: sunnify }
+  })
+
+  /**
+   * The stems the DJ's server has already made of a file (server/library/prep.ts), written into `dir`.
+   * `stems` / `vox`: the names wanted and the models they must come from. LEAD and BACKING are extra:
+   * without them the stems still count. False when the server has none.
+   */
+  async function readyStems(id, dir, stems, vox) {
+    if (!sunnify) return false
+    const at = sunnify + 'api/riddimx/ready/' + id
+    try {
+      const res = await net.fetch(at, { signal: AbortSignal.timeout(4000) })
+      if (!res.ok) return false
+      const made = await res.json()
+      if (made.model !== stems.model) return false
+      const get = async (name) => {
+        const r = await net.fetch(at + '/' + name, { signal: AbortSignal.timeout(120000) })
+        const bytes = r.ok ? Buffer.from(await r.arrayBuffer()) : null
+        if (!bytes || bytes.length !== Number(r.headers.get('content-length'))) throw new Error('stem ' + name)
+        await fs.promises.writeFile(path.join(dir, name + '.m4a'), bytes)
+      }
+      await fs.promises.mkdir(dir, { recursive: true })
+      await Promise.all(stems.names.map(get))
+      await fs.promises.writeFile(path.join(dir, 'model.txt'), stems.model)
+      if (made.vox === vox.model) {
+        await Promise.all(vox.names.map(get))
+          .then(() => fs.promises.writeFile(path.join(dir, 'vox.txt'), vox.model))
+          .catch(() => undefined)
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+  return { readyStems }
 }
 
-module.exports = { setupDownloads, youTubeId, serverBase, viaMeTube }
+module.exports = { setupDownloads, youTubeId, spotifyKind, serverBase, viaMeTube, viaSunnify }

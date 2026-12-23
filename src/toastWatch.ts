@@ -6,7 +6,6 @@ import { spotify } from './engine/spotify'
 import { library } from './library'
 import { live } from './live'
 import { midi } from './midi'
-import { settings } from './settings'
 import type { Store } from './store'
 import { toast, toasts } from './toasts'
 import { updates } from './updates'
@@ -59,41 +58,16 @@ function watchDeck(deck: Deck): void {
   )
 }
 
-/** SYNC let go because the other deck changed track: say so and, in ASK, offer to follow the new one. */
+/** SYNC let go because the other deck changed track: say so. */
 function watchSyncHold(deck: Deck, other: Deck): void {
   const key = 'sync-' + deck.name
-  const heard = (d: Deck): string | null => {
-    const s = d.get()
-    return !s.loading && s.bpm ? (s.bpm * s.rate).toFixed(1) : null
-  }
-  const show = (): void => {
-    const ask = settings.get().syncNewTrack === 'ask'
-    const next = heard(other)
-    toasts.show({
-      key,
-      kind: ask ? 'warn' : 'info',
-      sticky: ask,
-      title: 'Deck ' + deck.name + ' stays at ' + heard(deck) + ' BPM',
-      body: 'Deck ' + other.name + ' changed track. SYNC is off and the tempo did not move.',
-      actions: ask
-        ? [
-            ...(next ? [{ label: 'FOLLOW ' + next, run: () => deck.sync(other) }] : []),
-            { label: 'KEEP', primary: true, run: () => undefined },
-          ]
-        : undefined,
-    })
-  }
   watch(
     deck,
     (s) => s.syncHeld,
-    (held) => (held ? show() : toasts.dismissKey(key)),
-  )
-  // The new track's tempo is known a moment later: the FOLLOW key comes then (unless already closed).
-  watch(
-    other,
-    () => heard(other),
-    () => {
-      if (deck.get().syncHeld && toasts.has(key)) show()
+    (held) => {
+      if (!held) return toasts.dismissKey(key)
+      const { bpm, rate } = deck.get()
+      toast.info('Deck ' + deck.name + ' stays at ' + ((bpm ?? 0) * rate).toFixed(1) + ' BPM', 'Deck ' + other.name + ' changed track. SYNC is off and the tempo did not move.', { key })
     },
   )
 }

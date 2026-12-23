@@ -1,6 +1,7 @@
 import { Store } from './store'
 import { mixer } from './engine/mixer'
-import { decks, type Deck } from './engine/deck'
+import { decks, knob, type Deck } from './engine/deck'
+import { loadGuard } from './loadguard'
 import { STEMS } from './engine/stems'
 import { PADS, PLAY_MODES, sampler } from './engine/sampler'
 import { dubBox } from './engine/dubbox'
@@ -1119,7 +1120,7 @@ class Midi extends Store<MidiState> {
     if (down && (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(e.target))) return
     const learning = this.state.learning
     // Ajustes open: keys are for it (and for learning), not for playing.
-    if (!learning && ui.get().settings) return
+    if (!learning && (ui.get().settings || loadGuard.get().ask)) return
     if (learning && down) {
       e.preventDefault()
       if (code === 'Escape') return this.learn(null)
@@ -1423,3 +1424,5 @@ class Midi extends Store<MidiState> {
 }
 
 export const midi = new Midi()
+
+knob.held = (action) => midi.get().inputs.length > 0 && midi.keysFor(action).some((k) => !k.startsWith('kb:'))
