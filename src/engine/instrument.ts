@@ -438,6 +438,7 @@ class Instrument extends Store<InstrumentState> {
       oldest?.kill()
       if (oldest) this.voices.delete(oldest)
     }
+    jam.strip[id].wake()
     const { sound, shape } = this.state.tracks[id]
     const voice = playVoice(sound, { ctx: mixer.ctx, out: n.shaper.input, detune: n.detune, note: note + shape.tune, velocity, when, shape })
     this.voices.add(voice)

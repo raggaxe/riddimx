@@ -113,6 +113,8 @@ class DubAi extends Store<DubAiState> {
     this.set({ doing: null, deck: null, note: null })
   }
 
+  private keepOn = new Map<Deck, () => void>() // the deck's stem taps sleep unless someone listens
+
   /**
    * Analysers on the stems of one deck, made the first time it is listened to. Shared with AI FIRE: two
    * callers in the same few ms get the same reading (the followers move once).
@@ -129,7 +131,7 @@ class DubAi extends Store<DubAiState> {
         a.channelCount = 1
         a.channelCountMode = 'explicit'
         a.channelInterpretation = 'discrete'
-        deck.stemTap[stem].connect(a)
+        this.keepOn.set(deck, deck.tapStem(stem, a))
         an[stem] = a
         fo[stem] = new Follower()
       }
@@ -140,6 +142,7 @@ class DubAi extends Store<DubAiState> {
     const fo = this.follow.get(deck)!
     if (performance.now() - (this.heardAt.get(deck) ?? 0) < 15) return fo
     this.heardAt.set(deck, performance.now())
+    this.keepOn.get(deck)!()
     const now = mixer.ctx.currentTime
     for (const stem of LISTEN) {
       an[stem].getFloatTimeDomainData(this.buf)

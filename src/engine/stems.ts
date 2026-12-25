@@ -33,6 +33,7 @@ function run(f, x) {
   f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y
   return y
 }
+const silent = (x) => { for (let i = 0; i < x.length; i++) if (x[i] !== 0) return false; return true }
 const coef = (ms) => 1 - Math.exp(-1 / (sampleRate * ms / 1000))
 
 class VxStems extends AudioWorkletProcessor {
@@ -47,6 +48,7 @@ class VxStems extends AudioWorkletProcessor {
     this.fast = 0; this.slow = 0; this.gate = 0
     this.kFast = coef(5); this.kSlow = coef(400)
     this.kOpen = coef(1.5); this.kClose = coef(120); this.kGain = coef(8)
+    this.quiet = 0 // samples of silence so far
     this.port.onmessage = (e) => { this.target = e.data }
   }
   split(c, x) {
@@ -60,6 +62,12 @@ class VxStems extends AudioWorkletProcessor {
     const inL = input[0], inR = input[1] || inL
     const outL = out[0], outR = out[1] || out[0]
     const g = this.gain, t = this.target
+    // Silence for so long that every filter and the kick detector have come to rest: nothing to compute.
+    this.quiet = silent(inL) && silent(inR) ? this.quiet + inL.length : 0
+    if (this.quiet > sampleRate * 6) {
+      for (let s = 0; s < 5; s++) g[s] = t[s]
+      return true
+    }
     for (let i = 0; i < inL.length; i++) {
       for (let s = 0; s < 5; s++) g[s] += (t[s] - g[s]) * this.kGain
       const [lowL, midL, highL] = this.split(this.ch[0], inL[i])

@@ -10,6 +10,7 @@ export const KEYLOCK_LATENCY = WINDOW / 2
 
 const WORKLET = `
 const WINDOW = ${WINDOW}
+const silent = (x) => { for (let i = 0; i < x.length; i++) if (x[i] !== 0) return false; return true }
 class VxPitch extends AudioWorkletProcessor {
   constructor() {
     super()
@@ -19,12 +20,23 @@ class VxPitch extends AudioWorkletProcessor {
     this.phase = 0
     this.ratio = 1
     this.target = 1
-    this.port.onmessage = (e) => { this.target = e.data }
+    this.quiet = 0 // samples of silence so far
+    this.port.onmessage = (e) => {
+      if (e.data === 'clear') this.buf.forEach((b) => b.fill(0))
+      else this.target = e.data
+    }
   }
   process(inputs, outputs) {
     const input = inputs[0], out = outputs[0]
     if (!input || !input[0]) return true
     const win = WINDOW * sampleRate, mask = this.size - 1
+    // Silent for longer than the delay line: only silence can come out of it.
+    this.quiet = input.every(silent) ? this.quiet + input[0].length : 0
+    if (this.quiet > this.size) {
+      this.ratio = this.target
+      if (this.ratio === 1) this.phase = 0.5
+      return true
+    }
     for (let i = 0; i < input[0].length; i++) {
       this.ratio += (this.target - this.ratio) * 0.002
       const still = Math.abs(this.ratio - 1) < 0.0005
@@ -72,6 +84,11 @@ export async function createPitchShifter(ctx: BaseAudioContext, channels = 2): P
     channelCountMode: 'explicit',
     channelInterpretation: channels === 2 ? 'speakers' : 'discrete',
   })
+}
+
+/** Forgets the sound still inside, for a shifter that is about to be left without input. */
+export function clearPitch(node: AudioWorkletNode): void {
+  node.port.postMessage('clear')
 }
 
 /** @param ratio pitch factor to apply (1 = none, 0.95 = about a semitone down) */

@@ -4,7 +4,6 @@ import { mic } from './engine/mic'
 import { mixer } from './engine/mixer'
 import { spotify } from './engine/spotify'
 import { library } from './library'
-import { live } from './live'
 import { midi } from './midi'
 import type { Store } from './store'
 import { toast, toasts } from './toasts'
@@ -175,6 +174,5 @@ export function startToastWatch(): void {
   watch(spotify, (s) => s.error, (e) => errorToast('spotify', 'Spotify', e))
   watch(library, (s) => s.error, (e) => errorToast('library', 'Library', e))
   watch(lyrics, (s) => s.modelError, (e) => errorToast('ai-model', 'AI install failed', e))
-  watch(live, (s) => s.joinError, (e) => errorToast('live-join', 'Join session', e))
   watchUpdates()
 }

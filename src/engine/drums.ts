@@ -6,7 +6,7 @@ import { eachStep, scheduler } from './scheduler'
 import { Shaper } from './shaper'
 import { jam } from './jam'
 import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, renderKit } from './drumkit'
-import { toWav } from './drops'
+import { toWav } from './wavfile'
 import { padName, sampler } from './sampler'
 import { loadSound, storeSound } from './audiostore'
 import { findStyle, styleBars } from './grooves'
@@ -533,6 +533,7 @@ class Drums extends Store<DrumsState> {
   hit(voice: number, when: number, velocity: number): void {
     const kit = this.buffers.get(this.state.kit)
     if (!kit) return
+    jam.strip.drums.wake()
     const ctx = mixer.ctx
     if (voice === CLOSED_HAT && this.openHat) {
       // Choke: the closed hat closes the open one.

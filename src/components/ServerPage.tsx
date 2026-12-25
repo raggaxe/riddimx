@@ -2,7 +2,7 @@ import { downloads } from '../downloads'
 import { library } from '../library'
 import { serverLib } from '../serverlib'
 import { useStore } from '../store'
-import { ServerField } from './DownloadPanel'
+import { ServerField } from './ServerField'
 import { Tag } from './icons'
 
 /** Library → Server: connecting the DJ's own server, and how it is doing. Its music is in the library itself. */

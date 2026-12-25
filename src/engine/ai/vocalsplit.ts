@@ -7,12 +7,13 @@ import { mixer } from '../mixer'
 import { copyChannels, sliced, toBuffer } from '../slices'
 import { desktop, storePcm } from '../ytremote'
 import { KARAOKE_RATE, KARAOKE_TAG } from './karaoke'
+import { Cancelled, canSeparate } from './models'
 import { header } from './wav'
 
 export type VoxPart = 'lead' | 'backing'
 
-/** Whether this app can split vocals (the desktop app stores the result). */
-export const canSplitVox = (): boolean => !!desktop?.voxSave
+/** Whether this app can split vocals now (the desktop app stores the result; the model comes with AI Stems). */
+export const canSplitVox = (): boolean => !!desktop?.voxSave && canSeparate()
 
 /** The stored LEAD and BACKING of a track, decoded, or null when they were never made. */
 export async function cachedVox(id: string): Promise<Record<VoxPart, AudioBuffer> | null> {
@@ -48,6 +49,7 @@ export async function resample(b: AudioBuffer, rate: number): Promise<AudioBuffe
 export function splitVox(id: string, vocals: AudioBuffer, onProgress: (p: number) => void): Promise<Record<VoxPart, AudioBuffer>> {
   // The same track asked twice (the library's queue and a deck): one split, both told how it goes.
   let job = running.get(id)
+  if (!job && !canSplitVox()) return Promise.reject(new Cancelled())
   if (!job) {
     const listeners = new Set<(p: number) => void>()
     const done = run(id, vocals, (p) => listeners.forEach((l) => l(p))).finally(() => running.delete(id))
@@ -60,6 +62,13 @@ export function splitVox(id: string, vocals: AudioBuffer, onProgress: (p: number
 
 const running = new Map<string, { done: Promise<Record<VoxPart, AudioBuffer>>; listeners: Set<(p: number) => void> }>()
 
+const stops = new Set<() => void>()
+
+/** The model is going away: the splits under way are given up. */
+export function stopVox(): void {
+  for (const stop of [...stops]) stop()
+}
+
 /** Whether the track's LEAD and BACKING are stored (by the model in use). */
 export async function hasVox(id: string): Promise<boolean> {
   return (await desktop?.voxHas?.(id)) === KARAOKE_TAG
@@ -69,9 +78,13 @@ async function run(id: string, vocals: AudioBuffer, onProgress: (p: number) => v
   const at44 = await resample(vocals, KARAOKE_RATE)
   const [left, second] = await copyChannels(at44)
   const right = second ?? left.slice()
+  if (!canSplitVox()) throw new Cancelled()
+  let stop = () => {}
   const worker = new Worker(new URL('./karaoke.worker.ts', import.meta.url), { type: 'module' })
   try {
     const out = await new Promise<{ lead: [Float32Array, Float32Array]; backing: [Float32Array, Float32Array]; wavs: Record<VoxPart, ArrayBuffer> }>((resolve, reject) => {
+      stop = () => reject(new Cancelled())
+      stops.add(stop)
       worker.onmessage = (e) => {
         if ('progress' in e.data) onProgress(e.data.progress)
         else if ('error' in e.data) reject(new Error(e.data.error))
@@ -88,6 +101,7 @@ async function run(id: string, vocals: AudioBuffer, onProgress: (p: number) => v
     const [lead, backing] = await Promise.all([buf(out.lead), buf(out.backing)])
     return { lead, backing }
   } finally {
+    stops.delete(stop)
     worker.terminate()
   }
 }

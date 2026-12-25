@@ -6,6 +6,7 @@ import { decks } from './deck'
 import { padName, sampler } from './sampler'
 import { discard, loopCeiling, decayBars, decaySeconds, letGoFeedback, type DecayBars } from './echoloop'
 import { sfx, sfxLabel } from './soundsystem'
+import { Nap, jump } from './nap'
 
 /**
  * Dub Box: a third input on the mixer, played live over the music like a sound system's siren box.
@@ -563,6 +564,8 @@ class DubBox extends Store<DubBoxState> {
   /** Every voice goes in through here; PANIC throws it away, so a sound ringing out stops at once. */
   private voiceBus: GainNode
   private mix: GainNode
+  private boxOut: GainNode // the sound and its spring together: to the fader and to the headphones
+  private nap: Nap // the whole box, while nothing sounds in it
   private lowCut: BiquadFilterNode
   private loop!: { out: GainNode; spring: GainNode; nodes: AudioNode[]; feed: () => void }
   private epoch = 0 // counts PANICs: a sound still being decoded when one came must not fire
@@ -596,8 +599,8 @@ class DubBox extends Store<DubBoxState> {
     this.echoSend.connect(this.lowCut)
 
     this.springGain = gain(0)
-    this.springGain.connect(this.level)
-    mix.connect(this.level)
+    this.boxOut = gain(1)
+    this.boxOut.connect(this.level)
     this.buildEcho()
     this.loop.feed()
     this.toMaster = gain(1)
@@ -605,9 +608,18 @@ class DubBox extends Store<DubBoxState> {
     this.toMaster.connect(mixer.fxReturn)
 
     this.pflSend = gain(0)
-    mix.connect(this.pflSend)
-    this.springGain.connect(this.pflSend) // the spring comes in after the mix: the headphones need it too
+    this.boxOut.connect(this.pflSend) // with the spring, which comes in after the mix
     this.pflSend.connect(mixer.cueBus)
+    this.nap = new Nap(ctx, {
+      outs: [
+        [mix, this.boxOut],
+        [this.springGain, this.boxOut],
+      ],
+      busy: () => !!this.voice || !!this.second || this.state.throwing || this.state.sampler || this.oneShotEnd > ctx.currentTime,
+      drain: 10, // the longest echo time and the spring after it
+      probe: mix,
+      onWake: () => jump(this.delay.delayTime, this.echoSeconds(this.lead ?? this.voice?.patch ?? this.state.patch), ctx),
+    })
     onPhonesLost(() => {
       if (this.state.pfl && this.state.cueMode === 'only') {
         toast.warn('Headphones disconnected', 'The Dub Box was on CUE without +M, so it stays off the floor. Turn its CUE off to send it.', { key: 'cue-dubbox' })
@@ -905,6 +917,7 @@ class DubBox extends Store<DubBoxState> {
   /** PANIC: the sound cut (not faded out), THROW let go, the echo and the spring emptied. */
   panic(): void {
     this.epoch++
+    this.nap.wake()
     window.clearTimeout(this.aiTimer)
     this.stopSecond()
     this.lead = null
@@ -920,8 +933,7 @@ class DubBox extends Store<DubBoxState> {
     const old = this.loop
     this.lowCut.disconnect()
     this.mix.disconnect()
-    this.mix.connect(this.level)
-    this.mix.connect(this.pflSend)
+    this.nap.replug()
     old.out.disconnect() // at once: while fading it would still be feeding the new spring
     discard(this.ctx, [old.out, old.spring], old.nodes)
     this.buildEcho()
@@ -936,6 +948,7 @@ class DubBox extends Store<DubBoxState> {
 
   /** Throw: everything goes into the echo while held. */
   throw(held: boolean): void {
+    this.nap.wake()
     this.set({ throwing: held })
     this.echoSend.gain.setTargetAtTime(held ? 1 : this.state.patch.echo, this.ctx.currentTime, 0.01)
     if (!held) return this.letEchoEnd()
@@ -985,6 +998,7 @@ class DubBox extends Store<DubBoxState> {
   }
 
   private voiceTone(p: Patch): BiquadFilterNode {
+    this.nap.wake()
     const tone = this.ctx.createBiquadFilter()
     tone.type = 'lowpass'
     tone.frequency.value = p.tone
@@ -1759,6 +1773,7 @@ class DubBox extends Store<DubBoxState> {
 
   setSampler(on: boolean): void {
     this.set({ sampler: on })
+    this.nap.wake()
     sampler.route(on ? this.input : null)
     this.save()
   }
@@ -1791,6 +1806,7 @@ class DubBox extends Store<DubBoxState> {
   }
 
   private applyEcho(p: Patch): void {
+    this.nap.wake()
     const now = this.ctx.currentTime
     if (!this.state.throwing) this.echoSend.gain.setTargetAtTime(p.echo, now, 0.02)
     this.echoPatch = p
@@ -1843,6 +1859,7 @@ class DubBox extends Store<DubBoxState> {
 
   /** Echo time from the BPM of the deck that is playing (louder one wins), or 120 BPM. */
   private retime(p: Patch = this.lead ?? this.voice?.patch ?? this.state.patch): void {
+    if (this.nap.asleep) return // set as it wakes up
     const s = this.tempoDeck()
     const beat = s?.bpm ? 60 / (s.bpm * s.rate) : 0.5
     const time = clamp(p.echoTime ?? beat * p.echoBeats, 0.03, 5.9)

@@ -537,7 +537,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                               ? `Backing vocals: splitting the voice with AI, ${Math.round(s.voxProgress * 100)}%`
                               : s.vox === 'error'
                                 ? 'Backing vocals: the AI could not split this voice'
-                                : 'Backing vocals: they come with the AI stems (desktop app, files)'
+                                : 'Backing vocals: they come with AI Stems (Settings → Extensions), for files'
                             : (st === 'vocal' && s.vox === 'ready' ? 'Lead vocal (backing vocals on their own pad). ' : '') +
                           (s.aiStems === 'ready'
                             ? 'Stems IA. '

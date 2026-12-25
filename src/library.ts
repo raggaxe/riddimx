@@ -19,6 +19,7 @@ import { Cancelled, fileId, setUrgent, stemsModel, stemsFor, warmStems } from '.
 import { MODEL } from './engine/ai/demucs'
 import { KARAOKE_RATE, KARAOKE_TAG } from './engine/ai/karaoke'
 import { canSplitVox, hasVox, splitVox } from './engine/ai/vocalsplit'
+import { aiModels, canSeparate } from './engine/ai/models'
 
 export interface Entry {
   id: string
@@ -187,15 +188,8 @@ class Library extends Store<LibraryState> {
     queueMicrotask(() => this.dropBlocked(this.state.entries.filter((e) => e.kind === 'youtube' && e.ref && knownVerdict(e.ref) === 'blocked')))
     window.setTimeout(() => void this.sweepYouTube(), 6000)
     window.setTimeout(() => void this.tagOld(), 4000)
-    // Every file gets its AI stems in the background as soon as it is in the library; it plays its original
-    // sound meanwhile. Files with stems by an older model use those while they are separated again,
-    // after the new ones; failed ones are tried again.
-    const local = this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems !== MODEL)
-    this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
-    this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
-    // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
-    // their stems are done.
-    this.splitVoices(this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems && e.stems !== 'error' && e.vox !== KARAOKE_TAG).map((e) => e.id))
+    // The AI models came (AI Stems, at start or installed now) or went away.
+    aiModels.subscribe(() => (canSeparate() ? this.separateAll() : this.set({ stemsWaiting: [], stemsUpgrade: [], voxWaiting: [] })))
     // Find the BPM of every saved clip up front, so it is known before the clip reaches a deck.
     for (const e of this.state.entries) this.lookup(e)
     // Files saved without their measurements (added before this existed) are measured in the background.
@@ -312,9 +306,9 @@ class Library extends Store<LibraryState> {
 
   // ───────────────────────── AI stems ─────────────────────────
 
-  /** Whether the file is still waiting for its AI stems (desktop app only; links never wait). */
+  /** Whether the file is still waiting for its AI stems (with AI Stems only; links never wait). */
   waitingStems(entry: Entry): boolean {
-    return entry.kind === 'local' && !this.remote(entry) && this.reachable(entry) && !!desktop?.stemsSave && !entry.stems
+    return entry.kind === 'local' && !this.remote(entry) && this.reachable(entry) && canSeparate() && !entry.stems
   }
 
   /** The track can be reached: links always; files when open in this session or still where they were on disk. */
@@ -384,6 +378,22 @@ class Library extends Store<LibraryState> {
     this.measure(back.filter((e) => e.duration === undefined).map((e) => e.id))
   }
 
+  /**
+   * Every file gets its AI stems in the background as soon as it is in the library; it plays its original
+   * sound meanwhile. Files with stems by an older model use those while they are separated again,
+   * after the new ones; failed ones are tried again.
+   */
+  private separateAll(): void {
+    const files = this.state.entries.filter((e) => e.kind === 'local' && (e.path || e.file))
+    const local = files.filter((e) => e.stems !== MODEL)
+    this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
+    this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
+    // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
+    // their stems are done.
+    this.splitVoices(files.filter((e) => e.stems && e.stems !== 'error' && e.vox !== KARAOKE_TAG).map((e) => e.id))
+  }
+
+  /** Also without the models: a file new here may have stems stored, or made by the DJ's server. */
   private separate(ids: string[]): void {
     if (!desktop?.stemsSave) return
     const fresh = ids.filter((id) => !this.state.stemsWaiting.includes(id) && id !== this.state.separating)
@@ -394,7 +404,7 @@ class Library extends Store<LibraryState> {
   }
 
   private upgrade(ids: string[]): void {
-    if (!desktop?.stemsSave) return
+    if (!canSeparate()) return
     const fresh = ids.filter((id) => !this.state.stemsUpgrade.includes(id) && id !== this.state.separating)
     if (!fresh.length) return
     this.set({ stemsUpgrade: [...this.state.stemsUpgrade, ...fresh] })
@@ -428,6 +438,7 @@ class Library extends Store<LibraryState> {
       }
       if (await hasVox(sha)) result = KARAOKE_TAG
     } catch (e) {
+      if (e instanceof Cancelled) return
       console.warn('Vocal split failed', entry.title, e)
     } finally {
       this.progressed(id, null, 'voxProgress')
@@ -476,7 +487,14 @@ class Library extends Store<LibraryState> {
             // Good enough to play with now; separated again later.
             result = stored
             this.upgrade([id])
-          } else if ((await this.split(id, sha, bytes, true)) === 'done') result = MODEL
+          } else {
+            const done = await this.split(id, sha, bytes, true)
+            if (done === 'dropped') {
+              this.checked.delete(id) // no models: it is queued again when they come
+              continue
+            }
+            if (done === 'done') result = MODEL
+          }
         }
       } catch (e) {
         console.warn('AI stems failed', entry.title, e)

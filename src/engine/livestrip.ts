@@ -2,6 +2,7 @@ import { mixer } from './mixer'
 import { decks } from './deck'
 import { plugin } from './plugin'
 import { AUX_COUNT } from './stems'
+import { Nap, type Link } from './nap'
 
 /**
  * One JAM module's way out (DRUMS, INSTRUMENT, AUDIO IN, MIC):
@@ -40,6 +41,9 @@ export class LiveStrip {
   private routes: Record<Dest, GainNode>
   private auxSend: GainNode[] = []
   private auxRoutes: Record<Dest, GainNode>[] = []
+  private nap: Nap
+  /** Who may be sending sound in now. Asleep, a strip also spares what is ahead of it. */
+  readonly users = new Set<() => boolean>()
 
   constructor(
     master: AudioNode,
@@ -57,22 +61,32 @@ export class LiveStrip {
     this.onGain = gain()
     this.post = gain(1)
     this.cueSend = gain()
-    this.input.connect(this.level).connect(this.onGain).connect(this.post)
-    this.input.connect(this.cueSend).connect(mixer.cueBus)
+    this.level.connect(this.onGain).connect(this.post)
+    const outs: Link[] = [
+      [this.input, this.level],
+      [this.input, this.cueSend],
+      [this.cueSend, mixer.cueBus],
+    ]
     const target = (d: Dest): AudioNode => (d === 'M' ? master : decks[d === 'A' ? 0 : 1].liveIn)
     this.routes = { A: gain(), B: gain(), M: gain() }
-    for (const d of DESTS) this.post.connect(this.routes[d]).connect(target(d))
+    for (const d of DESTS) outs.push([this.post.connect(this.routes[d]), target(d)])
     for (let i = 0; i < AUX_COUNT; i++) {
       const send = gain()
       this.post.connect(send)
       const r = { A: gain(), B: gain(), M: gain() }
-      send.connect(r.A).connect(decks[0].liveAux[i])
-      send.connect(r.B).connect(decks[1].liveAux[i])
-      send.connect(r.M).connect(plugin.auxInput(i))
+      outs.push([send.connect(r.A), decks[0].liveAux[i]], [send.connect(r.B), decks[1].liveAux[i]], [send.connect(r.M), plugin.auxInput(i)])
       this.auxSend.push(send)
       this.auxRoutes.push(r)
     }
+    this.nap = new Nap(ctx, { outs, busy: () => [...this.users].some((uses) => uses()), drain: 3, probe: this.input })
+    plugin.auxUsers.add((i) => !this.nap.asleep && this.settings.on && this.settings.aux[i] > 0)
     this.apply(true)
+  }
+
+  /** Sound is about to come in: the strip runs from this moment. */
+  wake(): void {
+    this.nap.wake()
+    if (this.settings.on) this.settings.aux.forEach((v, i) => v > 0 && plugin.wakeAux(i))
   }
 
   get(): StripSettings {
@@ -82,6 +96,7 @@ export class LiveStrip {
   update(change: Partial<StripSettings>): void {
     const before = this.settings.dest
     this.settings = { ...this.settings, ...change, aux: change.aux ?? this.settings.aux }
+    this.wake()
     this.apply(false)
     if (this.settings.dest !== before) this.onDest?.(this.settings.dest)
   }

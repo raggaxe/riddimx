@@ -1,5 +1,6 @@
 import { Store, clamp } from './store'
 import { settings } from './settings'
+import { extensions } from './extensions'
 import { desktop } from './engine/ytremote'
 
 export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download' | 'roll'
@@ -118,17 +119,18 @@ export type UiMode = 'simple' | 'pro'
 const LS_MODE = 'vx_ui_mode'
 /**
  * Put away for now: Spotify (its protected audio needs the app signed by castLabs EVS before it plays
- * on the decks). Download is back: direct audio links, and YouTube through the DJ's own MeTube server.
+ * on the decks).
  */
 export const FEATURES = {
   spotify: false,
-  download: true,
   dubFx: false, // the Dub Box's FX key (throw into its echo): a second effect over FIRE that is not wanted
 }
-/** Tabs that exist in this build. */
-export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' ? FEATURES.download : true)
-/** Tabs shown in Simple mode. */
-export const SIMPLE_TABS: Tab[] = (['library', 'sampler', 'spotify', 'download'] as Tab[]).filter(shownTab)
+/** Tabs that exist now: some come with an extension. */
+export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' || t === 'roll' || t === 'voice' ? extensions.has(t) : true)
+/** Centre pages that exist now. */
+export const shownCentre = (c: Centre): boolean => c !== 'jam' || extensions.has('jam')
+/** Tabs shown in Simple mode (those that exist: see shownTab). */
+export const SIMPLE_TABS: Tab[] = ['library', 'sampler', 'spotify', 'download']
 
 function savedMode(): UiMode {
   try {
@@ -164,7 +166,8 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
     const tab = asked && TABS.includes(asked) && shownTab(asked) && (mode === 'pro' || SIMPLE_TABS.includes(asked)) ? asked : 'library'
     applyScale()
     const prefs = savedPrefs()
-    const centre = savedCentre()
+    const last = savedCentre()
+    const centre = shownCentre(last) ? last : 'mixer'
     super({ tab, layout: fit(prefs, mode), settings: null, mode, centre: mode === 'simple' && !SIMPLE_CENTRES.includes(centre) ? 'mixer' : centre })
     this.prefs = prefs
   }
@@ -200,6 +203,7 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
   setCentre(asked: Centre): void {
     // DECK DUB and TAPE are no longer pages: their settings are on the DUB page and the decks' THROW gear.
     const centre: Centre = asked === 'echo' ? 'dub' : asked === 'tape' ? 'mixer' : asked
+    if (!shownCentre(centre)) return
     // A Pro page asked from Simple mode (a MIDI button, a shortcut) switches to Pro so it can show.
     if (this.state.mode === 'simple' && !SIMPLE_CENTRES.includes(centre)) this.setMode('pro')
     this.set({ centre })
@@ -208,6 +212,13 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
     } catch {
       /* not remembered */
     }
+  }
+
+  /** An extension was taken off: a page that went with it gives way to the first one. */
+  leaveMissing(): void {
+    const tab = shownTab(this.state.tab) ? this.state.tab : 'library'
+    const centre = shownCentre(this.state.centre) ? this.state.centre : 'mixer'
+    if (tab !== this.state.tab || centre !== this.state.centre) this.set({ tab, centre })
   }
 
   /** Ajustes: opens on a page (or the last one), closes with null. */
@@ -247,3 +258,4 @@ export const ui = new Ui()
 
 // In a browser the Size setting is part of the app's own zoom: a change re-fits the layout.
 settings.subscribe(() => ui.refit())
+extensions.subscribe(() => ui.leaveMissing())

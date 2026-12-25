@@ -44,6 +44,15 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   },
   // AI stems of a local file: id = SHA-1 of the file, pcm = interleaved stereo float32.
   stemsAvailable: () => ipcRenderer.invoke('vx:stems-available'),
+  // The models that make them (AI Stems, Settings → Extensions): here or not, download, delete.
+  modelsState: () => ipcRenderer.invoke('vx:models-state'),
+  modelsInstall: () => ipcRenderer.invoke('vx:models-install'),
+  modelsRemove: () => ipcRenderer.invoke('vx:models-remove'),
+  onModelsProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress)
+    ipcRenderer.on('vx:models-progress', listener)
+    return () => ipcRenderer.removeListener('vx:models-progress', listener)
+  },
   stemsHas: (id) => ipcRenderer.invoke('vx:stems-has', id),
   // Size of the interface, and the ⌘+ / ⌘− / ⌘0 keys (the page decides, so its setting stays in step).
   setZoom: (factor) => ipcRenderer.invoke('vx:set-zoom', factor),

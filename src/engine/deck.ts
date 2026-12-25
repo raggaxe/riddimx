@@ -12,7 +12,8 @@ import { LiveGrid } from './live'
 import { ClipWave, SCAN_SPEED } from './clipwave'
 import { FxUnit, type FxType } from './fx'
 import { LiveChroma, detectKey, keyStore, transpose } from './key'
-import { KEYLOCK_LATENCY, createPitchShifter, setPitch } from './keylock'
+import { KEYLOCK_LATENCY, clearPitch, createPitchShifter, setPitch } from './keylock'
+import { Nap, type Link } from './nap'
 import { coverOf } from './cover'
 import { findCover } from './lookup'
 import { Tape } from './tape'
@@ -22,7 +23,7 @@ import { LYRICS_ON, lyrics } from './lyrics'
 import { sampler } from './sampler'
 import { spotify, type SpotifyOwner } from './spotify'
 import { bpmStore } from './bpm'
-import { stemsFor } from './ai/stems'
+import { Cancelled, stemsFor } from './ai/stems'
 import { ALL_STEMS, AUX_COUNT, DSP_STEMS, FULL_LEVELS, STEMS, createStems, setStems, type Stem, type StemLevels, type StemState } from './stems'
 import { cachedVox, canSplitVox, splitVox, type VoxPart } from './ai/vocalsplit'
 
@@ -179,11 +180,33 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private stemCueSend!: Record<Stem, GainNode>
   private stemMeter!: Record<Stem, AnalyserNode>
   private meterBuf = new Float32Array(1024)
+  private tapNap!: Nap
+  private tapsHeardAt = -Infinity
+  /** Who else needs the stem taps now (the AUX sends): while nobody does, they sleep. */
+  readonly tapUsers = new Set<() => boolean>()
+
+  /** The stem taps are about to be used: they run from this moment. */
+  openTaps(): void {
+    this.tapNap.wake()
+  }
+
+  /** Reading a stem's level keeps the taps running. */
+  private hearTaps(): void {
+    this.tapsHeardAt = performance.now()
+    if (this.tapNap.asleep) this.tapNap.wake()
+  }
+
+  /** An analyser on one stem as heard (pads applied, before the fader): what the AI dub pads listen to. */
+  tapStem(stem: Stem, node: AudioNode): () => void {
+    this.tapNap.add('outs', [this.stemTap[stem], node])
+    return () => this.hearTaps()
+  }
 
   /** How loud a stem is right now (0..1, about), for the desk's meters. */
   stemLevel(stem: Stem): number {
     const m = this.stemMeter?.[stem]
     if (!m) return 0
+    this.hearTaps()
     m.getFloatTimeDomainData(this.meterBuf)
     let sum = 0
     for (let i = 0; i < this.meterBuf.length; i++) sum += this.meterBuf[i] * this.meterBuf[i]
@@ -196,11 +219,11 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   cueStem(stem: Stem | null): void {
     const next = stem && this.state.stemCue !== stem ? stem : null
     this.set({ stemCue: next })
+    if (next) this.openTaps()
     for (const st of STEMS) this.stemCueSend[st].gain.setTargetAtTime(st === next ? 1 : 0, mixer.ctx.currentTime, 0.01)
   }
 
-  /** Each stem as heard (pads applied, before the fader): what the AI dub pads listen to. */
-  stemTap!: Record<Stem, GainNode>
+  private stemTap!: Record<Stem, GainNode>
   private fileId: string | null = null
   private anchorTime = 0
   private anchorOffset = 0
@@ -332,7 +355,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         this.input.disconnect()
         this.input.connect(node)
         node.connect(this.eq.low, 0)
-        DSP_STEMS.forEach((stem, k) => node.connect(this.tapDsp[stem], k + 1))
+        DSP_STEMS.forEach((stem, k) => this.tapNap.add('feeds', [node, this.tapDsp[stem], k + 1]))
         this.pushStems()
       })
       .catch(() => undefined)
@@ -2195,7 +2218,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     lagD.connect(lo1).connect(lo2).connect(this.aiOut.kick)
     lagD.connect(hi1).connect(hi2).connect(this.aiOut.hat)
     for (const out of Object.values(this.aiOut)) out.connect(this.srcBus)
-    // AUX taps and sends (two AUX buses).
+    // AUX taps and sends. They only run while something takes from them (see tapNap below).
+    const feeds: Link[] = []
+    const outs: Link[] = []
     const tap = {} as Record<Stem, GainNode>
     this.tapAi = {} as Record<Stem, GainNode>
     this.tapDsp = {} as Record<Stem, GainNode>
@@ -2208,7 +2233,7 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       this.tapShifted[stem] = gain()
       this.tapShifted[stem].gain.value = 0
       const split = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
-      this.aiOut[stem].connect(split)
+      feeds.push([this.aiOut[stem], split])
       split.connect(merge, 0, 2 * k)
       split.connect(merge, 1, 2 * k + 1)
       const join = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
@@ -2228,7 +2253,8 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       tap[stem] = gain()
       this.tapAi[stem] = gain()
       this.tapDsp[stem] = gain()
-      this.aiOut[stem].connect(this.tapDirect[stem]).connect(this.tapAi[stem])
+      feeds.push([this.aiOut[stem], this.tapDirect[stem]])
+      this.tapDirect[stem].connect(this.tapAi[stem])
       this.tapShifted[stem].connect(this.tapAi[stem])
       this.tapAi[stem].connect(tap[stem])
       this.tapDsp[stem].connect(tap[stem])
@@ -2241,12 +2267,13 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     for (const stem of STEMS) {
       const cue = gain()
       cue.gain.value = 0
-      tap[stem].connect(cue).connect(mixer.cueBus)
+      outs.push([tap[stem], cue])
+      cue.connect(mixer.cueBus)
       this.stemCueSend[stem] = cue
       const meter = mixer.ctx.createAnalyser()
       meter.fftSize = 1024
       meter.smoothingTimeConstant = 0
-      tap[stem].connect(meter)
+      outs.push([tap[stem], meter])
       this.stemMeter[stem] = meter
     }
     for (let aux = 0; aux < AUX_COUNT; aux++) {
@@ -2256,11 +2283,19 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         sends[stem] = gain()
         sends[stem].gain.value = 0
         tap[stem].connect(sends[stem])
-        sends[stem].connect(post)
+        outs.push([sends[stem], post])
       }
       this.auxSend.push(sends)
       this.auxPost.push(post)
     }
+    this.tapNap = new Nap(ctx, {
+      feeds,
+      outs,
+      busy: () => this.state.stemCue !== null || performance.now() - this.tapsHeardAt < 2000 || [...this.tapUsers].some((uses) => uses()),
+      drain: 0.5,
+      // The shifter must not start again with the end of what it was playing.
+      onSleep: () => this.tapShifter && clearPitch(this.tapShifter),
+    })
   }
 
   /**
@@ -2303,14 +2338,26 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
         )
       }
     } catch (e) {
-      console.warn('AI stems failed', e)
-      if (token === this.token) this.set({ aiStems: 'error' })
+      const dropped = e instanceof Cancelled // no AI Stems here: the pads work with filters
+      if (!dropped) console.warn('AI stems failed', e)
+      if (token === this.token) this.set({ aiStems: dropped ? 'off' : 'error' })
       return
     }
     if (!files || token !== this.token) return
     const parts = await Promise.all(AI_PARTS.map((part) => mixer.ctx.decodeAudioData(files[part].slice().buffer)))
     if (token !== this.token) return
     this.takeStems(token, Object.fromEntries(AI_PARTS.map((part, i) => [part, parts[i]])) as DeckStems)
+  }
+
+  /** AI Stems was just installed: the file on this deck gets its stems too. */
+  splitNow(): void {
+    const { aiStems, vox } = this.state
+    const id = this.fileId
+    if (!id || !this.buffer) return
+    if (aiStems === 'off' || aiStems === 'error') {
+      const sha = Uint8Array.from(id.match(/../g)!, (x) => parseInt(x, 16))
+      void this.loadAiStems(this.token, Promise.resolve(sha.buffer))
+    } else if (aiStems === 'ready' && (vox === 'off' || vox === 'error')) void this.loadVox(this.token)
   }
 
   /**
@@ -2320,9 +2367,10 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
   private async loadVox(token: number): Promise<void> {
     const id = this.fileId
     const vocals = this.stemBuffers?.vocals
-    if (!id || !vocals || token !== this.token || !canSplitVox()) return
+    if (!id || !vocals || token !== this.token || !desktop?.voxCached) return
     try {
       let vox = await cachedVox(id)
+      if (!vox && !canSplitVox()) return
       if (!vox && token === this.token) {
         this.set({ vox: 'working', voxProgress: 0 })
         vox = await splitVox(id, vocals, (p) => token === this.token && this.set({ voxProgress: p }))
@@ -2333,8 +2381,9 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
       this.set({ vox: 'ready', voxProgress: 1, stems: { ...stems, backing: stems.vocal }, stemVol: { ...stemVol, backing: stemVol.vocal } })
       this.takeStems(token, { ...this.stemBuffers, ...vox })
     } catch (e) {
-      console.warn('Vocal split failed', e)
-      if (token === this.token) this.set({ vox: 'error' })
+      const dropped = e instanceof Cancelled
+      if (!dropped) console.warn('Vocal split failed', e)
+      if (token === this.token) this.set({ vox: dropped ? 'off' : 'error' })
     }
   }
 

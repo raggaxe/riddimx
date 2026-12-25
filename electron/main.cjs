@@ -18,6 +18,7 @@ const { createLive } = require('./live.cjs')
 const { setupMusicFolder } = require('./musicfolder.cjs')
 const { setupDownloads } = require('./downloads.cjs')
 const { setupSounds } = require('./sounds.cjs')
+const { createModels, modelFile } = require('./models.cjs')
 
 // VX_ORIGIN (from source only) points a test run at another dev server, so it never touches the DJ's app on 5173.
 const ORIGIN = (!app.isPackaged && process.env.VX_ORIGIN) || 'http://127.0.0.1:5173'
@@ -83,6 +84,19 @@ function serveDist() {
     const file = path.normalize(path.join(root, pathname === '/' ? 'index.html' : pathname))
     if (!file.startsWith(root + path.sep)) {
       res.writeHead(403).end()
+      return
+    }
+    if (pathname.startsWith('/models/')) {
+      // The AI models are not in the app: they are where the AI Stems extension downloaded them.
+      const model = modelFile(pathname.slice('/models/'.length))
+      const from = model && fs.createReadStream(model)
+      if (!from) return void res.writeHead(404).end('Not found')
+      from.once('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end('Not found')))
+      from.once('open', () => {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(model).size, 'Cache-Control': 'no-cache' })
+        from.pipe(res)
+      })
+      res.once('close', () => from.destroy())
       return
     }
     fs.readFile(file, (err, data) => {
@@ -387,6 +401,13 @@ app.whenReady().then(async () => {
     }
   })
   ipcMain.handle('vx:stems-available', () => true)
+  // AI Stems (Settings → Extensions): the models, downloaded when the DJ installs it.
+  const models = createModels()
+  ipcMain.handle('vx:models-state', (event) => (event.sender === win.webContents ? models.state() : null))
+  ipcMain.handle('vx:models-install', (event) =>
+    event.sender === win.webContents ? models.install((p) => !win.isDestroyed() && win.webContents.send('vx:models-progress', p)) : null,
+  )
+  ipcMain.handle('vx:models-remove', (event) => (event.sender === win.webContents ? models.remove() : null))
   setupMusicFolder({ app, dialog, ipcMain, win })
   const servers = setupDownloads({ app, ipcMain, net, shell, win })
   setupSounds({ dialog, ipcMain, shell, win })

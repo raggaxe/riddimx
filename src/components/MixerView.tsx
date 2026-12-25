@@ -2,12 +2,12 @@ import { mixer } from '../engine/mixer'
 import { AutoSection, MasterIsoColumn, MasterReadout, VuPair } from './MasterStrip'
 import { deckA, deckB, type Deck } from '../engine/deck'
 import { useStore } from '../store'
-import { JamPage } from './JamPage'
+import { extensions } from '../extensions'
 import { Knob } from './Knob'
 import { DB_MARKS, FADER_MARKS, Meter, Scale } from './Meter'
 import { DUB_PRESET_DRAG, PATCH_LIMITS, dubBox, padLit, QUICK_PADS } from '../engine/dubbox'
 import { sampler, padName, padLength } from '../engine/sampler'
-import { SIMPLE_CENTRES, ui, type Centre } from '../ui'
+import { SIMPLE_CENTRES, shownCentre, ui, type Centre } from '../ui'
 import { MicPage } from './CentrePages'
 import { DubPage } from './DubPage'
 import { DubSoundMenu } from './DubSoundMenu'
@@ -483,7 +483,9 @@ const PAGES: { id: Centre; icon: IconName; label: string; hint: string }[] = [
 export function MixerView() {
   const m = useStore(mixer)
   const { centre, mode } = useStore(ui)
-  const pages = mode === 'pro' ? PAGES : PAGES.filter((p) => SIMPLE_CENTRES.includes(p.id))
+  useStore(extensions) // JAM comes and goes with its extension
+  const pages = PAGES.filter((p) => shownCentre(p.id) && (mode === 'pro' || SIMPLE_CENTRES.includes(p.id)))
+  const JamPage = extensions.page('jam')
   const onMixer = centre === 'mixer'
   return (
     // JAM takes the MIC page's frame (slim master on the right, same grid) plus its own rules.
@@ -504,7 +506,7 @@ export function MixerView() {
       </nav>
       {onMixer && <MixerDesk />}
       {!onMixer && (
-        <div className="ctr-page">{centre === 'mic' ? <MicPage /> : centre === 'jam' ? <JamPage /> : <DubPage />}</div>
+        <div className="ctr-page">{centre === 'mic' ? <MicPage /> : centre === 'jam' ? JamPage && <JamPage /> : <DubPage />}</div>
       )}
       {!onMixer && (
         <div className="mx-master">

@@ -5,16 +5,9 @@ App de DJ para reggae, dub e sound system (macOS). Electron, React, TypeScript, 
 ## Preparar um computador
 
 1. `npm install`
-2. Modelo de stems em `public/models/htdemucs.onnx` (166 MB, fora do git). Sem ele a separação de stems não roda; a música toca com o som original.
-   - Com a RiddimX instalada em Aplicativos, dá para copiar de lá:
-     ```bash
-     mkdir -p public/models && (cd public/models && ../../node_modules/.bin/asar extract-file /Applications/RiddimX.app/Contents/Resources/app.asar dist/models/htdemucs.onnx)
-     ```
-   - Sem a app instalada, gere o modelo como o `README.md` explica ("Modelo de stems").
-3. Modelo de voz principal / coro (LEAD + BACKING do EXPORT STEMS) em `public/models/UVR_MDXNET_KARA_2.onnx` (50 MB, fora do git, do projeto UVR; licença do modelo não declarada):
-   ```bash
-   curl -L -o public/models/UVR_MDXNET_KARA_2.onnx https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx
-   ```
+2. Modelos de IA dos stems em `public/models/` (217 MB, fora do git e fora do pacote do app): rodar o app e instalar AI Stems em Settings → Extensions, que baixa os dois para lá. Sem eles a separação não roda; a música toca com o som original.
+   - `htdemucs.onnx`: também dá para gerar, como o `README.md` explica ("Modelo de stems").
+   - `UVR_MDXNET_KARA_2.onnx` (voz principal / coro): vem direto do projeto UVR; licença do modelo não declarada.
 
 ## Rodar e conferir
 
@@ -37,6 +30,7 @@ Não há testes automáticos nem lint. Antes de abrir um pull request: `npm run 
 ```
 src/engine/       áudio: decks, mixer, efeitos, dub box, transições, IA
 src/components/   interface (React)
+src/ext/          extensões (JAM, AI Stems, Drops, Go Live, Downloads): só carregam se instaladas; registro em src/extensions.ts, ver docs/EXTENSIONS.md
 src/styles.css    todo o CSS, em um arquivo só
 electron/         janela, servidor local, stems e letras no lado do Mac
 server/           servidor de retransmissão do GO LIVE (ver server/README.md)

@@ -1,11 +1,13 @@
 import { MODEL, SAMPLE_RATE, SOURCES, type Source } from './demucs'
+import { Cancelled, canSeparate } from './models'
 import { copyChannels } from '../slices'
 import { desktop, storePcm, type StemFiles } from '../ytremote'
 
 /**
  * The built-in stem separator, as the app uses it: one worker holding the model, one job per track,
  * resampled to 44.1 kHz first. The worker runs one segment at a time and gives the tracks on the
- * decks their turn first (setUrgent). The model file ships with the app.
+ * decks their turn first (setUrgent). The model file comes with the AI Stems
+ * extension (models.ts); without it nothing is separated here.
  */
 
 let worker: Worker | null = null
@@ -50,7 +52,7 @@ function rest(): void {
 
 /** A track is on its way to be separated: the model is loaded meanwhile. */
 export function warmStems(): void {
-  if (!desktop?.stemsSave || worker) return
+  if (!canSeparate() || worker) return
   engine().postMessage({ type: 'warm' })
   rest()
 }
@@ -72,12 +74,14 @@ export function setUrgent(ids: string[]): void {
   }
 }
 
-/** A dropped job: not a failure. */
-export class Cancelled extends Error {
-  constructor() {
-    super('cancelled')
-    this.name = 'Cancelled'
-  }
+const stops = new Set<() => void>() // the jobs in the worker
+
+/** The models are going away: what is being separated is given up, and their memory freed. */
+export function stopStems(): void {
+  for (const stop of [...stops]) stop()
+  window.clearTimeout(idle)
+  worker?.terminate()
+  worker = null
 }
 
 async function to441(buffer: AudioBuffer): Promise<Float32Array<ArrayBuffer>[]> {
@@ -95,7 +99,7 @@ async function to441(buffer: AudioBuffer): Promise<Float32Array<ArrayBuffer>[]> 
 /** Separates `buffer` into drums, bass, other and vocals: a 44.1 kHz WAV file each. */
 async function separateStems(id: string, buffer: AudioBuffer, task: Task): Promise<Record<Source, ArrayBuffer>> {
   const [left, right] = await to441(buffer)
-  if (task.cancelled) throw new Cancelled()
+  if (task.cancelled || !canSeparate()) throw new Cancelled()
   const w = engine()
   return new Promise<Record<Source, ArrayBuffer>>((resolve, reject) => {
     const listen = (e: MessageEvent) => {
@@ -123,9 +127,15 @@ async function separateStems(id: string, buffer: AudioBuffer, task: Task): Promi
       reject(new Error(e.message || 'the separator stopped'))
     }
     const done = () => {
+      stops.delete(stop)
       w.removeEventListener('message', listen)
       w.removeEventListener('error', crashed)
     }
+    const stop = () => {
+      done()
+      reject(new Cancelled())
+    }
+    stops.add(stop)
     w.addEventListener('message', listen)
     w.addEventListener('error', crashed)
     w.postMessage({ type: 'job', id: task.key, track: id, left, right }, [left.buffer, right.buffer])
@@ -154,6 +164,7 @@ export function stemsFor(id: string, buffer: () => Promise<AudioBuffer>, onProgr
       if ((await stemsModel(id)) === MODEL) return app.stemsCached(id)
       // Made already by the DJ's server: LEAD and BACKING come with them.
       if (await app.stemsFetch?.(id).catch(() => false)) return app.stemsCached(id)
+      if (!canSeparate()) throw new Cancelled()
       const stems = await separateStems(id, await buffer(), made)
       await storePcm(id, stems)
       return app.stemsSave!(id)
@@ -178,4 +189,4 @@ export async function stemsModel(id: string): Promise<string | null> {
   return desktop.stemsHas(id)
 }
 
-export { SOURCES, SAMPLE_RATE }
+export { Cancelled, SOURCES, SAMPLE_RATE }

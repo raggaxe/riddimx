@@ -6,6 +6,7 @@ import { isolator } from './isolator'
 import { mic } from './mic'
 import { ECHO_OVER, RUNAWAY_OVER, guardEcho, musicLevel } from './echoguard'
 import { decayBars, decaySeconds, discard, flatFilter, letGoFeedback, narrowBand, ringOut, type DecayBars } from './echoloop'
+import { Nap, jump } from './nap'
 
 /**
  * Outboard gear in the rack, on the master: a tape echo with a spring reverb (fed by throws from
@@ -154,6 +155,7 @@ class Outboard extends Store<OutboardState> {
   private returnGain: GainNode
   private guard: GainNode // after LEVEL: holds the return near the music
   private springIr: AudioBuffer
+  private nap: Nap // the echo and its spring, while nothing is thrown in and nothing rings
   private loop!: { out: GainNode; springOut: GainNode; nodes: AudioNode[] }
   // weight
   private weightIn: GainNode
@@ -201,7 +203,6 @@ class Outboard extends Store<OutboardState> {
     for (const d of decks) {
       const send = this.sends[d.name as 'A' | 'B']
       send.gain.value = this.state.send[d.name as 'A' | 'B']
-      d.sendTap.connect(send)
       send.connect(this.echoIn)
     }
     // Wow and flutter: two slow wobbles on the delay time, like a worn tape.
@@ -222,7 +223,19 @@ class Outboard extends Store<OutboardState> {
     this.springSend = ctx.createGain()
     this.springIn = ctx.createGain()
     this.springIr = springImpulse(ctx)
-    this.guard = guardEcho(ctx, this.returnGain, mixer.fxReturn, {
+    const back = ctx.createGain()
+    this.nap = new Nap(ctx, {
+      feeds: decks.map((d) => [d.sendTap, this.sends[d.name as 'A' | 'B']]),
+      outs: [[this.returnGain, back]],
+      busy: () => {
+        const { send, throwing } = this.state
+        return send.A > 0 || send.B > 0 || throwing.A || throwing.B || this.barThrow.A.length + this.barThrow.B.length > 0 || this.damping || this.tail !== null
+      },
+      drain: 7, // the longest echo time and the spring after it
+      probe: this.returnGain,
+      onWake: () => jump(this.delay.delayTime, this.echoTime, ctx),
+    })
+    this.guard = guardEcho(ctx, back, mixer.fxReturn, {
       music: airLevel,
       scale: () => mixer.fxReturn.gain.value,
       over: () => (this.narrow ? RUNAWAY_OVER : ECHO_OVER),
@@ -438,11 +451,12 @@ class Outboard extends Store<OutboardState> {
 
   private pushTempo(): void {
     const now = mixer.ctx.currentTime
-    this.delay.delayTime.setTargetAtTime(this.echoTime, now, 0.15) // glides, like changing tape speed
+    if (!this.nap.asleep) this.delay.delayTime.setTargetAtTime(this.echoTime, now, 0.15) // glides, like changing tape speed
     mic.setTempo(60 / liveBpm(), this.echoTime)
   }
 
   private apply(): void {
+    this.nap.wake()
     const s = this.state
     const now = mixer.ctx.currentTime
     const to = (p: AudioParam, v: number, tc = 0.03) => p.setTargetAtTime(v, now, tc)
@@ -516,6 +530,7 @@ class Outboard extends Store<OutboardState> {
   /** Throw a deck into the echo (held); let go and the repeats carry on by themselves. */
   throw(deck: 'A' | 'B', on: boolean): void {
     mixer.resume()
+    this.nap.wake()
     // Thrown again: the echo gets all its FEEDBACK back, wide open.
     if (on) {
       const changed = this.tail !== null || this.narrow
@@ -579,6 +594,7 @@ class Outboard extends Store<OutboardState> {
   /** HIT: strikes the spring tank, the crash a dub engineer gets by hitting the reverb. */
   crash(): void {
     mixer.resume()
+    this.nap.wake()
     const ctx = mixer.ctx
     const n = Math.floor(ctx.sampleRate * 0.09)
     const burst = ctx.createBuffer(1, n, ctx.sampleRate)

@@ -6,9 +6,11 @@ import { pct } from './voiceFormats'
 import { canSplit, openClipEntry, splitClipStems, type ClipTrack } from '../engine/cliptrack'
 import type { AiPart } from '../engine/deck'
 import { cachedVox, canSplitVox, splitVox, type VoxPart } from '../engine/ai/vocalsplit'
+import { aiModels, Cancelled } from '../engine/ai/models'
 import { mixer } from '../engine/mixer'
 import { desktop } from '../engine/ytremote'
 import type { Entry } from '../library'
+import { useStore } from '../store'
 import { toast } from '../toasts'
 
 type Ch = AiPart | VoxPart
@@ -89,6 +91,7 @@ export function ExportStemsPanel({ anchor, entry, onClose }: { anchor: HTMLEleme
   const [pos, setPos] = useState(0)
   const play = useRef<{ srcs: AudioBufferSourceNode[]; gains: Partial<Record<Ch, GainNode>>; at: number; from: number; key: string } | null>(null)
 
+  useStore(aiModels) // splitting comes with AI Stems
   useEffect(() => {
     let live = true
     openClipEntry(entry)
@@ -130,9 +133,10 @@ export function ExportStemsPanel({ anchor, entry, onClose }: { anchor: HTMLEleme
       setVox(await splitVox(track.id, track.stems.vocals, setVoxProgress))
       setVoxState('idle')
     } catch (e) {
+      setTwoVoices(false)
+      if (e instanceof Cancelled) return setVoxState('idle')
       console.warn('Vocal split failed', e)
       setVoxState('error')
-      setTwoVoices(false)
       toast.error('Lead / backing', 'Could not split the vocals of this track')
     }
   }
@@ -260,7 +264,7 @@ export function ExportStemsPanel({ anchor, entry, onClose }: { anchor: HTMLEleme
                 SPLIT NOW
               </button>
             ) : (
-              <p>Stems are made in the desktop app.</p>
+              <p>To split it, install AI Stems in Settings → Extensions.</p>
             )}
           </div>
         )}
@@ -278,9 +282,9 @@ export function ExportStemsPanel({ anchor, entry, onClose }: { anchor: HTMLEleme
                     role="radio"
                     aria-checked={twoVoices}
                     className={'grv-key' + (twoVoices ? ' on' : '')}
-                    disabled={!canSplitVox()}
+                    disabled={!vox && !canSplitVox()}
                     onClick={() => voices(true)}
-                    title={canSplitVox() ? 'The lead singer and the backing vocals apart (split once per track, then kept)' : 'Made in the desktop app'}
+                    title={vox || canSplitVox() ? 'The lead singer and the backing vocals apart (split once per track, then kept)' : 'Needs AI Stems (Settings → Extensions)'}
                   >
                     LEAD + BACKING
                   </button>

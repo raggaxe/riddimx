@@ -16,6 +16,13 @@ TAG="v$VERSION"
 NOTES=release-notes.md
 [ -f "$NOTES" ] || printf 'RiddimX %s\n' "$VERSION" > "$NOTES"
 
+# The app downloads its AI models (electron/models.cjs): without them there, AI Stems would not install.
+for URL in \
+  https://github.com/raggaxe/riddimx/releases/download/models-1/htdemucs.onnx \
+  https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/UVR_MDXNET_KARA_2.onnx; do
+  curl -fsSIL -o /dev/null "$URL" || { echo "Modelo de IA fora do ar: $URL (ver docs/EXTENSIONS.md)"; exit 1; }
+done
+
 FILES=""
 for ARCH in arm64 x64; do
   if [ "$ARCH" = arm64 ]; then npm run package; else npm run package:intel; fi

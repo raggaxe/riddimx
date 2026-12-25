@@ -1,6 +1,7 @@
 import { Store } from '../store'
 import { mixer } from './mixer'
-import { toWav, type DropOptions } from './drops'
+import type { DropOptions } from './drops'
+import { toWav } from './wavfile'
 
 /**
  * My drops: every drop the DJ keeps (typed, spoken into the mic, or cut from a track) is stored in

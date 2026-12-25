@@ -4,6 +4,7 @@
  */
 import { dubSettings, type DubSettings } from './dub'
 import { ECHO_OVER, guardEcho, musicLevel } from './echoguard'
+import { Nap } from './nap'
 import { discard, loopCeiling, decaySeconds, letGoFeedback } from './echoloop'
 
 export const FX = ['echo', 'reverb', 'flanger', 'wah'] as const
@@ -35,6 +36,7 @@ interface Inside {
   dubReturn: GainNode
   dubSpring: GainNode
   dubWobble: GainNode
+  naps: { reverb: Nap; flanger: Nap; wah: Nap; dub: Nap }
 }
 
 export class FxUnit {
@@ -45,6 +47,7 @@ export class FxUnit {
   private dryKill: GainNode
   private dubHeld = false
   private inside: Inside
+  private type: FxType = 'echo' // the effect chosen: always running, so it comes in with the music already in it
   private dubBus: GainNode // the DUB echo and its spring, before their guard
 
   constructor(private ctx: BaseAudioContext) {
@@ -130,17 +133,14 @@ export class FxUnit {
     const dubSpring = gain(0)
     const spring = keep(ctx.createConvolver())
     spring.buffer = impulse(ctx, 1.6)
-    tap.connect(dubSend)
     dubSend.connect(dubThin)
     dubThin.connect(dubDelay)
     dubDelay.connect(dubDark)
     dubDark.connect(dubFeedback)
     dubFeedback.connect(tape).connect(dubDelay)
     dubDark.connect(dubReturn)
-    dubReturn.connect(dubOut)
     dubReturn.connect(spring)
     spring.connect(dubSpring)
-    dubSpring.connect(dubOut)
     // Tape wobble: a slow wave bending the echo time.
     const dubWobble = gain(0)
     const wow = keep(ctx.createOscillator())
@@ -153,18 +153,14 @@ export class FxUnit {
     // Reverb: a room tail.
     const room = keep(ctx.createConvolver())
     room.buffer = impulse(ctx, 2.4)
-    tap.connect(room)
-    room.connect(roomOut)
 
     // Flanger: a very short delay swept slowly, fed back on itself.
     const sweep = keep(ctx.createDelay(0.02))
     sweep.delayTime.value = 0.004
     lfo(0.3, 0.0025, sweep.delayTime)
     const sweepFeedback = gain(0.55)
-    tap.connect(sweep)
     sweep.connect(sweepFeedback)
     sweepFeedback.connect(sweep)
-    sweep.connect(sweepOut)
 
     // Wah: a narrow band moving up and down the mids; it replaces the dry sound as it is turned up.
     const band = keep(ctx.createBiquadFilter())
@@ -172,11 +168,29 @@ export class FxUnit {
     band.frequency.value = 1000
     band.Q.value = 5
     lfo(1.5, 650, band.frequency)
-    tap.connect(band)
-    band.connect(bandOut)
+
+    // Only the effect chosen runs, and the DUB echo while it is thrown or still ringing. The echo is too
+    // light to be worth stopping.
+    const nap = (type: FxType, from: AudioNode, to: AudioNode, drain: number): Nap =>
+      new Nap(ctx, { feeds: [[tap, from]], outs: [[from, to]], busy: () => this.type === type, drain })
+    const naps = {
+      reverb: nap('reverb', room, roomOut, 3),
+      flanger: nap('flanger', sweep, sweepOut, 1),
+      wah: nap('wah', band, bandOut, 1),
+      dub: new Nap(ctx, {
+        feeds: [[tap, dubSend]],
+        outs: [
+          [dubReturn, dubOut],
+          [dubSpring, dubOut],
+        ],
+        busy: () => this.dubHeld,
+        drain: 7, // the longest echo time and the spring after it
+        probe: dubOut,
+      }),
+    }
 
     const outputs = [echoOut, dubOut, roomOut, sweepOut, bandOut]
-    return { tap, outputs, nodes, oscillators, echoDelay, dubSend, dubThin, dubDelay, dubFeedback, dubDark, dubReturn, dubSpring, dubWobble }
+    return { tap, outputs, nodes, oscillators, echoDelay, dubSend, dubThin, dubDelay, dubFeedback, dubDark, dubReturn, dubSpring, dubWobble, naps }
   }
 
   /** Live settings of the echo itself; they also change a throw that is already ringing. */
@@ -207,6 +221,7 @@ export class FxUnit {
     this.letGo = null
     this.dryKill.gain.setTargetAtTime(1, this.ctx.currentTime, 0.01)
     this.input.disconnect(old.tap)
+    Object.values(old.naps).forEach((nap) => nap.end())
     discard(this.ctx, old.outputs, old.nodes, old.oscillators)
     this.inside = this.build()
     this.applyDub(dubSettings.get())
@@ -220,6 +235,7 @@ export class FxUnit {
     const was = this.dubHeld
     this.dubHeld = held
     if (held) {
+      x.naps.dub.wake()
       const time = Math.min(3.9, Math.max(0.03, (beat && beat > 0.05 ? beat : 0.5) * cfg.beats))
       this.thrown = { time, beat }
       this.letGo = null
@@ -240,6 +256,8 @@ export class FxUnit {
    */
   apply(type: FxType, on: boolean, amount: number, beat: number | null): void {
     const now = this.ctx.currentTime
+    this.type = type
+    if (type !== 'echo') this.inside.naps[type].wake()
     const level: Record<FxType, number> = { echo: 0.8, reverb: 1.8, flanger: 1, wah: 2.2 }
     for (const name of FX) {
       this.wet[name].gain.setTargetAtTime(on && name === type ? amount * level[name] : 0, now, 0.02)

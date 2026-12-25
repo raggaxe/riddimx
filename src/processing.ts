@@ -1,5 +1,5 @@
 import { library, type Entry } from './library'
-import { desktop } from './engine/ytremote'
+import { canSeparate } from './engine/ai/models'
 import { decks } from './engine/deck'
 import { KARAOKE_TAG } from './engine/ai/karaoke'
 import { canSplitVox } from './engine/ai/vocalsplit'
@@ -37,7 +37,7 @@ export function processingOf(entry: Entry): TrackProcessing | null {
         ? 'queued'
         : entry.stems === 'error'
           ? 'error'
-          : entry.stems || !desktop?.stemsSave // in the browser nothing separates: nothing to wait for
+          : entry.stems || !canSeparate() // no AI Stems here: nothing to wait for
             ? 'done'
             : 'queued'
   // LEAD and BACKING: split by the library's queue, or by a deck the track was loaded on (it does not wait).

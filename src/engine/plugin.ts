@@ -6,6 +6,7 @@ import { STEMS, type Stem } from './stems'
 import { airLevel, liveDeck } from './outboard'
 import { ECHO_OVER, RUNAWAY_OVER, guardEcho } from './echoguard'
 import { decaySeconds, discard, flatFilter, loopCeiling, narrowBand, ringOut } from './echoloop'
+import { Nap, jump, unplug } from './nap'
 
 /**
  * Plugin tab: two AUX buses. Each stem of each deck (vocal, instruments, bass, kick, hats) can be sent
@@ -189,6 +190,8 @@ interface Unit {
   nodes: AudioNode[]
   lfo: OscillatorNode | null
   set: (s: AuxState) => void
+  nap: Nap
+  snap?: () => void // the echo's time set at once: waking up, there is no sound in it to bend
   narrow?: boolean // a runaway dub echo that has filtered itself down
 }
 
@@ -203,8 +206,13 @@ class Aux {
   readonly input: GainNode
   readonly ret: GainNode
   private unit: Unit | null = null
+  private last: AuxState | null = null
 
-  constructor(private ctx: AudioContext) {
+  constructor(
+    private ctx: AudioContext,
+    /** Whether any send into this AUX is open. */
+    private fed: () => boolean,
+  ) {
     this.input = ctx.createGain()
     this.ret = ctx.createGain()
     // Echoes and delays are held near the music; the other effects go straight through.
@@ -220,13 +228,26 @@ class Aux {
     this.input.connect(mute).connect(mixer.fxReturn)
   }
 
+  /** A send is opening: the effect runs from this moment. */
+  wake(): void {
+    this.unit?.nap.wake()
+  }
+
+  /** What follows the tempo and the decks: a sleeping effect catches up when it wakes. */
+  follow(s: AuxState): void {
+    this.last = s
+    if (this.unit && !this.unit.nap.asleep) this.unit.set(s)
+  }
+
   apply(s: AuxState): void {
+    this.last = s
     // Bypass (and an empty slot): nothing inside. Cut at once, delay lines, loops and tails included.
     if (s.bypass || s.fx === 'none') return this.drop()
     if (this.unit?.fx !== s.fx) {
       this.drop()
       this.unit = this.build(s.fx)
     }
+    this.unit.nap.wake()
     this.unit.set(s)
     this.ret.gain.setTargetAtTime(s.ret, this.ctx.currentTime, 0.02)
   }
@@ -235,7 +256,8 @@ class Aux {
     const u = this.unit
     if (!u) return
     this.unit = null
-    this.input.disconnect(u.input)
+    u.nap.end()
+    if (!u.nap.asleep) unplug([this.input, u.input])
     discard(this.ctx, [u.output], [u.input, ...u.nodes], u.lfo ? [u.lfo] : [])
   }
 
@@ -243,10 +265,19 @@ class Aux {
     const ctx = this.ctx
     const input = ctx.createGain()
     const output = ctx.createGain()
-    this.input.connect(input)
-    output.connect(this.ret)
     const to = (p: AudioParam, v: number) => p.setTargetAtTime(v, ctx.currentTime, 0.03)
-    const unit: Unit = { fx, input, output, nodes: [], lfo: null, set: () => undefined }
+    const nap = new Nap(ctx, {
+      feeds: [[this.input, input]],
+      outs: [[output, this.ret]],
+      busy: this.fed,
+      drain: 7, // the longest tail (5 s) and echo time (4 s)
+      probe: output,
+      onWake: () => {
+        unit.snap?.()
+        if (this.last) unit.set(this.last)
+      },
+    })
+    const unit: Unit = { fx, input, output, nap, nodes: [], lfo: null, set: () => undefined }
     if (fx === 'reverb') {
       const conv = ctx.createConvolver()
       const tone = ctx.createBiquadFilter()
@@ -321,10 +352,12 @@ class Aux {
       input.connect(delay).connect(output)
       delay.connect(hp).connect(lp).connect(fb).connect(tape).connect(delay)
       unit.nodes = [delay, hp, lp, fb, tape, wow]
+      const time = (a: number) => Math.min(3.9, beatSeconds() * DUB_BEATS[pick(a, 6)])
       delay.delayTime.value = Math.min(3.9, beatSeconds() * DUB_BEATS[1])
+      unit.snap = () => this.last && jump(delay.delayTime, time(this.last.a), ctx)
       let since: number | null = null // since when it has been feeding on itself
       unit.set = (s) => {
-        to(delay.delayTime, Math.min(3.9, beatSeconds() * DUB_BEATS[pick(s.a, 6)]))
+        to(delay.delayTime, time(s.a))
         // Unity at about 3 o'clock; at the top each pass gives 1.2, which the ceiling holds steady.
         const feedback = ringOut(s.b * 1.2, playing())
         const now = ctx.currentTime
@@ -385,10 +418,12 @@ class Aux {
       input.connect(delay).connect(output)
       delay.connect(dark).connect(fb).connect(tape).connect(delay)
       unit.nodes = [delay, dark, fb, tape]
+      const time = (a: number) => Math.min(3.9, beatSeconds() * DELAY_BEATS[pick(a, 6)])
       delay.delayTime.value = Math.min(3.9, beatSeconds() * DELAY_BEATS[1])
+      unit.snap = () => this.last && jump(delay.delayTime, time(this.last.a), ctx)
       unit.set = (s) => {
         // TIME: 1/8, 1/4, 3/8, 1/2, 3/4, 1 bar of the music on air (half a second a beat when unknown).
-        to(delay.delayTime, Math.min(3.9, beatSeconds() * DELAY_BEATS[pick(s.a, 6)]))
+        to(delay.delayTime, time(s.a))
         to(fb.gain, ringOut(s.b * 0.85, playing()))
       }
     }
@@ -467,6 +502,20 @@ class Plugin extends Store<PluginState> {
     return this.units[i].input
   }
 
+  /** Who else sends into AUX i now (the JAM modules). */
+  readonly auxUsers = new Set<(i: number) => boolean>()
+
+  /** A send into AUX i is opening from outside the desk. */
+  wakeAux(i: number): void {
+    this.units[i].wake()
+  }
+
+  /** Whether a deck has any send into AUX i open: by its knob, or by a move of the AI's. */
+  private fed(i: number, deck: 'A' | 'B'): boolean {
+    const now = mixer.ctx.currentTime
+    return STEMS.some((st) => this.state.send[i][deck][st] > 0 || (this.rides.get(rideKey(i, deck, st)) ?? 0) > now)
+  }
+
   constructor() {
     const s = saved()
     // AUX 4 first came out empty: a desk saved then gets the Delay once (an empty slot picked later stays).
@@ -502,7 +551,8 @@ class Plugin extends Store<PluginState> {
         }
       : null
     super({ aux, send, scene, sceneBase: fullBase, link: restoreLink(s.link) })
-    this.units = aux.map(() => new Aux(mixer.ctx))
+    this.units = aux.map((_, i) => new Aux(mixer.ctx, () => this.fed(i, 'A') || this.fed(i, 'B') || [...this.auxUsers].some((uses) => uses(i))))
+    for (const d of decks) d.tapUsers.add(() => this.units.some((_, i) => this.fed(i, d.name as 'A' | 'B')))
     trackLeft.add((deck) => this.trackLeft(deck))
     decks.forEach((d) => d.auxPost.forEach((post, i) => post.connect(this.units[i].input)))
     decks.forEach((d) => d.liveAux.forEach((post, i) => post.connect(this.units[i].input)))
@@ -524,7 +574,7 @@ class Plugin extends Store<PluginState> {
   }
 
   private applyEchoes(): void {
-    this.state.aux.forEach((a, i) => (a.fx === 'delay' || a.fx === 'dubecho') && this.units[i].apply(a))
+    this.state.aux.forEach((a, i) => (a.fx === 'delay' || a.fx === 'dubecho') && this.units[i].follow(a))
   }
 
   private persist(): void {
@@ -644,6 +694,8 @@ class Plugin extends Store<PluginState> {
   ride(i: number, deck: 'A' | 'B', stem: Stem, level: number, o: { at?: number; attack?: number; hold: number; release?: number }): void {
     const d = decks.find((x) => x.name === deck)
     if (!d) return
+    d.openTaps()
+    this.units[i].wake()
     const g = d.auxSend[i][stem].gain
     const start = mixer.ctx.currentTime + Math.max(0, o.at ?? 0)
     const base = this.state.send[i][deck][stem]
@@ -696,6 +748,10 @@ class Plugin extends Store<PluginState> {
   private pushSend(i: number, deck: 'A' | 'B', stem: Stem): void {
     const d = decks.find((x) => x.name === deck)
     if (!d) return
+    if (this.state.send[i][deck][stem] > 0) {
+      d.openTaps()
+      this.units[i].wake()
+    }
     const now = mixer.ctx.currentTime
     const g = d.auxSend[i][stem].gain
     g.cancelScheduledValues(now)

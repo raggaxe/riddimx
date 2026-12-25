@@ -35424,6 +35424,31 @@ body {
   font-weight: 800;
   letter-spacing: 0.1em;
 }
+/* An extension's card is not a key itself: its keys are at its foot, on one line across the row. */
+.app .sx-card.still:not(#x) {
+  grid-template-rows: auto auto auto 1fr;
+  align-content: stretch;
+  cursor: default;
+}
+.sx-keys {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.app .sx-card .sx-err {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+.sx-sector {
+  margin: 24px 0 8px;
+  color: var(--ui-dim);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.sx-lead + section .sx-sector {
+  margin-top: 0;
+}
 
 /* LIGHT skin (beta): the dark app turned to daylight in one step, hues kept (invert, then the hue turned
    back), so deck A stays red, deck B blue and each function keeps its colour. Pictures are turned back.

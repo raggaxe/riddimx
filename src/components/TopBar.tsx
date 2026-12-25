@@ -14,7 +14,7 @@ import { useStore } from '../store'
 import { ClockAndSet, SetWidget } from './SetTimer'
 import { NotesButton } from './NotesPanel'
 import { panic } from '../panic'
-import { LiveBar } from './LiveBar'
+import { extensions } from '../extensions'
 import { mic } from '../engine/mic'
 import { Tag } from './icons'
 import { SKINS } from '../skins'
@@ -181,6 +181,7 @@ function MicButton() {
  * with in the middle; clock with the set countdown, notes, SIMPLE / PRO and Settings on the right.
  */
 export function TopBar() {
+  useStore(extensions) // LIVE comes with Go Live
   const mix = useStore(mixer)
   const bpm = useStore(bpmStore)
   const lib = useStore(library)
@@ -248,7 +249,9 @@ export function TopBar() {
           <Tag icon="panic">{pan.busy ? 'WAIT…' : 'PANIC'}</Tag>
         </button>
         <MicButton />
-        <LiveBar />
+        {extensions.parts('topbar').map(({ id, Part }) => (
+          <Part key={id} />
+        ))}
         <HotSource />
         <MasterMeter />
         </div>

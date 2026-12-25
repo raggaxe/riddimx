@@ -107,6 +107,10 @@ interface DesktopBridge {
   pathOf(file: File): string | null
   readAudio(filePath: string): Promise<Uint8Array | null>
   stemsAvailable(): Promise<boolean>
+  modelsState?(): Promise<{ ready: boolean; size: number } | null> // the AI models are downloaded
+  modelsInstall?(): Promise<{ ok: boolean; error?: string } | null>
+  modelsRemove?(): Promise<void> // also stops the download
+  onModelsProgress?(callback: (progress: number) => void): () => void
   stemsHas?(id: string): Promise<string | null> // the model that made the stored stems
   setZoom?(factor: number): Promise<void> // size of the whole interface
   updateState?(): Promise<UpdateState | null>
