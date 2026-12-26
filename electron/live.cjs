@@ -6,6 +6,8 @@
  * On GO LIVE the app asks the home router to open the server's port (UPnP / NAT-PMP, portmap.cjs)
  * and builds the link from the line's public address: no account, no outside relay. When the router
  * cannot (double NAT, carrier NAT, UPnP off), the app says why and what to forward by hand.
+ * The set is on air at once; the internet link comes a little later (`link`: opening, ready, failed), and
+ * only after it answered from the internet. A tunnel that dies mid-set is opened again, with a new address.
  * Plain http is enough: a page only receiving a WebRTC call needs no secure context.
  *
  * Two secrets, both new on every GO LIVE: `k` lets a page listen, `g` lets one guest app in to
@@ -19,7 +21,7 @@ const http = require('node:http')
 const path = require('node:path')
 const { addresses, localName } = require('./remote.cjs')
 const { openPort } = require('./portmap.cjs')
-const { openTunnel } = require('./tunnel.cjs')
+const { openTunnel, probe } = require('./tunnel.cjs')
 
 const PORT = 7380
 const MAX_LISTENERS = 40 // hard ceiling; the app turns newcomers away sooner when the upload is full (live.ts)
@@ -55,9 +57,9 @@ function frame(text, opcode = 1) {
 }
 
 /**
- * @param {{ onSignal(ev: { t: 'join' | 'leave' | 'msg', id: number, role: 'listen' | 'guest', msg?: object }): void }} opts
+ * @param {{ onSignal(ev: { t: 'join' | 'leave' | 'msg' | 'link', id?: number, role?: 'listen' | 'guest', msg?: object }): void, tunnel?: typeof openTunnel, router?: typeof openPort }} opts
  */
-function createLive({ onSignal }) {
+function createLive({ onSignal, tunnel: open = openTunnel, router = openPort }) {
   let server = null
   let port = 0
   let mapping = null // the router's port mapping (portmap.cjs openPort result)
@@ -67,6 +69,10 @@ function createLive({ onSignal }) {
   const clients = new Map() // id → { socket, role, alive }
   let nextId = 1
   let pinger = null
+  let link = 'off' // the internet link: 'opening', 'ready' or 'failed'
+  let tested = false // the link answered from the internet (a router's own link may not be testable from inside)
+  let set = 0 // goes up on every start and stop: an answer that comes for an older set is dropped
+  const word = crypto.randomBytes(12).toString('hex') // what /up answers, so the test knows it is this app
   let tunnel = null // ngrok or Cloudflare (tunnel.cjs openTunnel result): when it opens, the link goes through it
   // Plan B for listeners whose network blocks the WebRTC call: the same master as a plain audio
   // stream (WebM/Opus), served over http, so it passes any tunnel. The app records one file per
@@ -90,7 +96,9 @@ function createLive({ onSignal }) {
       local: q(server ? 'http://127.0.0.1:' + port : ''),
       // How the internet reaches this server: 'open' (port opened, router holds the public address),
       // 'double' / 'cgnat' / 'unknown' (opened here, but something in front may block), 'closed' (router said no).
-      reach: tunnel?.url ? 'open' : reach,
+      reach: link === 'opening' ? 'checking' : tunnel?.url ? 'open' : reach,
+      link,
+      tested,
       tunnel: tunnel?.url ?? '',
       tunnelError: tunnel?.error ?? '',
       nat: mapping?.nat ?? '',
@@ -170,6 +178,10 @@ function createLive({ onSignal }) {
   function serve(req, res) {
     const url = new URL(req.url || '/', 'http://x')
     if (url.pathname === '/stream') return stream(url, res)
+    if (url.pathname === '/up') {
+      res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
+      return res.end(word)
+    }
     const ok = url.pathname === '/' && (same(url.searchParams.get('k'), listenCode) || same(url.searchParams.get('g'), guestCode))
     if (!ok) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -221,15 +233,40 @@ function createLive({ onSignal }) {
   }
 
   /** Ask the router to open the port; the link's public address comes with the answer. */
-  async function openRouter() {
+  async function openRouter(mine) {
+    if (mapping?.ok) return // a retry: the port is still open
     reach = 'checking'
-    const m = await openPort(port).catch((e) => ({ ok: false, nat: 'unknown', error: String(e.message || e), publicIp: '', stop: async () => undefined }))
-    if (!server) {
+    const m = await router(port).catch((e) => ({ ok: false, nat: 'unknown', error: String(e.message || e), publicIp: '', stop: async () => undefined }))
+    if (set !== mine) {
       await m.stop()
       return
     }
     mapping = m
     reach = !m.ok ? 'closed' : m.nat === 'public' ? 'open' : m.nat
+  }
+
+  /** The internet link: the router and the tunnel (ngrok, else Cloudflare) together; the tunnel's wins. */
+  async function openLink() {
+    const mine = set
+    const over = () => set !== mine
+    link = 'opening'
+    tested = false
+    tunnel = null
+    onSignal({ t: 'link' })
+    const [t] = await Promise.all([open(port, word, over).catch((e) => ({ url: '', error: String(e.message || e), stop: () => undefined, kind: '' })), openRouter(mine)])
+    if (over()) return t.stop()
+    tunnel = t
+    tested = !!t.url
+    if (!t.url && reach === 'open') {
+      tested = await probe('http://' + mapping.publicIp + ':' + (mapping.port || port), word, 0, over)
+      if (over()) return
+    }
+    link = t.url || reach === 'open' ? 'ready' : 'failed'
+    onSignal({ t: 'link' })
+    // Its program stopped in the middle of the set: the address is dead, so another one is opened.
+    void t.ended?.then(() => {
+      if (!over() && tunnel === t && t.url) void openLink()
+    })
   }
 
   function start() {
@@ -246,6 +283,7 @@ function createLive({ onSignal }) {
         })
         s.listen(p, '0.0.0.0', () => {
           server = s
+          set++
           port = s.address().port
           pinger = setInterval(() => {
             for (const [id, c] of clients) {
@@ -256,14 +294,8 @@ function createLive({ onSignal }) {
               }
             }
           }, 10000)
-          // The router and the tunnel (ngrok, else Cloudflare) are asked together; the tunnel's link wins.
-          void Promise.all([
-            openRouter(),
-            openTunnel(port).then((t) => {
-              if (server) tunnel = t
-              else t.stop()
-            }),
-          ]).then(() => resolve(info()))
+          void openLink()
+          resolve(info())
         })
       }
       listen(PORT)
@@ -272,6 +304,7 @@ function createLive({ onSignal }) {
 
   function stop() {
     clearInterval(pinger)
+    set++
     for (const id of [...clients.keys()]) drop(id)
     const m = mapping
     mapping = null
@@ -280,6 +313,8 @@ function createLive({ onSignal }) {
     for (const res of streams.values()) res.end()
     streams.clear()
     reach = 'off'
+    link = 'off'
+    tested = false
     void m?.stop() // close the router's port again
     server?.close()
     server?.closeAllConnections?.()
@@ -294,6 +329,11 @@ function createLive({ onSignal }) {
     start,
     stop,
     info,
+    /** TRY AGAIN, after the internet link failed. */
+    retry() {
+      if (server && link === 'failed') void openLink()
+      return info()
+    },
     send(id, text) {
       const c = clients.get(id)
       if (c && Buffer.byteLength(text) <= MAX_FRAME) c.socket.write(frame(text))

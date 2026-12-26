@@ -3,7 +3,7 @@ import { useStore } from '../store'
 import { remote } from '../remote'
 import { qrPath } from '../qr'
 import { phoneRelay } from '../phoneRelay'
-import { anywhereFeatures, relayEditable } from '../relay'
+import { relayConfig, relayEditable } from '../relay'
 import { Tag } from './icons'
 
 /** Ajustes › Celular: the phone as a wireless controller (same Wi-Fi), paired by scanning a QR code. */
@@ -11,7 +11,8 @@ export function PhonePanel() {
   const r = useStore(remote)
   const pr = useStore(phoneRelay)
   const [which, setWhich] = useState(0)
-  const [anywhere, setAnywhere] = useState(false)
+  const [anywhere, setAnywhere] = useState(r.link !== undefined && r.link !== 'off')
+  const server = !!relayConfig().url // this app has a RiddimX server: the phone goes through it, else through a tunnel
   const url = r.urls[Math.min(which, r.urls.length - 1)] ?? ''
   const qr = useMemo(() => (url ? qrPath(url) : null), [url])
   const isName = (u: string | undefined) => !!u && /^http:\/\/[^/]+\.local:/.test(u)
@@ -59,20 +60,21 @@ export function PhonePanel() {
         <section className="mx-sec ap2-unit" aria-label="Connect the phone">
           <header className="ap2-head">
             <b>Connect</b>
-            <span>{anywhere ? '4G or any network, through the RiddimX server' : 'phone and Mac on the same Wi-Fi'}</span>
-            {anywhereFeatures && (
+            <span>{!anywhere ? 'phone and computer on the same Wi-Fi' : server ? '4G or any network, through the RiddimX server' : '4G or any network, through a tunnel'}</span>
             <span className="ph-where" role="radiogroup" aria-label="Where the phone is">
               <button role="radio" aria-checked={!anywhere} className={!anywhere ? 'on' : ''} onClick={() => setAnywhere(false)}>
                 <Tag icon="wifi">WI-FI</Tag>
               </button>
-              <button role="radio" aria-checked={anywhere} className={anywhere ? 'on' : ''} onClick={() => setAnywhere(true)}>
-                <Tag icon="globe">ANYWHERE{pr.state === 'on' ? '' : pr.state === 'connecting' ? ' …' : ' ·'}</Tag>
+              <button role="radio" aria-checked={anywhere} className={anywhere ? 'on' : ''} onClick={() => {
+                  setAnywhere(true)
+                  if (!server && r.link !== 'ready') void remote.anywhere(true)
+                }}>
+                <Tag icon="globe">ANYWHERE{(server ? pr.state === 'connecting' : r.link === 'opening') ? ' …' : ''}</Tag>
               </button>
             </span>
-            )}
           </header>
-          {anywhere && anywhereFeatures ? (
-            <AnywhereBody />
+          {anywhere ? (
+            server ? <AnywhereBody /> : <TunnelBody />
           ) : url ? (
             <div className="ph-pair">
               {qr && (
@@ -92,6 +94,9 @@ export function PhonePanel() {
                   (Android).
                 </li>
                 <li>Keep the phone from auto-locking while you play.</li>
+                <li>
+                  Nothing opens? The phone may be on 4G or a guest Wi-Fi, or the network keeps devices apart: use <b>ANYWHERE</b>, above.
+                </li>
                 {byName && (
                   <li>
                     This link uses the Mac's name, so it keeps working when the router gives the Mac a new address. If
@@ -113,7 +118,7 @@ export function PhonePanel() {
               </div>
             </div>
           ) : (
-            <p className="ph-note">This Mac isn't on any network. Connect to Wi-Fi.</p>
+            <p className="ph-note">This computer isn't on any network. Connect to Wi-Fi.</p>
           )}
         </section>
       )}
@@ -131,6 +136,55 @@ export function PhonePanel() {
           </button>
         </div>
       </section>
+    </div>
+  )
+}
+
+/** The same controller from 4G or another network, through a tunnel (no account, nothing to set up). */
+function TunnelBody() {
+  const r = useStore(remote)
+  const qr = useMemo(() => (r.linkUrl ? qrPath(r.linkUrl) : null), [r.linkUrl])
+  if (r.link === 'ready' && qr)
+    return (
+      <div className="ph-pair">
+        <svg className="ph-qr" viewBox={'0 0 ' + qr.n + ' ' + qr.n} role="img" aria-label="QR code of the address from anywhere">
+          <rect width={qr.n} height={qr.n} fill="#fff" />
+          <path d={qr.d} fill="#000" />
+        </svg>
+        <ol className="ph-steps">
+          <li>Point the phone's camera at the QR code and tap the link. It works on 4G and on any Wi-Fi.</li>
+          {/ngrok/.test(r.linkUrl ?? '') && (
+            <li>
+              The first time, a page from ngrok shows up: tap <b>Visit Site</b>.
+            </li>
+          )}
+          <li>Each tap takes a little longer than on the Wi-Fi link: fine for pads and faders.</li>
+          <li>The computer needs internet. If it drops, use <b>WI-FI</b>. The phone as a MIC still needs the same Wi-Fi.</li>
+          <li>This link is new every time: scan again after you close it or turn Phone off.</li>
+          <li>Whoever has the link controls your app: don't share it. CLOSE LINK ends it.</li>
+        </ol>
+        <div className="ph-url">
+          <code>{r.linkUrl}</code>
+          <button className="ap2-btn" onClick={() => void remote.anywhere(false)} title="Phones on this link are disconnected. The Wi-Fi link stays">
+            <Tag icon="close">CLOSE LINK</Tag>
+          </button>
+        </div>
+      </div>
+    )
+  return (
+    <div className="ap2-body">
+      <span className="ap2-info">
+        {r.link === 'opening'
+          ? 'Opening the link and testing it… (the first time it can take a minute)'
+          : r.link === 'failed'
+            ? "The link didn't open: " + (r.linkError || 'no answer') + (/pause/.test(r.linkError ?? '') ? '.' : '. An antivirus, a firewall or this network may be blocking it.')
+            : 'Closed'}
+      </span>
+      {r.link !== 'opening' && (
+        <button className="ap2-btn" onClick={() => void remote.anywhere(true)}>
+          <Tag icon={r.link === 'failed' ? 'reset' : 'globe'}>{r.link === 'failed' ? 'TRY AGAIN' : 'OPEN LINK'}</Tag>
+        </button>
+      )}
     </div>
   )
 }

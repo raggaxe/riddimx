@@ -14,6 +14,7 @@ import { loadGuard } from './loadguard'
 import { library } from './library'
 import { bpmStore } from './engine/bpm'
 import { keyStore } from './engine/key'
+import { toast, toasts } from './toasts'
 import { phoneHangUp, phoneOffer } from './phoneMic'
 
 /**
@@ -30,6 +31,8 @@ const LS = 'vx_remote_on'
 class Remote extends Store<RemoteState> {
   private timer = 0
   private lastSent = ''
+  /** The last link from anywhere: another one means the phone must scan again. */
+  private linked = ''
   /** Stops listening (a code reload makes a new one). */
   dispose: () => void = () => undefined
 
@@ -43,7 +46,15 @@ class Remote extends Store<RemoteState> {
       this.lastSent = '' // a new phone gets everything at once
       this.pump()
     })
+    const off3 = desktop.onRemoteLink?.((info) => {
+      this.set({ link: info.link, linkUrl: info.linkUrl, linkError: info.linkError })
+      if (info.link !== 'ready' || !info.linkUrl) return
+      if (this.linked && this.linked !== info.linkUrl) toast.warn('The phone link changed', 'The old one stopped working. Scan the new QR code in Settings → Phone.', { key: 'phone-link' })
+      else toasts.dismissKey('phone-link')
+      this.linked = info.linkUrl
+    })
     this.dispose = () => {
+      off3?.()
       off1?.()
       off2?.()
       clearInterval(this.timer)
@@ -61,6 +72,7 @@ class Remote extends Store<RemoteState> {
   async turn(on: boolean): Promise<void> {
     if (!desktop?.remoteStart || this.state.busy) return
     this.set({ busy: true })
+    this.linked = ''
     const info = on ? await desktop.remoteStart() : await desktop.remoteStop!()
     this.set({ ...info, busy: false, error: info.error })
     try {
@@ -71,10 +83,18 @@ class Remote extends Store<RemoteState> {
     this.pump()
   }
 
+  /** ANYWHERE: the link through a tunnel, for a phone on 4G or another network. Open until closed, or Phone is off. */
+  async anywhere(on: boolean): Promise<void> {
+    if (!on) this.linked = ''
+    const info = await desktop?.remoteAnywhere?.(on)
+    if (info) this.set(info)
+  }
+
   /** New pairing code: the phones in use now need to scan the new QR code. */
   async renew(): Promise<void> {
     if (!desktop?.remoteRenew) return
     this.set({ busy: true })
+    this.linked = '' // the DJ asked for a new code: no need to be told
     const info = await desktop.remoteRenew()
     this.set({ ...info, busy: false })
   }

@@ -25,7 +25,10 @@ export interface RemoteInfo {
   on: boolean
   port: number
   clients: number
-  urls: string[] // one per address of this Mac on the network (Wi-Fi first)
+  urls: string[] // one per address of this Mac on the network (Wi-Fi first), then its name
+  link?: 'off' | 'opening' | 'ready' | 'failed' // ANYWHERE: the link through a tunnel
+  linkUrl?: string
+  linkError?: string
   error?: string
 }
 
@@ -125,12 +128,15 @@ interface DesktopBridge {
   remoteRenew?(): Promise<RemoteInfo>
   liveStart?(): Promise<import('../live').LiveInfo>
   liveStop?(): Promise<import('../live').LiveInfo>
+  liveRetry?(): Promise<import('../live').LiveInfo | null>
   liveInfo?(): Promise<import('../live').LiveInfo | null>
   liveSend?(id: number, text: string): void
   liveChunk?(id: number, bytes: Uint8Array): void
   liveKick?(id: number): void
   liveReset?(): Promise<import('../live').LiveInfo | null>
   onLive?(callback: (ev: import('../live').LiveSignal) => void): () => void
+  remoteAnywhere?(on: boolean): Promise<RemoteInfo | null>
+  onRemoteLink?(callback: (info: RemoteInfo) => void): () => void
   remoteState?(text: string): void
   remoteReply?(client: number, text: string): void
   onRemote?(callback: (msg: Record<string, unknown>, client: number) => void): () => void

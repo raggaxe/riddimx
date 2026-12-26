@@ -321,6 +321,8 @@ let retry = 500
 // From anywhere (served by the RiddimX server): phone-bridge.js gives a socket that goes through it.
 const RELAY = typeof window.RxSocket === 'function'
 if (RELAY) window.RxOffline = (why) => { off.querySelector('div').innerHTML = '<b>Connecting to RiddimX…</b>'; off.querySelector('div').append(why || 'The app must be open on the Mac, with Phone turned on in Settings.') }
+// Through a tunnel (Settings › Phone › ANYWHERE): any network will do.
+if (!RELAY && /\.(trycloudflare\.com|ngrok-free\.app|ngrok\.app|ngrok\.io)$/.test(location.hostname)) { document.getElementById('off').querySelector('div').innerHTML = '<b>Connecting to RiddimX…</b>The app must be open, with internet and Phone turned on in Settings. If this stays here, scan the QR code again: the link is new every time.' }
 function connect() {
   ws = RELAY ? new window.RxSocket(KEY) : new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws?k=' + encodeURIComponent(KEY))
   ws.onopen = () => { retry = 500; dot.classList.add('on'); off.classList.remove('show'); ws.send(JSON.stringify({ t: 'hello' })) }

@@ -474,12 +474,14 @@ app.whenReady().then(async () => {
     dataDir: app.getPath('userData'),
     onMessage: (msg, client) => !win.isDestroyed() && win.webContents.send('vx:remote', msg, client),
     onClients: (n) => !win.isDestroyed() && win.webContents.send('vx:remote-clients', n),
+    onLink: () => !win.isDestroyed() && win.webContents.send('vx:remote-link', remote.info()),
   })
   const mine = (event) => event.sender === win.webContents
   ipcMain.handle('vx:remote-start', (event) => (mine(event) ? remote.start() : null))
   ipcMain.handle('vx:remote-stop', (event) => (mine(event) ? remote.stop() : null))
   ipcMain.handle('vx:remote-info', (event) => (mine(event) ? remote.info() : null))
   ipcMain.handle('vx:remote-renew', (event) => (mine(event) ? remote.renew() : null))
+  ipcMain.handle('vx:remote-anywhere', (event, on) => (mine(event) ? remote.anywhere(on === true) : null))
   ipcMain.on('vx:remote-state', (event, text) => mine(event) && typeof text === 'string' && remote.broadcast(text))
   ipcMain.on('vx:remote-reply', (event, client, text) => mine(event) && typeof text === 'string' && remote.send(client, text))
   app.on('will-quit', () => remote.stop())
@@ -488,6 +490,7 @@ app.whenReady().then(async () => {
   const live = createLive({ onSignal: (ev) => !win.isDestroyed() && win.webContents.send('vx:live', ev) })
   ipcMain.handle('vx:live-start', (event) => (mine(event) ? live.start() : null))
   ipcMain.handle('vx:live-stop', (event) => (mine(event) ? live.stop() : null))
+  ipcMain.handle('vx:live-retry', (event) => (mine(event) ? live.retry() : null))
   ipcMain.handle('vx:live-info', (event) => (mine(event) ? live.info() : null))
   ipcMain.on('vx:live-send', (event, id, text) => mine(event) && typeof text === 'string' && live.send(id, text))
   ipcMain.on('vx:live-kick', (event, id) => mine(event) && live.kick(id))

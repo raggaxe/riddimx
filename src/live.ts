@@ -3,6 +3,7 @@ import { desktop } from './engine/ytremote'
 import { decks } from './engine/deck'
 import { mixer } from './engine/mixer'
 import { midi } from './midi'
+import { toast, toasts } from './toasts'
 import { controlMessage, snapshot } from './remote'
 import { MUSIC_PUBLISH, endRelaySet, keepRelaySet, openRelaySet, relayConfig, relayGuestToken, rememberSet, rememberedSet, type RelayConfig, type RelaySet } from './relay'
 import type { Room } from 'livekit-client'
@@ -43,6 +44,8 @@ export interface LiveInfo {
   lanIp: LiveLinks
   local: LiveLinks
   reach: 'off' | 'checking' | 'open' | 'double' | 'cgnat' | 'unknown' | 'closed'
+  link: 'off' | 'opening' | 'ready' | 'failed' // the internet link
+  tested: boolean // it answered from the internet
   nat: string
   method: string // 'UPnP' | 'NAT-PMP' | 'ngrok' | 'Cloudflare' | ''
   tunnel?: string // the ngrok / Cloudflare address, when GO LIVE opened one
@@ -56,7 +59,7 @@ export interface LiveInfo {
   error?: string
 }
 export interface LiveSignal {
-  t: 'join' | 'leave' | 'msg' | 'stream'
+  t: 'join' | 'leave' | 'msg' | 'stream' | 'link' // 'link': the internet link opened, failed or changed
   id: number
   role?: 'listen' | 'guest'
   msg?: Record<string, unknown>
@@ -139,6 +142,8 @@ class Live extends Store<LiveState> {
   private calls = new Map<number, { pc: RTCPeerConnection; role: 'listen' | 'guest'; dc?: RTCDataChannel }>()
   private timer = 0
   private lastNow = ''
+  /** The last internet link this set had: another one means the DJ must send it again. */
+  private sent = ''
   private lastSnap = ''
   /** Deck cover → picture small enough to send to listeners (blob: pictures are shrunk once). */
   private sendable = new Map<string, string | null>()
@@ -189,7 +194,8 @@ class Live extends Store<LiveState> {
       const fresh = await desktop?.liveReset?.()
       if (fresh?.on) {
         this.goOnAir(fresh)
-        if (fresh.reach !== 'open') void this.startRelay()
+        this.sent = fresh.link === 'ready' ? fresh.public.listen : ''
+        if (fresh.link === 'failed') void this.startRelay()
       }
     })
     this.dispose = () => {
@@ -211,8 +217,29 @@ class Live extends Store<LiveState> {
       return
     }
     this.goOnAir(info)
+    void this.linkChanged() // it may have an answer already
+  }
+
+  /** The internet link opened, failed or was lost: the bar follows, and the DJ is told what matters. */
+  private async linkChanged(): Promise<void> {
+    await this.refreshInfo()
+    const i = this.state.info
+    if (!this.state.on || !i) return
+    if (i.link === 'ready') {
+      if (this.sent && this.sent !== i.public.listen) toast.warn('The live link changed', 'The old one stopped working. Copy the new link and send it again.', { key: 'live-link' })
+      else toasts.dismissKey('live-link')
+      this.sent = i.public.listen
+      return
+    }
+    if (i.link !== 'failed') return
     // The internet cannot reach this Mac directly: through the DJ's own server instead.
-    if (info.reach !== 'open') await this.startRelay()
+    await this.startRelay()
+    if (this.state.on && !this.state.relay) toast.warn('No internet link', 'You are live on this network only. Click LIVE to see why and try again.', { key: 'live-link' })
+  }
+
+  /** TRY AGAIN: opens the internet link once more. The set goes on. */
+  retryLink(): void {
+    void desktop?.liveRetry?.()
   }
 
   /** Publish the master to the relay server (the app connects out, so any home network works). */
@@ -418,18 +445,19 @@ class Live extends Store<LiveState> {
     this.tap = null
     this.lastNow = ''
     this.lastSnap = ''
+    this.sent = ''
     void desktop?.liveStop?.()
     this.set({ on: false, info: null, listeners: 0, guest: null, held: null, via: 'direct', relay: null, relayState: 'off', relayError: '' })
   }
 
-  /** The best link to share: the internet one when the router opened the port, else this network's. */
+  /** 'best': the link that works from anywhere, or '' when there is none. This network's is asked for by name. */
   shareLink(which: keyof LiveLinks, where: 'best' | 'public' | 'lan' = 'best'): string {
     const i = this.state.info
     if (!i) return ''
     if (this.state.relay && where !== 'lan') return this.state.relay[which]
     if (where === 'public') return i.public[which]
     if (where === 'lan') return i.lanIp[which] || i.local[which]
-    return (i.reach === 'open' && i.public[which]) || i.lanIp[which] || i.local[which]
+    return i.reach === 'open' ? i.public[which] : ''
   }
 
   setGuestDeck(d: 'A' | 'B'): void {
@@ -453,6 +481,7 @@ class Live extends Store<LiveState> {
 
   private async signal(ev: LiveSignal): Promise<void> {
     if (!this.state.on) return
+    if (ev.t === 'link') return this.linkChanged()
     if (ev.t === 'stream') return this.streamTo(ev.id, !!ev.open)
     if (ev.t === 'join') {
       if (ev.role === 'guest' && this.state.guest?.id === -1) {

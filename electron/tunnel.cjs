@@ -9,11 +9,15 @@
  *    build of one pinned version from Cloudflare's GitHub releases, checks its SHA-256 and keeps it in
  *    the app's data folder. A cloudflared already installed (Homebrew) is used as it is.
  *
+ * A tunnel counts only once its address answers from the internet (`probe`): some networks give out an
+ * address and then block the tunnel itself. Cloudflare is then tried again over plain TCP (http2).
+ *
  * Only the calls' set-up and the listener page go through the tunnel; the sound goes straight from
  * this Mac to each listener (WebRTC).
  */
 const { spawn, execFile } = require('node:child_process')
 const crypto = require('node:crypto')
+const dns = require('node:dns')
 const fs = require('node:fs')
 const http = require('node:http')
 const https = require('node:https')
@@ -53,16 +57,107 @@ function existing(port) {
 }
 
 /**
- * Opens a tunnel to the port: ngrok when it is there and signed in, else Cloudflare. Resolves with
- * { url, error, stop, kind } ('ngrok' | 'Cloudflare'); url is '' when neither worked (error says why).
+ * A brand-new address takes a few seconds to reach every DNS server, and one that is asked too early
+ * answers "not found" for a minute or more, to everyone behind it. So nobody is given the link, and this
+ * computer's own DNS is not asked, until two public ones have known it for a moment (`spread`).
  */
-async function openTunnel(port) {
-  const ngrok = await openNgrok(port)
-  if (ngrok.url) return { ...ngrok, kind: 'ngrok' }
-  const cf = await openCloudflare(port)
-  if (cf.url) return { ...cf, kind: 'Cloudflare' }
-  return { url: '', error: cf.error || ngrok.error, stop: () => undefined, kind: '' }
+const PUBLIC_DNS = ['1.1.1.1', '8.8.8.8'].map((ip) => {
+  const r = new dns.Resolver({ timeout: 2000, tries: 1 })
+  r.setServers([ip])
+  return r
+})
+/** Its addresses, [] when that server does not know the name yet, null when the server cannot be reached. */
+const ask = (r, host) => new Promise((resolve) => r.resolve4(host, (e, ips) => resolve(!e ? ips : e.code === 'ENOTFOUND' || e.code === 'ENODATA' ? [] : null)))
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/** Waits until the name is known everywhere asked, three times in a row. False when it never was, or the set is over. */
+async function spread(host, over, ms = 25000) {
+  const until = Date.now() + ms
+  let good = 0
+  let mute = 0
+  await pause(3000)
+  while (!over() && Date.now() < until) {
+    const got = await Promise.all(PUBLIC_DNS.map((r) => ask(r, host)))
+    const heard = got.filter((x) => x)
+    // This network lets no other DNS server through: nothing to go by but time.
+    if (!heard.length && ++mute >= 3) return pause(6000).then(() => !over())
+    good = heard.length && heard.every((x) => x.length) ? good + 1 : 0
+    if (good >= 3) return true
+    await pause(1000)
+  }
+  return false
 }
+
+async function lookup(host, opts, done) {
+  let ips = null
+  for (const r of PUBLIC_DNS) if ((ips = await ask(r, host))?.length) break
+  if (!ips) return dns.lookup(host, opts, done) // no public DNS from here: this computer's own
+  if (!ips.length) return done(Object.assign(new Error('not found: ' + host), { code: 'ENOTFOUND' }))
+  if (opts.all) done(null, ips.map((address) => ({ address, family: 4 })))
+  else done(null, ips[0], 4)
+}
+
+/** One request to <url>/up: true when our own server answers it (it knows the word). */
+function answers(url, word, ms = 5000) {
+  return new Promise((resolve) => {
+    const get = url.startsWith('https:') ? https.get : http.get
+    const req = get(url + '/up', { lookup, headers: { 'User-Agent': 'RiddimX', 'ngrok-skip-browser-warning': '1' } }, (res) => {
+      let body = ''
+      res.on('data', (d) => (body = (body + d).slice(0, 200)))
+      res.on('end', () => finish(res.statusCode === 200 && body === word))
+      res.on('error', () => finish(false))
+    })
+    const timer = setTimeout(() => finish(false), ms)
+    const finish = (ok) => {
+      clearTimeout(timer)
+      req.destroy()
+      resolve(ok)
+    }
+    req.on('error', () => finish(false))
+  })
+}
+
+/** Asks until the address answers, for `ms` at most, or until the set is over. */
+async function probe(url, word, ms, over = () => false) {
+  const until = Date.now() + ms
+  while (!over()) {
+    if (await answers(url, word)) return true
+    if (Date.now() > until) return false
+    await pause(1000)
+  }
+  return false
+}
+
+/**
+ * Opens a tunnel to the port: ngrok when it is there and signed in, else Cloudflare. Resolves with
+ * { url, error, stop, kind, ended } ('ngrok' | 'Cloudflare'); url is '' when neither worked (error says
+ * why). `ended` resolves when the tunnel's program stops by itself. `word`: what our server says at /up.
+ * `ngrokLast`: Cloudflare first, for the phone: ngrok's free plan has one tunnel, which GO LIVE may need.
+ */
+async function openTunnel(port, word, over = () => false, { ngrokLast = false } = {}) {
+  const why = []
+  const tries = [
+    ['Cloudflare', () => openCloudflare(port), 20000],
+    ['Cloudflare', () => openCloudflare(port, ['--protocol', 'http2']), 20000],
+  ]
+  tries.splice(ngrokLast ? tries.length : 0, 0, ['ngrok', () => openNgrok(port), 10000])
+  let noCloudflare = false
+  for (const [kind, open, ms] of tries) {
+    if (over()) break
+    if (noCloudflare && kind === 'Cloudflare') continue
+    const t = await open()
+    if (t.url && (await spread(new URL(t.url).hostname, over)) && (await probe(t.url, word, ms, over))) return { ...t, kind }
+    t.stop()
+    if (t.error !== 'ngrok is not installed') why.push(t.url ? kind + ' gave a link, but it did not open from the internet' : t.error)
+    // Not downloaded, or no address given: another protocol changes nothing.
+    if (kind === 'Cloudflare' && !t.url) noCloudflare = true
+  }
+  return { url: '', error: [...new Set(why)].join('; '), stop: () => undefined, kind: '' }
+}
+
+/** Resolves when the program is no longer running. */
+const ended = (child) => new Promise((resolve) => (child.exitCode !== null || child.signalCode !== null ? resolve() : child.once('exit', () => resolve())))
 
 async function openNgrok(port, wait = 8000) {
   const already = await existing(port)
@@ -110,7 +205,7 @@ async function openNgrok(port, wait = 8000) {
     })
     child.on('error', (e) => finish('', String(e.message || e)))
     child.on('exit', () => finish('', 'ngrok stopped'))
-  })
+  }).then((t) => ({ ...t, ended: ended(child) }))
 }
 
 // ───────────────────────── Cloudflare quick tunnel ─────────────────────────
@@ -195,16 +290,26 @@ function fetchCloudflared() {
   return fetching
 }
 
-async function openCloudflare(port, wait = 30000) {
+/** Why cloudflared gave up, in words, from what it printed. */
+function whyStopped(log) {
+  if (/status 429|Too Many Requests/i.test(log)) return 'Cloudflare wants a pause: too many links were opened from this internet connection. Try again in a few minutes'
+  const last = log.split('\n').filter((l) => / ERR |failed|error/i.test(l)).pop()
+  return 'the Cloudflare tunnel stopped' + (last ? ' (' + last.replace(/^\S+Z (ERR|INF) /, '').trim().slice(0, 140) + ')' : '')
+}
+
+async function openCloudflare(port, extra = [], wait = 30000) {
   let bin = findCloudflared()
   if (!bin) {
     try {
       bin = await fetchCloudflared()
     } catch (e) {
+      fetching = null
       return { url: '', error: 'Cloudflare tunnel: ' + String(e.message || e), stop: () => undefined }
     }
   }
-  const child = spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + port], { stdio: ['ignore', 'pipe', 'pipe'] })
+  // With a configuration of the DJ's own in ~/.cloudflared, quick tunnels do not answer: an empty one instead.
+  const own = ['config.yml', 'config.yaml'].some((f) => fs.existsSync(path.join(os.homedir(), '.cloudflared', f)))
+  const child = spawn(bin, ['tunnel', ...(own ? ['--config', os.devNull] : []), '--no-autoupdate', ...extra, '--url', 'http://127.0.0.1:' + port], { stdio: ['ignore', 'pipe', 'pipe'] })
   const stop = () => {
     if (child.exitCode === null) child.kill()
   }
@@ -224,13 +329,13 @@ async function openCloudflare(port, wait = 30000) {
     const read = (d) => {
       log = (log + d).slice(-8000)
       const m = log.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/)
-      if (m) finish(m[0], '')
+      if (m && m[0] !== 'https://api.trycloudflare.com') finish(m[0], '')
     }
     child.stdout.on('data', read)
     child.stderr.on('data', read)
     child.on('error', (e) => finish('', String(e.message || e)))
-    child.on('exit', () => finish('', 'the Cloudflare tunnel stopped'))
-  })
+    child.on('close', () => finish('', whyStopped(log))) // 'close': after its last words
+  }).then((t) => ({ ...t, ended: ended(child) }))
 }
 
-module.exports = { openTunnel, openCloudflare }
+module.exports = { openTunnel, openCloudflare, probe }

@@ -73,8 +73,15 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   remoteStop: () => ipcRenderer.invoke('vx:remote-stop'),
   remoteInfo: () => ipcRenderer.invoke('vx:remote-info'),
   remoteRenew: () => ipcRenderer.invoke('vx:remote-renew'),
+  remoteAnywhere: (on) => ipcRenderer.invoke('vx:remote-anywhere', on),
+  onRemoteLink: (callback) => {
+    const listener = (_event, info) => callback(info)
+    ipcRenderer.on('vx:remote-link', listener)
+    return () => ipcRenderer.removeListener('vx:remote-link', listener)
+  },
   liveStart: () => ipcRenderer.invoke('vx:live-start'),
   liveStop: () => ipcRenderer.invoke('vx:live-stop'),
+  liveRetry: () => ipcRenderer.invoke('vx:live-retry'),
   liveInfo: () => ipcRenderer.invoke('vx:live-info'),
   liveSend: (id, text) => ipcRenderer.send('vx:live-send', id, text),
   liveKick: (id) => ipcRenderer.send('vx:live-kick', id),

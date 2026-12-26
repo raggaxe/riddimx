@@ -30,7 +30,7 @@ O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. 
 
 1. [x] Áudio parado dorme.
 2. [x] Página EXTENSIONS com JAM (Performance) e Downloads (Sources), fornecedor RiddimX.
-3. [x] AI Stems: os modelos (217 MB) baixados à parte. Falta publicar a release `models-1` antes da próxima versão do app.
+3. [x] AI Stems: os modelos (217 MB) baixados à parte, da release `models-1` (publicada em 26/12/2026).
 4. [x] Drops: a aba onde se fazem os drops. O banco de drops, a tecla DROP e os pads são do núcleo: o que já foi feito toca sem ela.
 5. [x] Go Live e convidado (LIVE e JOIN na barra de cima). `src/relay.ts` é do núcleo: o Phone também usa.
 6. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
