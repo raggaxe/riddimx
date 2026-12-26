@@ -115,7 +115,8 @@ export function LiveBar() {
   const i = s.info
   const relay = s.via === 'relay'
   const open = i?.reach === 'open' || relay
-  const where = relay ? 'Works from anywhere, via RiddimX server' : open ? 'Works from anywhere on the internet' : 'This network only (click LIVE for why)'
+  const opening = !open && (i?.link === 'opening' || s.relayState === 'connecting')
+  const where = relay ? 'Works from anywhere, via RiddimX server' : open ? 'Works from anywhere on the internet' : opening ? 'The internet link is opening' : 'No internet link (click LIVE for why)'
   return (
     <div className="lv-bar">
       <button
@@ -125,9 +126,15 @@ export function LiveBar() {
         title={(s.held ? s.held + '. ' : '') + (s.congested ? 'Upload full: lower quality, new listeners wait. ' : '') + s.listeners + ' listening · ' + where}
       >
         <i aria-hidden="true" />
-        {s.held ? 'HELD' : s.congested ? 'FULL' : relay ? <>LIVE<span className="lv-via"> · SERVER</span></> : s.relayState === 'connecting' ? 'LIVE · …' : open ? 'LIVE' : 'LIVE · LAN'} {s.listeners}
+        {s.held ? 'HELD' : s.congested ? 'FULL' : relay ? <>LIVE<span className="lv-via"> · SERVER</span></> : opening ? 'LIVE · …' : open ? 'LIVE' : 'LIVE · LAN'} {s.listeners}
       </button>
-      <CopyButton label="COPY LINK" text={live.shareLink('listen')} title={'Listen link · ' + where} />
+      {open || opening ? (
+        <CopyButton label={opening ? 'OPENING…' : 'COPY LINK'} text={live.shareLink('listen')} title={'Listen link · ' + where} />
+      ) : (
+        <button className="lv-btn lv-short" aria-label="Try the internet link again" onClick={() => live.retryLink()} title="TRY AGAIN: the internet link did not open. The set goes on">
+          <Tag icon="reset">TRY AGAIN</Tag>
+        </button>
+      )}
       {s.guest ? (
         <button
           className={'lv-btn' + (s.guest.connected ? ' on' : '')}
@@ -157,10 +164,10 @@ function ReachPanel() {
   const i = s.info!
   const port = i.port
   const text: Record<string, string> = {
-    checking: 'Opening the internet link… (the first time it can take half a minute)',
+    checking: 'Opening the internet link and testing it… (it can take a minute)',
     open: i.tunnel
       ? 'Internet link through ' + i.method + ': nothing to set up on the router. Works from anywhere.'
-      : 'The router opened port ' + port + ' (' + i.method + '). The internet link works from anywhere.',
+      : 'The router opened port ' + port + ' (' + i.method + '). ' + (i.tested ? 'The internet link works from anywhere.' : 'The link could not be tested from here: try it on a phone on 4G first.'),
     double:
       'Port ' + port + ' is open on this router (' + i.router + '), but there is another router in front of it (usually the internet provider\'s modem). ' +
       'To use the internet link, on that modem forward TCP port ' + port + ' to this router, or set this router to bridge / access-point mode.',
@@ -179,11 +186,17 @@ function ReachPanel() {
         <p className="lv-ok">Via RiddimX server: this network cannot be reached directly, so the set goes out through your server. Works from anywhere, and listeners do not use your upload.</p>
       ) : (
         <p className={i.reach === 'open' ? 'lv-ok' : 'lv-warn'}>
+          {i.link === 'failed' && i.tunnelError && 'The internet link did not open: ' + i.tunnelError + (/pause/.test(i.tunnelError) ? '. ' : '. An antivirus, a firewall or this network may be blocking it: try again, or try another network (a phone\'s 4G). ')}
           {text[i.reach] ?? ''}
           {i.reach !== 'open' && s.relayState === 'connecting' && ' Connecting to RiddimX server…'}
           {i.reach !== 'open' && s.relayState === 'error' && ' RiddimX server failed: ' + s.relayError}
           {i.reach !== 'open' && s.relayState === 'none' && (relayEditable ? ' No RiddimX server is set up in this app (below).' : ' This network only.')}
         </p>
+      )}
+      {i.link === 'failed' && !s.relay && (
+        <button className="lv-btn" onClick={() => live.retryLink()} title="Opens the internet link once more. The set goes on">
+          <Tag icon="reset">TRY AGAIN</Tag>
+        </button>
       )}
       {s.relay && (
         <div className="lv-link">
@@ -192,9 +205,9 @@ function ReachPanel() {
           <CopyButton label="COPY" text={s.relay.listen} title="Works anywhere, through RiddimX server" />
         </div>
       )}
-      {!s.relay && i.public.listen && (
+      {!s.relay && i.link !== 'opening' && i.reach !== 'cgnat' && i.public.listen && (
         <div className="lv-link">
-          <span>INTERNET</span>
+          <span>{i.reach === 'open' ? 'INTERNET' : 'ONCE FORWARDED'}</span>
           <code>{i.public.listen}</code>
           <CopyButton label="COPY" text={i.public.listen} title={i.reach === 'open' ? 'Works anywhere' : 'Works once the port is reachable (see above)'} />
         </div>

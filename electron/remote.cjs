@@ -6,6 +6,9 @@
  * Only a phone that opened the page with the pairing code (in the QR code) gets in: the code is a random
  * secret kept in the app's data folder, so the phone's bookmark keeps working; "Trocar código" makes a new one.
  *
+ * The phone on another network (4G, a Wi-Fi that keeps its devices apart): ANYWHERE in Settings › Phone opens
+ * a tunnel (Cloudflare, else ngrok) to this server (tunnel.cjs), only when the DJ asks for it and until Phone is turned off.
+ *
  * No dependency: the WebSocket protocol (RFC 6455) is handled here, text frames only.
  */
 const crypto = require('node:crypto')
@@ -14,6 +17,7 @@ const http = require('node:http')
 const https = require('node:https')
 const os = require('node:os')
 const path = require('node:path')
+const { openTunnel } = require('./tunnel.cjs')
 
 const PORT = 7373
 /** The same page over HTTPS: a phone's browser only lets a secure page use its microphone. */
@@ -29,8 +33,8 @@ function addresses() {
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list || []) {
       if (a.family !== 'IPv4' || a.internal || a.address.startsWith('169.254.')) continue
-      // en0/en1 (Wi-Fi, Ethernet) before bridges, VPNs and virtual machines.
-      const rank = /^en\d/.test(name) ? 0 : /^(bridge|utun|vmnet|vboxnet|docker)/.test(name) ? 2 : 1
+      // Wi-Fi and Ethernet (en0, or "Wi-Fi" on Windows) before bridges, VPNs and virtual machines.
+      const rank = /^(bridge|utun|vmnet|vboxnet|docker|vethernet|virtualbox|vmware|tailscale|zerotier|hamachi|radmin)/i.test(name) ? 2 : /^(en\d|wi-?fi|ethernet)/i.test(name) ? 0 : 1
       out.push({ address: a.address, rank })
     }
   }
@@ -153,9 +157,9 @@ function frame(text, opcode = 1) {
 }
 
 /**
- * @param {{ dataDir: string, onMessage(msg: object, client: number): void, onClients(n: number): void }} opts
+ * @param {{ dataDir: string, onMessage(msg: object, client: number): void, onClients(n: number): void, onLink?(): void, tunnel?: typeof openTunnel }} opts
  */
-function createRemote({ dataDir, onMessage, onClients }) {
+function createRemote({ dataDir, onMessage, onClients, onLink = () => undefined, tunnel: open = openTunnel }) {
   const keyFile = path.join(dataDir, 'remote.json')
   let code = null
   let server = null
@@ -165,6 +169,10 @@ function createRemote({ dataDir, onMessage, onClients }) {
   const clients = new Map() // id → { socket, alive }
   let nextId = 1
   let pinger = null
+  let link = 'off' // the link from anywhere: 'opening', 'ready' or 'failed'
+  let tunnel = null
+  let turn = 0 // goes up when the link is closed or opened: an answer that comes for an older one is dropped
+  const word = crypto.randomBytes(12).toString('hex') // what /up answers, so the test knows it is this app
 
   function loadCode() {
     try {
@@ -193,10 +201,39 @@ function createRemote({ dataDir, onMessage, onClients }) {
       on: !!server,
       port,
       clients: clients.size,
-      // The name first (it survives a new IP address), then each address (for phones that cannot look up .local names).
-      urls: server && ips.length ? [localName(), ...ips].filter(Boolean).map((h) => 'http://' + h + ':' + port + '/?k=' + code) : [],
+      // The addresses first (every phone opens them), then the name: it survives a new IP address, but
+      // many Android phones, and a PC's name on some networks, are not found by it.
+      urls: server && ips.length ? [...ips, localName()].filter(Boolean).map((h) => 'http://' + h + ':' + port + '/?k=' + code) : [],
       securePort,
+      link,
+      linkUrl: link === 'ready' ? tunnel.url + '/?k=' + code : '',
+      linkError: link === 'failed' ? tunnel.error : '',
     }
+  }
+
+  /** ANYWHERE: the same page and code through a tunnel. One whose program stops is opened again, with a new address. */
+  async function openLink() {
+    if (!server) return
+    tunnel?.stop()
+    const mine = ++turn
+    const over = () => turn !== mine
+    link = 'opening'
+    onLink()
+    const t = await open(port, word, over, { ngrokLast: true }).catch((e) => ({ url: '', error: String(e.message || e), stop: () => undefined }))
+    if (over()) return t.stop()
+    tunnel = t
+    link = t.url ? 'ready' : 'failed'
+    onLink()
+    void t.ended?.then(() => {
+      if (!over() && t.url) void openLink()
+    })
+  }
+
+  function closeLink() {
+    turn++
+    tunnel?.stop()
+    tunnel = null
+    link = 'off'
   }
 
   function drop(id) {
@@ -264,6 +301,10 @@ function createRemote({ dataDir, onMessage, onClients }) {
   /** The page, its little info endpoint, and nothing else; every request carries the pairing code. */
   function serve(req, res) {
     const url = new URL(req.url || '/', 'http://x')
+    if (url.pathname === '/up') {
+      res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' })
+      return res.end(word)
+    }
     if (!same(url.searchParams.get('k'), code) || (url.pathname !== '/' && url.pathname !== '/info')) {
       res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' })
       return res.end('RiddimX: open it from the QR code in Settings › Phone.')
@@ -341,6 +382,7 @@ function createRemote({ dataDir, onMessage, onClients }) {
   }
 
   function stop() {
+    closeLink()
     clearInterval(pinger)
     for (const id of [...clients.keys()]) drop(id)
     for (const srv of [server, secure]) {
@@ -358,12 +400,22 @@ function createRemote({ dataDir, onMessage, onClients }) {
     start,
     stop,
     info,
+    /** ANYWHERE on (or tried again) and off. */
+    anywhere(on) {
+      if (!on) closeLink()
+      else if (link === 'off' || link === 'failed') void openLink()
+      return info()
+    },
     /** A new pairing code: phones connected now are disconnected and need the new QR code. */
     async renew() {
       const was = !!server
+      const linked = link !== 'off'
       stop()
       renewCode()
-      return was ? start() : info()
+      if (!was) return info()
+      await start()
+      if (linked) void openLink()
+      return info()
     },
     /** Text to every phone (the decks' state, a few times a second). */
     broadcast(text) {

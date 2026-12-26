@@ -35510,7 +35510,7 @@ body {
 }
 
 /* LIGHT skin (beta): the dark app turned to daylight in one step, hues kept (invert, then the hue turned
-   back), so deck A stays red, deck B blue and each function keeps its colour. Pictures are turned back.
+   back), so deck A stays red, deck B blue and each function keeps its colour. Pictures (and the QR code: many cameras can't read one turned) are turned back.
    A light skin drawn colour by colour comes as the panels move to the tokens. */
 html[data-theme='light'] {
   background: #f1ede4;
@@ -35519,7 +35519,7 @@ html[data-theme='light'] .app {
   background-color: #0e0d0a; /* turned with the rest: no black gaps between the panels */
   filter: invert(1) hue-rotate(180deg) sepia(0.16) brightness(0.97); /* warm cream, not cold white */
 }
-html[data-theme='light'] .app :is(img, video, .sx-swatch) {
+html[data-theme='light'] .app :is(img, video, .sx-swatch, .ph-qr) {
   filter: invert(1) hue-rotate(180deg);
 }
 
