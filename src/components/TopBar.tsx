@@ -14,7 +14,7 @@ import { useStore } from '../store'
 import { ClockAndSet, SetWidget } from './SetTimer'
 import { NotesButton } from './NotesPanel'
 import { panic } from '../panic'
-import { LiveBar } from './LiveBar'
+import { extensions } from '../extensions'
 import { mic } from '../engine/mic'
 import { Tag } from './icons'
 import { SKINS } from '../skins'
@@ -69,7 +69,8 @@ function MasterMeter() {
         const target = peak > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(peak) + 48) / 48)) : 0
         level[i] = target > level[i] ? target : level[i] * 0.93
         const bar = bars.current[i]
-        if (bar) bar.style.transform = `scaleX(${level[i]})`
+        const to = `scaleX(${Math.round(level[i] * 500) / 500})`
+        if (bar && bar.style.transform !== to) bar.style.transform = to
       })
       box.current?.classList.toggle('clip', now < hotUntil)
     }
@@ -180,6 +181,7 @@ function MicButton() {
  * with in the middle; clock with the set countdown, notes, SIMPLE / PRO and Settings on the right.
  */
 export function TopBar() {
+  useStore(extensions) // LIVE comes with Go Live
   const mix = useStore(mixer)
   const bpm = useStore(bpmStore)
   const lib = useStore(library)
@@ -247,7 +249,9 @@ export function TopBar() {
           <Tag icon="panic">{pan.busy ? 'WAIT…' : 'PANIC'}</Tag>
         </button>
         <MicButton />
-        <LiveBar />
+        {extensions.parts('topbar').map(({ id, Part }) => (
+          <Part key={id} />
+        ))}
         <HotSource />
         <MasterMeter />
         </div>
@@ -255,7 +259,7 @@ export function TopBar() {
       {set.beatCounter && <BeatCounter />}
       {/* The right half: the busy line takes what is left beside the bar counter, which stays centred. */}
       <div className="tb-end">
-        <div className="tb-status" aria-live="polite">
+        <div className="tb-status" aria-live="polite" title={busy.join(' · ') || undefined}>
           {busy.map((text) => (
             <span key={text} className="tb-busy">
               <i aria-hidden="true" />

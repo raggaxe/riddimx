@@ -2,8 +2,11 @@ import { Store, clamp } from './store'
 import { desktop } from './engine/ytremote'
 import { skinOf } from './skins'
 
-/** When the deck SYNC follows gets a new track while the other plays: ask, keep the tempo, or follow the new one. */
+/** A new track for the deck that the one on air follows with SYNC: ask first, keep the tempo, or change to the new one. */
 export type SyncNewTrack = 'ask' | 'keep' | 'follow'
+
+/** A new track over one that is playing: ask first, refuse, or just load. */
+export type LoadPlaying = 'ask' | 'block' | 'allow'
 
 /** The DJ's own preferences: size of the interface, deck colours, and a few behaviours. Kept between sessions. */
 export interface Settings {
@@ -14,6 +17,14 @@ export interface Settings {
   jogInertia: boolean // the on-screen platter keeps turning when thrown
   beatCounter: boolean // the four boxes per deck at the top
   syncNewTrack: SyncNewTrack
+  loadPlaying: LoadPlaying
+  // What goes back to normal when a new track replaces another on a deck (false: it stays as it was)
+  cleanStems: boolean
+  cleanFx: boolean
+  cleanSends: boolean
+  cleanEq: boolean
+  cleanGain: boolean
+  cleanTempo: boolean
   skin: string // the app's look (see skins.ts)
 }
 
@@ -25,6 +36,13 @@ export const DEFAULT_SETTINGS: Settings = {
   jogInertia: true,
   beatCounter: true,
   syncNewTrack: 'ask',
+  loadPlaying: 'ask',
+  cleanStems: true,
+  cleanFx: true,
+  cleanSends: true,
+  cleanEq: true,
+  cleanGain: true,
+  cleanTempo: true,
   skin: 'dark',
 }
 
@@ -42,6 +60,7 @@ function saved(): Settings {
     if (!/^#[0-9a-f]{6}$/i.test(s.colorA)) s.colorA = DEFAULT_SETTINGS.colorA
     if (!/^#[0-9a-f]{6}$/i.test(s.colorB)) s.colorB = DEFAULT_SETTINGS.colorB
     if (s.syncNewTrack !== 'keep' && s.syncNewTrack !== 'follow') s.syncNewTrack = DEFAULT_SETTINGS.syncNewTrack
+    if (s.loadPlaying !== 'block' && s.loadPlaying !== 'allow') s.loadPlaying = DEFAULT_SETTINGS.loadPlaying
     if (!skinOf(s.skin)?.ready) s.skin = DEFAULT_SETTINGS.skin
     return s
   } catch {

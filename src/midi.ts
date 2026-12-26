@@ -1,6 +1,7 @@
 import { Store } from './store'
 import { mixer } from './engine/mixer'
-import { decks, type Deck } from './engine/deck'
+import { decks, knob, type Deck } from './engine/deck'
+import { loadGuard } from './loadguard'
 import { STEMS } from './engine/stems'
 import { PADS, PLAY_MODES, sampler } from './engine/sampler'
 import { dubBox } from './engine/dubbox'
@@ -14,7 +15,7 @@ import { isolator } from './engine/isolator'
 import { mic, VOICE_PRESETS } from './engine/mic'
 import { ui } from './ui'
 import { panic } from './panic'
-import { instrument } from './engine/instrument'
+import { hooks } from './extensions'
 
 /**
  * button: fires on press · hold: 1 on press, 0 on release · fader: 0..1 ·
@@ -1010,7 +1011,7 @@ class Midi extends Store<MidiState> {
     })
     this.set({ inputs: names })
     // The instrument keyboard unplugged with keys down: nothing keeps sounding.
-    if (instrument.sink.device && !names.includes(instrument.sink.device)) instrument.sink.allOff?.()
+    if (hooks.sink?.device && !names.includes(hooks.sink.device)) hooks.sink.allOff?.()
     const isKnown = (name: string | null) => presets.some((p) => !p.device && p.match?.test(name ?? '')) // lights only on the main controller
     this.outputs = []
     this.access.outputs.forEach((o) => {
@@ -1119,7 +1120,7 @@ class Midi extends Store<MidiState> {
     if (down && (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typing(e.target))) return
     const learning = this.state.learning
     // Ajustes open: keys are for it (and for learning), not for playing.
-    if (!learning && ui.get().settings) return
+    if (!learning && (ui.get().settings || loadGuard.get().ask)) return
     if (learning && down) {
       e.preventDefault()
       if (code === 'Escape') return this.learn(null)
@@ -1331,8 +1332,8 @@ class Midi extends Store<MidiState> {
     // kept to its own mappings only, so its channel 1 never collides with another controller's.
     // The device picked on JAM · INSTRUMENT plays the instruments: its notes, sustain and wheels go there
     // and trigger no mapped action (its program buttons still do).
-    const sink = instrument.sink
-    if (!this.state.learning && sink.device && sink.device === device && type !== 0xc0) {
+    const sink = hooks.sink
+    if (!this.state.learning && sink?.device && sink.device === device && type !== 0xc0) {
       sink.message?.(type, channel, d1, d2, e.timeStamp)
       return
     }
@@ -1423,3 +1424,5 @@ class Midi extends Store<MidiState> {
 }
 
 export const midi = new Midi()
+
+knob.held = (action) => midi.get().inputs.length > 0 && midi.keysFor(action).some((k) => !k.startsWith('kb:'))

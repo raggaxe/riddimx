@@ -5,7 +5,10 @@ import { ENTRY_DRAG, RIDDIMS_ON, library, type Entry } from '../library'
 import { useStore } from '../store'
 import { FEATURES } from '../ui'
 import { BrowseGrid, GroupHeader, artistsOf, albumKeyOf, inGroup, type BrowseMode, type Group } from './LibraryBrowse'
-import { browse, takeBrowse } from '../browse'
+import { browse, listAsked, takeBrowse } from '../browse'
+import { downloads } from '../downloads'
+import { serverLib } from '../serverlib'
+import { ServerPage } from './ServerPage'
 import { bpmStore } from '../engine/bpm'
 import { camelot, harmonic, keyStore } from '../engine/key'
 import { parseYouTubeId } from '../engine/youtube'
@@ -15,14 +18,14 @@ import { processingOf } from '../processing'
 import { ProcessDot } from './ProcessDot'
 import { RowMenu } from './RowMenu'
 import { ExportStemsPanel } from './ExportStemsPanel'
-import { Tag, type IconName } from './icons'
+import { Icon, Tag, type IconName } from './icons'
 
 const KIND_LABEL = { local: 'File', youtube: 'YouTube', spotify: 'Spotify' }
 const KIND_MARK = { local: 'F', youtube: 'YT', spotify: 'SP' }
 // From YouTube: a YouTube link, or a file downloaded from it (MeTube names it "Title [videoId].m4a").
 const fromYouTube = (e: Entry): boolean => e.kind === 'youtube' || (e.kind === 'local' && /\[[\w-]{11}\]\.\w+$/.test(e.path ?? ''))
 
-type Smart = 'match' | 'tempo' | 'key' | 'fresh' | 'played'
+type Smart = 'match' | 'tempo' | 'key' | 'fresh' | 'played' | 'latest'
 const SMART: { id: Smart; icon: IconName; label: string; hint: string }[] = [
   {
     id: 'match',
@@ -33,6 +36,7 @@ const SMART: { id: Smart; icon: IconName; label: string; hint: string }[] = [
   { id: 'tempo', icon: 'metronome', label: 'Tempo', hint: 'Tempo within 6% of the deck on air (or half / double)' },
   { id: 'key', icon: 'key', label: 'Key', hint: 'Key that mixes with the deck on air (Camelot wheel)' },
   { id: 'fresh', icon: 'spark', label: 'Fresh', hint: 'Not played yet in this set' },
+  { id: 'latest', icon: 'clock', label: 'Latest', hint: 'Newest first: files added here and tracks that arrived on your server' },
   { id: 'played', icon: 'check', label: 'Played', hint: 'Already played on a deck in this set (✓), in the order they played' },
 ]
 
@@ -51,6 +55,16 @@ function savedSort(): Sort {
   }
 }
 
+/** Rows drawn at a time (the ones in view and some around them). */
+const ROWS = 70
+const SERVER_SAYS = {
+  idle: 'Have the music of your own server in this library',
+  loading: 'Looking at your server…',
+  ready: 'Your server is connected: its music is in the library',
+  old: 'Your server needs the RiddimX part',
+  away: "Your server can't be reached: only what is on this computer plays",
+}
+const gigabytes = (b: number) => (b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB')
 const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 const hours = (s: number) => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min' : Math.round(s / 60) + ' min')
 
@@ -133,7 +147,12 @@ export function LibraryPanel() {
   const bpm = useStore(bpmStore)
   const a = useStore(deckA)
   const b = useStore(deckB)
-  const [list, setList] = useState<string | null>(null) // null = every track
+  const [list, setList] = useState<string | null>(listAsked) // null = every track
+  const [serverOpen, setServerOpen] = useState(false)
+  const server = useStore(serverLib)
+  useStore(downloads) // tracks on their way from the server
+  const coming = serverLib.coming()
+  const waiting = useMemo(() => new Set(server.waiting), [server.waiting])
   const [onlyYouTube, setOnlyYouTube] = useState(false)
   // Right-click on a track: its menu (EXPORT STEMS…), and the export panel it opens.
   const [rowMenu, setRowMenu] = useState<{ at: DOMRect; anchor: HTMLElement; entry: Entry } | null>(null)
@@ -184,6 +203,7 @@ export function LibraryPanel() {
     if (smart) {
       const now = new Set(Object.values(onDeck))
       if (smart === 'played') rows = played.map((id) => rows.find((e) => e.id === id)).filter((e): e is Entry => !!e)
+      else if (smart === 'latest') rows = rows.filter((e) => e.at).sort((x, y) => y.at! - x.at!).slice(0, 200)
       else if (smart === 'fresh') rows = rows.filter((e) => !played.includes(e.id))
       else {
         rows = rows.filter((e) => !now.has(e.id))
@@ -235,10 +255,40 @@ export function LibraryPanel() {
   const albumCount = useMemo(() => new Set(entries.map(albumKeyOf).filter(Boolean)).size, [entries])
   const total = shown.reduce((sum, e) => sum + (e.duration ?? 0), 0)
   // Tracks still waiting for their AI stems, or having them split right now.
-  const splitting = entries.filter((e) => {
-    const stems = processingOf(e)?.stems
-    return stems === 'queued' || stems === 'processing'
-  }).length
+  const lib = library.get()
+  const splitting = useMemo(
+    () =>
+      lib.entries.filter((e) => {
+        const stems = processingOf(e)?.stems
+        return stems === 'queued' || stems === 'processing'
+      }).length,
+    [lib],
+  )
+  const inList = useMemo(() => {
+    const n = new Map<string, number>()
+    for (const e of entries) if (e.list) n.set(e.list, (n.get(e.list) ?? 0) + 1)
+    return n
+  }, [entries])
+  const away = useMemo(() => (list === null ? [] : entries.filter((e) => e.list === list && library.remote(e))), [entries, list, missing])
+
+  // Only the rows in view are drawn: with a thousand tracks, moving a fader must not redraw them all.
+  const box = useRef<HTMLDivElement>(null)
+  const [first, setFirst] = useState(0)
+  const [rowH, setRowH] = useState(20)
+  const look = () => {
+    const el = box.current
+    if (el) setFirst(Math.max(0, Math.floor(el.scrollTop / rowH / 10) * 10 - 10))
+  }
+  const from = Math.min(first, Math.max(0, shown.length - ROWS))
+  const rows = shown.slice(from, from + ROWS)
+  useEffect(() => {
+    const h = body.current?.querySelector<HTMLElement>('tr:not(.gap)')?.getBoundingClientRect().height
+    if (h && Math.abs(h - rowH) > 0.1) setRowH(h)
+  })
+  useEffect(() => {
+    box.current?.scrollTo({ top: 0 })
+    setFirst(0)
+  }, [list, smart, group, onlyYouTube, query, riddimView])
 
   const sortBy = (by: Column) => {
     // Click: ascending, again: descending, a third time: back to the order added.
@@ -291,7 +341,14 @@ export function LibraryPanel() {
 
   // Keep the selected row in view as the arrows move it.
   useEffect(() => {
-    body.current?.querySelector('tr.sel')?.scrollIntoView({ block: 'nearest' })
+    const el = box.current
+    const i = shown.findIndex((e) => e.id === selected)
+    if (!el || i < 0 || !body.current) return
+    const head = body.current.offsetTop
+    const y = head + i * rowH
+    if (y - head < el.scrollTop) el.scrollTop = y - head
+    else if (y + rowH > el.scrollTop + el.clientHeight) el.scrollTop = y + rowH - el.clientHeight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected])
 
   const move = (step: number) => {
@@ -351,7 +408,9 @@ export function LibraryPanel() {
       {entries.length > 0 && (
         <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
           {plus}
-          Add Music
+          <span>
+            Add<span className="lib-wide"> Music</span>
+          </span>
         </button>
       )}
       <label className="lib-search">
@@ -428,13 +487,13 @@ export function LibraryPanel() {
       >
         <Tag icon="spark">Suggest</Tag>
       </button>
-      <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : undefined}>
+      <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : total > 0 ? 'Total duration ' + hours(total) : undefined}>
         <span className="lib-stat">
           {note}
           {shown.length} {shown.length === 1 ? 'track' : 'tracks'}
         </span>
         {total > 0 && (
-          <span className="lib-stat" aria-label={'Total duration ' + hours(total)}>
+          <span className="lib-stat lib-wide" aria-label={'Total duration ' + hours(total)}>
             {time}
             {hours(total)}
           </span>
@@ -481,9 +540,9 @@ export function LibraryPanel() {
       )}
 
       <div className="lib-body">
-        <nav className="lib-lists" aria-label="Lists">
+        <nav className="lib-lists" aria-label="Lists" onClickCapture={(e) => !(e.target as HTMLElement).closest('.lib-server') && setServerOpen(false)}>
           <button
-            className={'lib-list' + (list === null && !riddim && !view && !onlyYouTube ? ' active' : '')}
+            className={'lib-list' + (list === null && !riddim && !view && !onlyYouTube && !serverOpen ? ' active' : '')}
             onClick={() => {
               setList(null)
               setOnlyYouTube(false)
@@ -527,6 +586,12 @@ export function LibraryPanel() {
           >
             YouTube <i>{youTubeCount}</i>
           </button>
+          {serverLib.available && (
+            <button className={'lib-list browse lib-server' + (serverOpen ? ' active' : '')} aria-pressed={serverOpen} onClick={() => setServerOpen(!serverOpen)} title={SERVER_SAYS[server.status]}>
+              <Tag icon="globe">{server.status === 'idle' ? 'Connect server…' : 'Server'}</Tag>
+              {server.status !== 'idle' && <i>{server.status === 'ready' ? 'ON' : server.status === 'loading' ? '…' : 'OFF'}</i>}
+            </button>
+          )}
           <h6 className="lib-smart-head" title={live ? 'Compared with deck ' + (live === a ? 'A' : 'B') : 'Get a track playing'}>
             Smart{live ? ' · deck ' + (live === a ? 'A' : 'B') : ''}
           </h6>
@@ -561,7 +626,7 @@ export function LibraryPanel() {
           {lists.map((name) => (
             <div
               key={name}
-              className={'lib-list' + (list === name && !riddim ? ' active' : '')}
+              className={'lib-list' + (list === name && !riddim && !serverOpen ? ' active' : '')}
               onDragOver={(e) => e.dataTransfer.types.includes(ENTRY_DRAG) && e.preventDefault()}
               onDrop={(e) => {
                 const id = e.dataTransfer.getData(ENTRY_DRAG)
@@ -578,7 +643,7 @@ export function LibraryPanel() {
                   library.showRiddim(null)
                 }}
               >
-                {name} <i>{entries.filter((e) => e.list === name).length}</i>
+                {name} <i>{inList.get(name) ?? 0}</i>
               </button>
               <button
                 className="lib-list-del"
@@ -649,6 +714,8 @@ export function LibraryPanel() {
 
         <div
           className="lib-tracks"
+          ref={box}
+          onScroll={look}
           tabIndex={0}
           onKeyDown={onKeys}
           aria-label="Tracks. Arrows: pick; Enter: load; ← deck A; → deck B"
@@ -687,7 +754,33 @@ export function LibraryPanel() {
               </button>
             </div>
           )}
-          {entries.length === 0 ? (
+          {!serverOpen && !riddim && (away.length > 0 || (server.waiting.length > 0 && list !== null)) && (
+            <div className="srv-head">
+              <span>
+                {away.length} of {inList.get(list!)} only on your server: each one comes over when you load it
+              </span>
+              <i />
+              {server.waiting.length > 0 ? (
+                <button className="dl-key" onClick={() => serverLib.stop()} title="The ones on their way finish; the others stay on the server">
+                  <Tag icon="close">{'STOP · ' + (server.waiting.length + coming.size) + ' LEFT'}</Tag>
+                </button>
+              ) : (
+                <button
+                  className="dl-key"
+                  onClick={() =>
+                    window.confirm('Bring ' + away.length + ' tracks (' + gigabytes(serverLib.sizeOf(away)) + ') to this computer?\n\nThey then play with no server. Each one also gets its stems: from the server when they are ready there, else made here.') &&
+                    serverLib.bring(away)
+                  }
+                  title="To play this list with no server"
+                >
+                  <Tag icon="download">{'GET ALL · ' + away.length}</Tag>
+                </button>
+              )}
+            </div>
+          )}
+          {serverOpen ? (
+            <ServerPage onClose={() => setServerOpen(false)} />
+          ) : entries.length === 0 ? (
             <div className="lib-start">
               <svg viewBox="0 0 48 48" aria-hidden="true">
                 <path d="M24 6v24M14 21l10 10 10-10M7 32v8h34v-8" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -711,7 +804,7 @@ export function LibraryPanel() {
             />
           ) : shown.length === 0 && !group ? (
             <p className="empty">
-              {words.length ? 'Nothing found for "' + query.trim() + '".' : "Empty list. Drag tracks onto the list's name, on the left."}
+              {words.length ? 'Nothing found for "' + query.trim() + '".' : smart ? 'No track fits ' + SMART.find((m) => m.id === smart)!.label + ' here now.' : "Empty list. Drag tracks onto the list's name, on the left."}
             </p>
           ) : (
             <table>
@@ -730,12 +823,19 @@ export function LibraryPanel() {
                 </tr>
               </thead>
               <tbody ref={body}>
-                {shown.map((entry) => {
+                {from > 0 && (
+                  <tr className="gap" aria-hidden="true">
+                    <td style={{ height: from * rowH }} />
+                  </tr>
+                )}
+                {rows.map((entry) => {
                   const stale = !library.reachable(entry)
                   const broken = library.unreadable(entry)
                   const work = processingOf(entry)
                   const ref = entry.kind === 'local' ? null : entry.kind + ':' + entry.ref
                   const measuring = analyzing === entry.id
+                  const remote = library.remote(entry)
+                  const pct = entry.srv ? coming.get(entry.srv) : undefined
                   const t = tempoOf(entry)
                   let tempo = t ? t.toFixed(1) : measuring ? '…' : '—'
                   if (!t && ref && (bpm.looking.includes(ref) || bpm.current === ref)) tempo = '…'
@@ -768,6 +868,10 @@ export function LibraryPanel() {
                       title={
                         library.isMissing(entry)
                           ? 'Missing: the file is no longer at ' + entry.path + '. Use Relink (library bar) to find it.'
+                          : remote
+                          ? stale
+                            ? "On your server, which can't be reached now"
+                            : 'On your server: comes over when you load it'
                           : stale
                           ? 'File with no known location: add it again'
                           : broken
@@ -865,9 +969,19 @@ export function LibraryPanel() {
                         </td>
                       )}
                       <td className="c-kind">
-                        <em className={'kind ' + entry.kind} title={KIND_LABEL[entry.kind]}>
-                          {KIND_MARK[entry.kind]}
-                        </em>
+                        {pct !== undefined || (remote && waiting.has(entry.srv!)) ? (
+                          <em className="kind" role="status">
+                            {pct === undefined ? '…' : Math.round(pct * 100) + '%'}
+                          </em>
+                        ) : remote ? (
+                          <em className="kind" title="On your server" aria-label="On your server">
+                            <Icon name="globe" size={11} />
+                          </em>
+                        ) : (
+                          <em className={'kind ' + entry.kind} title={KIND_LABEL[entry.kind]}>
+                            {KIND_MARK[entry.kind]}
+                          </em>
+                        )}
                       </td>
                       <td className="c-act">
                         <button
@@ -902,6 +1016,11 @@ export function LibraryPanel() {
                     </tr>
                   )
                 })}
+                {from + rows.length < shown.length && (
+                  <tr className="gap" aria-hidden="true">
+                    <td style={{ height: (shown.length - from - rows.length) * rowH }} />
+                  </tr>
+                )}
               </tbody>
             </table>
           )}
@@ -911,10 +1030,11 @@ export function LibraryPanel() {
         <RowMenu
           anchor={rowMenu.at}
           items={[
+            ...(library.remote(rowMenu.entry) ? [{ label: 'BRING TO THIS COMPUTER', disabled: !library.reachable(rowMenu.entry), hint: 'To play it with no server', run: () => serverLib.bring([rowMenu.entry]) }] : []),
             {
               label: 'EXPORT STEMS…',
-              disabled: rowMenu.entry.kind !== 'local',
-              hint: rowMenu.entry.kind === 'local' ? 'Save this track without the stems you mute, or each stem as its own file (WAV)' : 'Only files have stems (not YouTube or Spotify)',
+              disabled: rowMenu.entry.kind !== 'local' || library.remote(rowMenu.entry),
+              hint: library.remote(rowMenu.entry) ? 'Bring it to this computer first' : rowMenu.entry.kind === 'local' ? 'Save this track without the stems you mute, or each stem as its own file (WAV)' : 'Only files have stems (not YouTube or Spotify)',
               run: () => setExporting({ anchor: rowMenu.anchor, entry: rowMenu.entry }),
             },
           ]}

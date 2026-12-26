@@ -14,16 +14,14 @@ import { PluginPanel } from './components/PluginPanel'
 import { MasterPanel } from './components/MasterPanel'
 import { DubFxPanel } from './components/DubFxPanel'
 import { SettingsModal } from './components/SettingsModal'
+import { LoadGuard } from './components/LoadGuard'
 import { SpotifyPanel } from './components/SpotifyPanel'
-import { DownloadPanel } from './components/DownloadPanel'
+import { extensions } from './extensions'
 import { Splitter } from './components/Splitter'
 import { DubBoxPanel } from './components/DubBoxPanel'
 import { SamplerPanel } from './components/SamplerPanel'
 import { TrackView } from './components/TrackView'
 import { TopBar } from './components/TopBar'
-import { JamEditor } from './components/JamEditor'
-import { GuestPanel } from './components/GuestPanel'
-import { VoiceTab } from './components/VoiceTab'
 import { Toaster } from './components/Toaster'
 import { startToastWatch } from './toastWatch'
 import { startPlayedWatch } from './playedWatch'
@@ -69,6 +67,10 @@ function DubBoxLive() {
 export function App() {
   const { tab, layout, mode } = useStore(ui)
   const simple = mode === 'simple'
+  useStore(extensions) // some tabs come with an extension
+  const DownloadPanel = extensions.page('download')
+  const JamEditor = extensions.page('roll')
+  const VoiceTab = extensions.page('voice')
   // Simple mode shows the hot cue pads only.
   useEffect(() => {
     if (!simple) return
@@ -137,7 +139,7 @@ export function App() {
           {tabButton('master', 'gauge', 'Master')}
           {tabButton('spotify', 'disc', 'Spotify', sp.loggedIn)}
           {tabButton('download', 'download', 'Download')}
-          {/* The JAM's editors (drum grid and piano roll), always there in PRO. */}
+          {/* The JAM's editors (drum grid and piano roll), in PRO. */}
           {!simple && tabButton('roll', 'keys', 'Jam')}
           {/* The open tab's own tools (search, add files…) sit here, on the tab row, not on a row of their own. */}
           <div className="tab-tools" id="tab-tools" />
@@ -147,16 +149,19 @@ export function App() {
           {tab === 'sampler' && <SamplerPanel />}
           {tab === 'dubbox' && <DubBoxPanel />}
           {tab === 'echo' && <DubFxPanel />}
-          {tab === 'voice' && <VoiceTab />}
+          {tab === 'voice' && VoiceTab && <VoiceTab />}
           {tab === 'plugin' && <PluginPanel />}
           {tab === 'master' && <MasterPanel />}
           {tab === 'spotify' && shownTab('spotify') && <SpotifyPanel />}
-          {tab === 'download' && shownTab('download') && <DownloadPanel />}
-          {tab === 'roll' && <JamEditor />}
+          {tab === 'download' && DownloadPanel && <DownloadPanel />}
+          {tab === 'roll' && JamEditor && <JamEditor />}
         </div>
       </section>
       <SettingsModal />
-      <GuestPanel />
+      <LoadGuard />
+      {extensions.parts('overlay').map(({ id, Part }) => (
+        <Part key={id} />
+      ))}
     </div>
   )
 }

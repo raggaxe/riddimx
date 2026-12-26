@@ -5,12 +5,14 @@ import { clock, type LandFill } from './clock'
 import { eachStep, scheduler } from './scheduler'
 import { Shaper } from './shaper'
 import { jam } from './jam'
-import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, renderKit } from './drumkit'
-import { toWav } from './drops'
+import { CLOSED_HAT, KITS, OPEN_HAT, VOICE_COUNT, findKit, renderKit } from './drumkit'
+import { toWav } from './wavfile'
 import { padName, sampler } from './sampler'
 import { loadSound, storeSound } from './audiostore'
-import { findStyle, styleBars } from './grooves'
-import { FILL_COUNT, fill, less, more, vary } from './groovetools'
+import { findStyle } from './grooves'
+import { buildUp, stylePatterns } from './builds'
+import { soundsOf } from './stylesounds'
+import { FILL_COUNT, fill, fillVel, less, more, vary } from './groovetools'
 import { complement, type DrumRead } from './drumread'
 
 /**
@@ -136,6 +138,8 @@ export const velocityOf = (p: Pattern, voice: number, step: number): number => {
   return x ? p.vel[voice][step] || (x === 2 ? ACCENT : NORMAL) : 0
 }
 
+/** Rows filled up to MAX_STEPS. */
+const whole = (rows: number[][]) => rows.map((r) => [...r, ...Array<number>(MAX_STEPS - r.length).fill(0)])
 const copyRows = (rows: number[][]) => rows.map((r) => r.slice())
 /** The velocities that still belong to their steps after a change to `p`: the steps left as they were. */
 const keepVel = (p: Pattern, steps: number[][]): number[][] => steps.map((row, v) => row.map((x, i) => (x === p.steps[v][i] ? p.vel[v][i] : 0)))
@@ -161,6 +165,9 @@ export interface DrumsState {
   /** The style last put in from the GROOVES menu: the one LINES offers for the instruments. */
   groove: string | null
 }
+
+/** The pattern tools. The BUILDs turn the pattern into 1, 2 or 4 bars that climb. */
+export type DrumTool = 'vary' | 'fill4' | 'fill8' | 'build1' | 'build2' | 'build4' | 'more' | 'less'
 
 const cleanCustom = (c: unknown): (VoiceSound | null)[] =>
   Array.from({ length: VOICE_COUNT }, (_, i) => {
@@ -220,14 +227,14 @@ class Drums extends Store<DrumsState> {
   /**
    * What each change to the patterns replaced, the last on top (UNDO goes back one at a time, up to
    * UNDO_MAX). `edit`: a change by hand (step, length, paste, clear), undone without leaving what is on
-   * screen. A GROOVE that took the style's tempo also keeps the kit, swing and BPM it replaced.
+   * screen. A GROOVE that took the style's tempo or kit also keeps what it replaced.
    */
-  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { kit: string; swing: number; bpm: number }; what: string; edit?: boolean; groove?: string | null }[] = []
+  private undos: { patterns: Record<PatternId, Pattern>; current: PatternId; tempo?: { swing: number; bpm: number }; kit?: string; what: string; edit?: boolean; groove?: string | null }[] = []
   /**
    * Per pattern, the take VARY / FILL started from and what it last produced: pressing again while the
    * pattern is still that result makes another take from the same start (no drift), not a take of a take.
    */
-  private takes: Partial<Record<PatternId, { from: number[][]; made: number[][]; tool: 'vary' | 'fill4' | 'fill8'; n: number }>> = {}
+  private takes: Partial<Record<PatternId, { from: Pattern; made: number[][]; tool: DrumTool; n: number }>> = {}
   private seed = Math.floor(Math.random() * 1e6)
   /** The sounds of a GROOVE preview playing in the headphones. */
   private previewing = new Set<AudioBufferSourceNode>()
@@ -273,7 +280,7 @@ class Drums extends Store<DrumsState> {
 
   private async loadKit(id: string): Promise<void> {
     if (!this.buffers.has(id)) {
-      const def = KITS.find((k) => k.id === id) ?? KITS[0]
+      const def = findKit(id)
       this.buffers.set(id, await renderKit(def, mixer.ctx.sampleRate))
     }
     // A preview may render another kit: ready tells about the kit in use.
@@ -352,32 +359,27 @@ class Drums extends Store<DrumsState> {
   // ───────────────────────── GROOVES ─────────────────────────
 
   /**
-   * A style from the GROOVES menu into one pattern (its base bar), or into all four (A base, B variation,
-   * C fuller, D fill). `tempo` also takes the style's swing and kit, and its BPM when the clock runs on
-   * its own (INT; with SYNC the deck keeps the tempo). UNDO puts back what was there.
+   * A style from the GROOVES menu into one pattern (its groove, two bars), or into all four (A the groove,
+   * B moving, C full, D the build). `tempo` also takes the style's swing, and its BPM when the clock runs on
+   * its own (INT; with SYNC the deck keeps the tempo); `kit`, its drum kit. UNDO puts back what was there.
    */
-  applyGroove(styleId: string, target: PatternId | 'all', tempo: boolean): boolean {
+  applyGroove(styleId: string, target: PatternId | 'all', { tempo, kit }: { tempo: boolean; kit: boolean }): boolean {
     const style = findStyle(styleId)
     if (!style) return false
     const s = this.state
-    this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { kit: s.kit, swing: s.swing, bpm: clock.get().bpm } : undefined, what: 'GROOVE', groove: s.groove })
-    const bars = styleBars(style)
-    const toPattern = (bar: number[][]): Pattern => ({ length: 16, steps: bar.map((row) => [...row, ...Array(MAX_STEPS - 16).fill(0)]), vel: emptySteps() })
+    this.pushUndo({ patterns: s.patterns, current: s.current, tempo: tempo ? { swing: s.swing, bpm: clock.get().bpm } : undefined, kit: kit ? s.kit : undefined, what: 'GROOVE', groove: s.groove })
+    const made = stylePatterns(style, soundsOf(styleId).build).map(({ length, steps, vel }): Pattern => ({ length, steps: whole(steps), vel: whole(vel) }))
     const patterns = { ...s.patterns }
-    if (target === 'all') PATTERNS.forEach((id, i) => (patterns[id] = toPattern(bars[i])))
-    else patterns[target] = toPattern(bars[0])
+    if (target === 'all') PATTERNS.forEach((id, i) => (patterns[id] = made[i]))
+    else patterns[target] = made[0]
     const change: Partial<DrumsState> = { patterns, queued: null, page: 0, groove: styleId }
     if (target === 'all') change.current = 'A'
     if (tempo) {
       change.swing = style.swing
-      if (style.kit !== s.kit) {
-        change.kit = style.kit
-        change.ready = this.buffers.has(style.kit)
-        void this.loadKit(style.kit)
-      }
       if (clock.get().source === 'INT') clock.setBpm(style.bpm)
     }
     this.set(change)
+    if (kit) this.setKit(style.kit)
     this.persist()
     return true
   }
@@ -392,34 +394,45 @@ class Drums extends Store<DrumsState> {
   }
 
   /**
-   * VARY, FILL (last beat, or last two), MORE or LESS on one pattern. VARY and FILL pressed again on their
-   * own result give another take of where they started. False when there is nothing to do (MORE on a full
-   * pattern, LESS with only the anchors left).
+   * VARY, FILL (last beat, or last two), BUILD (the pattern's first bar climbing over 1, 2 or 4 bars), MORE or
+   * LESS on one pattern. VARY, FILL and BUILD pressed again on their own result give another take of where they
+   * started. False when there is nothing to do (MORE on a full pattern, LESS with only the anchors left).
    */
-  tool(id: PatternId, kind: 'vary' | 'fill4' | 'fill8' | 'more' | 'less'): boolean {
+  tool(id: PatternId, kind: DrumTool): boolean {
     const p = this.state.patterns[id]
     const same = (a: number[][], b: number[][]) => a.every((row, v) => row.every((x, i) => x === b[v][i]))
-    let steps: number[][] | null
-    if (kind === 'vary' || kind === 'fill4' || kind === 'fill8') {
+    let next: Pattern
+    if (kind === 'more' || kind === 'less') {
+      const steps = kind === 'more' ? more(p.steps, p.length, this.seed++) : less(p.steps, p.length)
+      if (!steps) return false
+      next = { length: p.length, steps, vel: keepVel(p, steps) }
+    } else {
       const t = this.takes[id]
       const again = t && t.tool === kind && same(t.made, p.steps)
-      const from = again ? t.from : p.steps
+      const from = again ? t.from : p
       const n = again ? t.n + 1 : 0
-      steps =
-        kind === 'vary'
-          ? vary(from, p.length, this.seed + n * 7919)
-          : fill(from, p.length, kind === 'fill8' ? 8 : 4, (this.seed + n) % (kind === 'fill8' ? 3 : FILL_COUNT))
-      // a take that came out the same as the one on screen: try the next seed
-      if (kind === 'vary' && same(steps, p.steps)) steps = vary(from, p.length, this.seed + (n + 1) * 7919)
-      this.takes[id] = { from, made: steps, tool: kind, n }
-    } else {
-      steps = kind === 'more' ? more(p.steps, p.length, this.seed++) : less(p.steps, p.length)
-      if (!steps) return false
+      if (kind === 'vary') {
+        let steps = vary(from.steps, from.length, this.seed + n * 7919)
+        // a take that came out the same as the one on screen: try the next seed
+        if (same(steps, p.steps)) steps = vary(from.steps, from.length, this.seed + (n + 1) * 7919)
+        next = { length: from.length, steps, vel: keepVel(from, steps) }
+      } else if (kind === 'fill4' || kind === 'fill8') {
+        const span = kind === 'fill8' ? 8 : 4
+        const steps = fill(from.steps, from.length, span, (this.seed + n) % FILL_COUNT[span])
+        const climb = fillVel(steps, from.length, span)
+        next = { length: from.length, steps, vel: keepVel(from, steps).map((row, v) => row.map((x, i) => climb[v][i] || x)) }
+      } else {
+        const bars = Number(kind.slice(5)) as 1 | 2 | 4
+        const made = buildUp(from.steps.map((row) => row.slice(0, 16)), bars, soundsOf(this.state.groove ?? '').build, this.seed + n)
+        next = { length: made.length, steps: whole(made.steps), vel: whole(made.vel) }
+      }
+      this.takes[id] = { from, made: next.steps, tool: kind, n }
     }
     const s = this.state
-    const label = { vary: 'VARY', fill4: 'FILL', fill8: 'FILL', more: 'MORE', less: 'LESS' }[kind]
+    const label = { vary: 'VARY', fill4: 'FILL', fill8: 'FILL', build1: 'BUILD', build2: 'BUILD', build4: 'BUILD', more: 'MORE', less: 'LESS' }[kind]
     this.pushUndo({ patterns: s.patterns, current: s.current, what: `${label} ${id}` })
-    this.setPattern(id, { length: p.length, steps, vel: keepVel(p, steps) })
+    if (id === s.current && next.length !== p.length) this.set({ page: 0 })
+    this.setPattern(id, next)
     return true
   }
 
@@ -465,38 +478,42 @@ class Drums extends Store<DrumsState> {
     } else this.set({ patterns: b.patterns, current: b.current, queued: null, page: 0 })
     if (b.groove !== undefined) this.set({ groove: b.groove })
     if (b.tempo) {
-      this.set({ swing: b.tempo.swing, kit: b.tempo.kit, ready: this.buffers.has(b.tempo.kit) })
-      void this.loadKit(b.tempo.kit)
+      this.set({ swing: b.tempo.swing })
       if (clock.get().source === 'INT') clock.setBpm(b.tempo.bpm)
     }
+    if (b.kit) this.setKit(b.kit)
     this.persist()
   }
 
   /**
-   * Bars of a style's base in the headphones only (CUE), at its own tempo; the JAM is not touched.
-   * Returns when they start (AudioContext time), or null if they do not.
+   * Four bars of a style in the headphones only (CUE), at its own tempo: the groove twice, the full bar and a
+   * one-bar build. `ownKit`: on its own kit, else on the one in use. The JAM is not touched.
+   * Returns when they start and how long they last, or null if they do not.
    */
-  async previewGroove(styleId: string, bars = 2): Promise<number | null> {
+  async previewGroove(styleId: string, ownKit = true): Promise<{ at: number; seconds: number } | null> {
     this.stopPreview()
     const style = findStyle(styleId)
     if (!style) return null
     const asked = ++this.previewAsk
-    await this.loadKit(style.kit)
-    const kit = this.buffers.get(style.kit)
+    const kitId = ownKit ? style.kit : this.state.kit
+    await this.loadKit(kitId)
+    const kit = this.buffers.get(kitId)
     if (!kit || asked !== this.previewAsk) return null
     const ctx = mixer.ctx
     const step = 60 / style.bpm / 4
     const t0 = ctx.currentTime + 0.08
-    const bar = styleBars(style)[0]
-    for (let n = 0; n < bars * 16; n++) {
-      const i = n % 16
-      const when = t0 + n * step + (i % 2 ? (style.swing - 0.5) * 2 * step : 0)
-      bar.forEach((row, v) => {
+    const { build } = soundsOf(styleId)
+    const [a, , c] = stylePatterns(style, build)
+    const end = buildUp(c.steps.map((row) => row.slice(0, 16)), 1, build, style.id.length)
+    for (let n = 0; n < 64; n++) {
+      const [p, i] = n < 32 ? [a, n] : n < 48 ? [c, n - 32] : [end, n - 48]
+      const when = t0 + n * step + (n % 2 ? (style.swing - 0.5) * 2 * step : 0)
+      p.steps.forEach((row, v) => {
         if (!row[i]) return
         const src = ctx.createBufferSource()
         src.buffer = this.own[v] ?? kit[v]
         const g = ctx.createGain()
-        g.gain.value = row[i] === 2 ? ACCENT : NORMAL
+        g.gain.value = p.vel[v][i]
         src.connect(g).connect(mixer.cueBus)
         src.start(when)
         this.previewing.add(src)
@@ -506,7 +523,7 @@ class Drums extends Store<DrumsState> {
         }
       })
     }
-    return t0
+    return { at: t0, seconds: 64 * step }
   }
 
   /** Raised by each preview asked for or stopped, so one still loading its kit does not start late. */
@@ -529,10 +546,16 @@ class Drums extends Store<DrumsState> {
     this.set({ soundError: null })
   }
 
+  /** The kit of the last hit. */
+  private sounding: AudioBuffer[] | null = null
+
   /** Plays one voice at an AudioContext time. */
   hit(voice: number, when: number, velocity: number): void {
-    const kit = this.buffers.get(this.state.kit)
+    // A kit just picked is still being made: the one before plays on until it is there.
+    const kit = this.buffers.get(this.state.kit) ?? this.sounding
     if (!kit) return
+    this.sounding = kit
+    jam.strip.drums.wake()
     const ctx = mixer.ctx
     if (voice === CLOSED_HAT && this.openHat) {
       // Choke: the closed hat closes the open one.
@@ -574,16 +597,17 @@ class Drums extends Store<DrumsState> {
     if (voice === OPEN_HAT) this.openHat = { src, gain }
   }
 
-  private landFill: { of: LandFill; steps: number[][] } | null = null
+  private landFill: { of: LandFill; steps: number[][]; vel: number[][] } | null = null
 
   /** The bar that brings a deck in (AUTO FILL): the pattern's last bar with a fill at its end. Never written down. */
-  private fillBar(p: Pattern): { of: LandFill; steps: number[][] } | null {
+  private fillBar(p: Pattern): { of: LandFill; steps: number[][]; vel: number[][] } | null {
     const f = clock.fill
     if (!f || !p.steps.some((row) => row.slice(0, p.length).some(Boolean))) return (this.landFill = null)
     if (this.landFill?.of !== f) {
       const first = f.beat / STEP_BEATS - 16
       const bar = p.steps.map((row) => Array.from({ length: 16 }, (_, k) => row[(((first + k) % p.length) + p.length) % p.length]))
-      this.landFill = { of: f, steps: fill(bar, 16, f.span, f.seed) }
+      const steps = fill(bar, 16, f.span, f.seed)
+      this.landFill = { of: f, steps, vel: fillVel(steps, 16, f.span) }
     }
     return this.landFill
   }
@@ -623,7 +647,7 @@ class Drums extends Store<DrumsState> {
       if (land && k >= 16 - land.of.span && k < 16) {
         for (let v = 0; v < VOICE_COUNT; v++) {
           const x = land.steps[v][k]
-          if (x && !s.mute[v]) this.hit(v, swung, x === 2 ? ACCENT : NORMAL)
+          if (x && !s.mute[v]) this.hit(v, swung, land.vel[v][k] || (x === 2 ? ACCENT : NORMAL))
         }
         return
       }

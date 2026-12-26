@@ -134,10 +134,27 @@ Conferência do grid antes de ler (`readDeck`):
 | 4 | Resto do cardápio (eletrônica, latina, África, funk) | Igual à fase 1 |
 | 5 | FROM DECK: COPY, COMPLEMENT, MATCH | Em 5 riddims de reggae com grade certa, o kick lido bate com o ouvido em pelo menos 90% dos steps; COMPLEMENT nunca põe nota em cima do kick da música; sem grade ou sem stems, avisa e não muda nada |
 
+## 6b. Som e viradas por estilo (2026-12-25)
+
+Cada estilo traz o que o gênero toca, tudo feito por síntese (nenhum arquivo de áudio):
+
+| O quê | Onde |
+|---|---|
+| 23 kits por gênero, em camadas, com o nome do tambor de cada linha (`rows`: ZABUMBA, TAMBORIM…) | `src/engine/kits.ts` (os 4 de sound system continuam em `drumkit.ts`) |
+| Baixo, keys, lead e jeito de subir de cada estilo | `src/engine/stylesounds.ts` |
+| Timbres novos (sanfona, piseiro, 808, cavaco…) | `src/engine/synth.ts` |
+| Patterns A–D com dinâmica e os BUILDs de 1, 2 e 4 compassos | `src/engine/builds.ts` |
+| Melodias escritas (`HOOKS`) e volta do baixo no último compasso | `src/engine/lines.ts` |
+
+- USE no GROOVES: A groove (2 compassos), B moving (2), C full (2), D build (4). SOUNDS troca kit e timbres; LINES escreve baixo, keys e lead e começa desligado quando há notas próprias. O UNDO do aviso volta tudo.
+- BUILD tem 4 jeitos: `roll` (caixa dobrando), `toms` (reggae, rock), `drumline` (Brasil, África, latina) e `hats` (trap, jungle).
+- Linha salva antes disto não tem `v: 2` na receita e é refeita igual a antes.
+- Estilo novo precisa de entrada em `grooves.ts`, `lines.ts` (FEELS) e `stylesounds.ts`; faltando uma, o app avisa ao carregar.
+- Falta validar de ouvido com músicas reais, principalmente os 5 estilos de PISEIRO · FORRÓ. A calibração do MATCH (§4b) foi feita com os 45 estilos e kits antigos; não foi refeita.
+
 ## 7. Em aberto
 
 - Lista final de gêneros e estilos (§3): cortar ou acrescentar.
 - Se o geral também muda BPM, swing e kit por padrão, ou pergunta.
 - Provedor da IA da fase 3.
 - Ordem: FROM DECK pode vir antes da IA por texto (fase 3), já que usa só o que o app tem.
-- Se o cardápio ganha sons próprios por estilo (ex.: timbal no samba-reggae) usando as vozes trocáveis que já existem.

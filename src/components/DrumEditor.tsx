@@ -3,7 +3,7 @@ import { clamp, useStore } from '../store'
 import { clock } from '../engine/clock'
 import { jam } from '../engine/jam'
 import { drums, levelOf, PATTERNS, velocityOf, type DrumRect } from '../engine/drums'
-import { KITS, VOICES } from '../engine/drumkit'
+import { KITS, VOICES, rowDrum } from '../engine/drumkit'
 import { toast } from '../toasts'
 import { Meter } from './Meter'
 import { isFlat, VoiceKnobs } from './VoiceSoundPanel'
@@ -274,8 +274,8 @@ export function DrumEditor() {
           <button className="jam-key" disabled={!menus.filled(d.current)} onClick={() => menus.tool.vary(d.current)} title="Another take of the same groove. Again: another take">
             <Tag icon="dice">VARY</Tag>
           </button>
-          <button className="jam-key" disabled={!menus.filled(d.current)} onClick={menus.openFill} title="A fill on the last beat, or the last two">
-            <Tag icon="fill">FILL</Tag>
+          <button className="jam-key" disabled={!menus.filled(d.current)} onClick={menus.openFill} title="A fill on the last beats, or a build of 1, 2 or 4 bars">
+            <Tag icon="fill">FILL · BUILD</Tag>
           </button>
           <button className="jam-key je-sq" onClick={menus.openMore} title="MORE, LESS and CLEAR of this pattern" aria-label="More pattern tools">
             ⋯
@@ -305,7 +305,7 @@ export function DrumEditor() {
                   className={'jam-key je-name' + ((sel ? v >= sel.r0 && v <= sel.r1 : voice === v) ? ' on' : '')}
                   onPointerDown={(e) => pickName(e, v)}
                   onContextMenu={(e) => menus.openVoiceMenu(e, v)}
-                  title={tool === 'select' ? `${name}: mark its whole channel (SHIFT: and the ones between)` : `${name}: hit it and edit its sound${rec && playing ? ' (REC writes it)' : ''}`}
+                  title={tool === 'select' ? `${name}: mark its whole channel (SHIFT: and the ones between)` : `${name}${!d.custom[v] && rowDrum(d.kit, v) ? ' · ' + rowDrum(d.kit, v) : ''}: hit it and edit its sound${rec && playing ? ' (REC writes it)' : ''}`}
                 >
                   <span>{d.custom[v] ? d.custom[v]!.name : name}</span>
                 </button>
@@ -373,7 +373,7 @@ export function DrumEditor() {
 
       <div className="je-sound">
         <h4>
-          <span>{own ? own.name : VOICES[focus]}</span>
+          <span>{own ? own.name : (rowDrum(d.kit, focus) ?? VOICES[focus])}</span>
           <button className="jam-key" onPointerDown={(e) => e.button === 0 && drums.pad(focus, false)} title={`Hear ${VOICES[focus]} as it is now`}>
             <Icon name="play" size={10} />
             HIT

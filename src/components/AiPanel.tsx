@@ -1,7 +1,10 @@
 import { LYRICS_LANGS, LYRICS_ON, lyrics, type LyricsLang } from '../engine/lyrics'
 import { MODEL } from '../engine/ai/demucs'
+import { aiModels } from '../engine/ai/models'
 import { library } from '../library'
 import { useStore } from '../store'
+import { ui } from '../ui'
+import { Key } from '../ui/kit'
 import { Tag } from './icons'
 
 /**
@@ -11,6 +14,7 @@ import { Tag } from './icons'
 export function AiPanel() {
   const lyr = useStore(lyrics)
   const lib = useStore(library)
+  const { ready } = useStore(aiModels)
   const waiting = lib.stemsWaiting.length
   const upgrading = lib.stemsUpgrade.length
 
@@ -68,10 +72,17 @@ export function AiPanel() {
         </header>
         <div className="ap2-body">
           <span className="ap2-info">
-            Model: <b>{MODEL}</b>
+            Model: <b>{ready ? MODEL : 'Not installed'}</b>
           </span>
+          {!ready && (
+            <Key size="s" onClick={() => ui.openSettings('ext')}>
+              EXTENSIONS
+            </Key>
+          )}
           <span className="ap2-info">
-            {lib.separating
+            {!ready
+              ? 'Tracks already split keep their stems'
+              : lib.separating
               ? 'Splitting ' + Math.round(lib.sepProgress * 100) + '%' + (waiting > 1 ? ' · ' + (waiting - 1) + ' more queued' : '')
               : waiting
                 ? waiting + ' queued'

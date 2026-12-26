@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { toWav } from '../engine/drops'
+import { toWav } from '../engine/wavfile'
 import { SOUND_PADS, dubBox } from '../engine/dubbox'
 import { sampler } from '../engine/sampler'
 import { useStore } from '../store'

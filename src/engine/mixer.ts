@@ -8,6 +8,18 @@ export interface OutputDevice {
   named?: boolean
 }
 
+/** One more speaker playing the finished master, next to the main output. */
+export interface ExtraOutput {
+  id: string
+  label: string
+  volume: number // 0..1, on top of the master fader
+  delay: number // ms, to line it up with a slower (Bluetooth) speaker
+  /** 'same' = it is already the main output or the headphones, so it is not played twice. */
+  status: 'on' | 'same' | 'gone' | 'failed'
+}
+
+export const MAX_OUT_DELAY = 500 // ms
+
 export interface MixerState {
   crossfader: number // 0 = deck A, 1 = deck B
   xfCurve: 'smooth' | 'cut' | 'thru' // crossfader curve: gradual, each side at full almost at once, or off (both through)
@@ -15,8 +27,14 @@ export interface MixerState {
   cueMix: number // headphones: 0 = only the pre-listened decks … 1 = only the master mix
   hpVolume: number // 0..1
   masterDevice: string // output device id, '' = system default
+  defaultDevice: string // the device behind "system default" right now, '' when unknown
+  extras: ExtraOutput[] // more speakers with the same master
+  masterDelay: number // ms on the main output, used only while there are extra speakers
   /** Where the headphones are: '' = off, 'split' = channels 3-4 of the master device, else a device id. */
   hpDevice: string
+  /** On a second device with 4+ outputs (a DJ controller), which pair the headphones use: its phones are usually 3-4. */
+  hpChannels: '12' | '34'
+  hpWide: boolean // the headphone device (a second one, not 'split') has 4+ outputs
   devices: OutputDevice[]
   inputs: OutputDevice[] // sound inputs (microphones, the interface's inputs)
   inputDevice: string // input used by the microphone, '' = system default
@@ -36,8 +54,10 @@ interface MixerChannel {
 }
 
 const LS = 'vx_audio'
-type Saved = Pick<MixerState, 'cueMix' | 'hpVolume' | 'masterDevice' | 'hpDevice' | 'inputDevice' | 'xfCurve' | 'dynamics' | 'loudMatch'> & {
+type Saved = Pick<MixerState, 'cueMix' | 'hpVolume' | 'masterDevice' | 'hpDevice' | 'hpChannels' | 'inputDevice' | 'xfCurve' | 'dynamics' | 'loudMatch'> & {
   masterLabel?: string
+  masterDelay?: number
+  extras?: Omit<ExtraOutput, 'status'>[]
   hpLabel?: string
 }
 
@@ -45,6 +65,28 @@ type Saved = Pick<MixerState, 'cueMix' | 'hpVolume' | 'masterDevice' | 'hpDevice
 interface Wanted {
   id: string // '' = system default / off, 'split' = channels 3-4 (headphones only)
   label: string
+}
+
+const cleanDelay = (ms: unknown): number => (Number.isFinite(ms) ? clamp(ms as number, 0, MAX_OUT_DELAY) : 0)
+
+function cleanExtras(raw: unknown): ExtraOutput[] {
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((e) => e && typeof e.id === 'string' && e.id)
+    .map((e) => ({
+      id: e.id,
+      label: String(e.label ?? ''),
+      volume: Number.isFinite(e.volume) ? clamp(e.volume, 0, 1) : 1,
+      delay: cleanDelay(e.delay),
+      status: 'gone',
+    }))
+}
+
+/** What plays an extra speaker: its own AudioContext on that device. */
+interface ExtraPlayer {
+  ctx: AudioContext
+  gain: GainNode
+  delay: DelayNode
 }
 
 function saved(): Partial<Saved> {
@@ -79,7 +121,12 @@ class Mixer extends Store<MixerState> {
   private hpMaster: GainNode
   private hpOut: GainNode
   private stream: MediaStreamAudioDestinationNode
-  private player = new Audio() // plays the headphone bus on a second device
+  private hpCtx: AudioContext | null = null // plays the headphone bus on a second device (any of its output pairs)
+  private speakers: DelayNode // the master on its way to the main output
+  private floor: MediaStreamAudioDestinationNode // the master for the extra speakers
+  private players = new Map<string, ExtraPlayer>()
+  private extraJob: Promise<void> = Promise.resolve() // extra speakers open and close one change at a time
+  private hpTurn = 0 // the latest headphone routing asked for: an older one still opening its device gives up
   private split: AudioNode[] = [] // nodes of the 4-channel routing, when active
   private channels: MixerChannel[] = []
   private recorder: MediaRecorder | null = null
@@ -95,7 +142,12 @@ class Mixer extends Store<MixerState> {
       cueMix: s.cueMix ?? 0,
       hpVolume: s.hpVolume ?? 0.8,
       masterDevice: s.masterDevice ?? '',
+      defaultDevice: '',
+      extras: cleanExtras(s.extras),
+      masterDelay: cleanDelay(s.masterDelay),
       hpDevice: s.hpDevice ?? '',
+      hpChannels: s.hpChannels === '12' ? '12' : '34',
+      hpWide: false,
       devices: [],
       inputs: [],
       inputDevice: s.inputDevice ?? '',
@@ -133,7 +185,10 @@ class Mixer extends Store<MixerState> {
     this.masterOut.connect(this.hpMaster)
     this.hpCue.connect(this.hpOut)
     this.hpMaster.connect(this.hpOut)
-    this.masterOut.connect(ctx.destination)
+    this.speakers = ctx.createDelay(MAX_OUT_DELAY / 1000)
+    this.floor = ctx.createMediaStreamDestination()
+    this.masterOut.connect(this.speakers).connect(ctx.destination)
+    this.masterOut.connect(this.floor)
     this.applyHeadphoneLevels()
     // Interface plugged in or out: follow it (back to the chosen one as soon as it is there again).
     navigator.mediaDevices?.addEventListener?.('devicechange', () => void this.rescan())
@@ -169,6 +224,7 @@ class Mixer extends Store<MixerState> {
     this.set({ missing })
     if (force || (master ?? '') !== this.state.masterDevice) await this.useMaster(master ?? '')
     if (force || (hp ?? '') !== this.state.hpDevice) await this.useHeadphones(hp ?? '')
+    await this.syncExtras(force)
     this.persist()
   }
 
@@ -186,7 +242,7 @@ class Mixer extends Store<MixerState> {
     }
     this.wantMaster = { id: '', label: '' }
     this.wantHp = { id: '', label: '' }
-    this.set({ cueMix: 0, hpVolume: 0.8, inputDevice: '', xfCurve: 'smooth', dynamics: cleanDynamics(undefined), loudMatch: true })
+    this.set({ extras: [], masterDelay: 0, cueMix: 0, hpVolume: 0.8, hpChannels: '34', inputDevice: '', xfCurve: 'smooth', dynamics: cleanDynamics(undefined), loudMatch: true })
     this.dynamics.apply(this.state.dynamics)
     this.applyHeadphoneLevels()
     await this.reopen()
@@ -198,7 +254,7 @@ class Mixer extends Store<MixerState> {
   }
 
   private persist(): void {
-    const { cueMix, hpVolume, inputDevice, xfCurve, dynamics, loudMatch } = this.state
+    const { extras, masterDelay, cueMix, hpVolume, hpChannels, inputDevice, xfCurve, dynamics, loudMatch } = this.state
     try {
       localStorage.setItem(
         LS,
@@ -207,8 +263,11 @@ class Mixer extends Store<MixerState> {
           hpVolume,
           masterDevice: this.wantMaster.id,
           masterLabel: this.wantMaster.label,
+          masterDelay,
+          extras: extras.map(({ id, label, volume, delay }) => ({ id, label, volume, delay })),
           hpDevice: this.wantHp.id,
           hpLabel: this.wantHp.label,
+          hpChannels,
           inputDevice,
           xfCurve,
           dynamics,
@@ -227,7 +286,8 @@ class Mixer extends Store<MixerState> {
   /** Browsers start the AudioContext suspended until a user gesture. */
   resume(): void {
     if (this.ctx.state === 'suspended') void this.ctx.resume()
-    if (this.player.srcObject && this.player.paused) void this.player.play().catch(() => undefined)
+    if (this.hpCtx?.state === 'suspended') void this.hpCtx.resume().catch(() => undefined)
+    for (const p of this.players.values()) if (p.ctx.state === 'suspended') void p.ctx.resume().catch(() => undefined)
   }
 
   /** Equal-power crossfader curve, or a cut curve: each side reaches full volume within the first few millimetres. */
@@ -370,17 +430,26 @@ class Mixer extends Store<MixerState> {
 
   /** Three short beeps on the speakers or in the headphones, to check where each output really goes. */
   testTone(where: 'master' | 'phones'): void {
+    this.beep(this.ctx, where === 'master' ? this.masterGain : this.hpOut, where === 'master' ? 660 : 880)
+  }
+
+  /** The same beeps on one extra speaker only. */
+  testExtra(id: string): void {
+    const p = this.players.get(id)
+    if (p) this.beep(p.ctx, p.gain, 660)
+  }
+
+  private beep(ctx: AudioContext, to: AudioNode, freq: number): void {
     this.resume()
-    const ctx = this.ctx
     const out = ctx.createGain()
     out.gain.value = 0.18
-    out.connect(where === 'master' ? this.masterGain : this.hpOut)
+    out.connect(to)
     const start = ctx.currentTime + 0.05
     for (let i = 0; i < 3; i++) {
       const t = start + i * 0.22
       const osc = ctx.createOscillator()
       const env = ctx.createGain()
-      osc.frequency.value = where === 'master' ? 660 : 880
+      osc.frequency.value = freq
       env.gain.setValueAtTime(0, t)
       env.gain.linearRampToValueAtTime(1, t + 0.01)
       env.gain.setTargetAtTime(0, t + 0.1, 0.02)
@@ -399,9 +468,12 @@ class Mixer extends Store<MixerState> {
         all
           .filter((d) => d.kind === kind && d.deviceId !== 'default' && d.deviceId !== 'communications')
           .map((d, i) => ({ id: d.deviceId, label: d.label || name + ' ' + (i + 1), named: !!d.label }))
-      this.set({ devices: list('audiooutput', 'Output'), inputs: list('audioinput', 'Input') })
+      const def = all.find((d) => d.kind === 'audiooutput' && d.deviceId === 'default')
+      const real = def && all.filter((d) => d.kind === 'audiooutput' && d.deviceId !== 'default' && d.deviceId !== 'communications')
+      const same = real?.find((d) => d.label && def!.label.endsWith(d.label)) ?? real?.find((d) => d.groupId && d.groupId === def!.groupId)
+      this.set({ defaultDevice: same?.deviceId ?? '', devices: list('audiooutput', 'Output'), inputs: list('audioinput', 'Input') })
     } catch {
-      this.set({ devices: [], inputs: [] })
+      this.set({ defaultDevice: '', devices: [], inputs: [] })
     }
   }
 
@@ -449,6 +521,7 @@ class Mixer extends Store<MixerState> {
       this.wantMaster = { id, label: this.label(id) }
       this.set({ missing: this.state.missing.filter((m) => m !== this.wantMaster.label) })
     }
+    await this.syncExtras()
     this.persist()
   }
 
@@ -456,7 +529,106 @@ class Mixer extends Store<MixerState> {
   async setHeadphoneDevice(id: string): Promise<void> {
     const ok = await this.useHeadphones(id)
     if (ok) this.wantHp = { id, label: id === 'split' ? '' : this.label(id) }
+    await this.syncExtras()
     this.persist()
+  }
+
+  /** One more speaker with the same master. */
+  async addExtra(id: string): Promise<void> {
+    if (!id || this.state.extras.some((e) => e.id === id)) return
+    const label = this.state.devices.find((d) => d.id === id)?.label ?? ''
+    this.set({ extras: [...this.state.extras, { id, label, volume: 1, delay: 0, status: 'gone' }] })
+    this.persist()
+    await this.syncExtras()
+  }
+
+  async removeExtra(id: string): Promise<void> {
+    this.set({ extras: this.state.extras.filter((e) => e.id !== id) })
+    this.persist()
+    await this.syncExtras()
+  }
+
+  setExtra(id: string, change: Partial<Pick<ExtraOutput, 'volume' | 'delay'>>): void {
+    this.set({ extras: this.state.extras.map((e) => (e.id === id ? { ...e, ...change } : e)) })
+    this.applyExtraLevels()
+    this.persist()
+  }
+
+  /** Delay of the main output, for when an extra speaker is the slower one. */
+  setMasterDelay(ms: number): void {
+    this.set({ masterDelay: cleanDelay(ms) })
+    this.applyExtraLevels()
+    this.persist()
+  }
+
+  private applyExtraLevels(): void {
+    const { extras, masterDelay } = this.state
+    const main = extras.some((e) => e.status === 'on') ? masterDelay / 1000 : 0
+    this.speakers.delayTime.setTargetAtTime(main, this.ctx.currentTime, 0.02)
+    for (const e of extras) {
+      const p = this.players.get(e.id)
+      if (!p) continue
+      p.gain.gain.setTargetAtTime(e.volume, p.ctx.currentTime, 0.01)
+      p.delay.delayTime.setTargetAtTime(e.delay / 1000, p.ctx.currentTime, 0.02)
+    }
+  }
+
+  /** Opens and closes the extra speakers to match the list and what is plugged in. */
+  private syncExtras(force = false): Promise<void> {
+    this.extraJob = this.extraJob.then(() => this.openExtras(force)).catch(() => undefined)
+    return this.extraJob
+  }
+
+  private async openExtras(force: boolean): Promise<void> {
+    // Ids can change while the name stays (see locate).
+    const { devices } = this.state
+    const moved = this.state.extras.map((e) => {
+      if (devices.some((d) => d.id === e.id)) return e
+      const d = e.label ? devices.find((x) => x.named && x.label === e.label) : undefined
+      return d ? { ...e, id: d.id } : e
+    })
+    this.set({ extras: moved.filter((e, i) => moved.findIndex((x) => x.id === e.id) === i) })
+    const main = this.state.masterDevice || this.state.defaultDevice
+    const status = new Map<string, ExtraOutput['status']>()
+    for (const e of this.state.extras) {
+      if (!devices.some((d) => d.id === e.id)) status.set(e.id, 'gone')
+      else if (e.id === main || e.id === this.state.hpDevice) status.set(e.id, 'same')
+      else status.set(e.id, 'on')
+    }
+    for (const [id, p] of this.players) {
+      if (!force && status.get(id) === 'on') continue
+      this.players.delete(id)
+      await p.ctx.close().catch(() => undefined)
+    }
+    for (const e of this.state.extras) {
+      if (status.get(e.id) !== 'on' || this.players.has(e.id)) continue
+      const ctx = new AudioContext({ latencyHint: 'interactive' })
+      try {
+        await (ctx as any).setSinkId(e.id)
+        const gain = ctx.createGain()
+        const delay = ctx.createDelay(MAX_OUT_DELAY / 1000)
+        // The knobs may have moved while the device was opening.
+        const now = this.state.extras.find((x) => x.id === e.id) ?? e
+        gain.gain.value = now.volume
+        delay.delayTime.value = now.delay / 1000
+        ctx.createMediaStreamSource(this.floor.stream).connect(gain).connect(delay).connect(ctx.destination)
+        this.players.set(e.id, { ctx, gain, delay })
+        void ctx.resume().catch(() => undefined)
+      } catch {
+        void ctx.close().catch(() => undefined)
+        status.set(e.id, 'failed')
+      }
+    }
+    this.set({ extras: this.state.extras.map((e) => ({ ...e, status: status.get(e.id) ?? e.status })) })
+    this.applyExtraLevels()
+  }
+
+  /** Which output pair of a 4-channel headphone device (a DJ controller) the headphones use. */
+  async setHeadphoneChannels(c: '12' | '34'): Promise<void> {
+    this.set({ hpChannels: c })
+    this.persist()
+    const id = this.state.hpDevice
+    if (id && id !== 'split') await this.useHeadphones(id)
   }
 
   /** Sends the master to that output now (the choice itself is not changed). */
@@ -478,22 +650,18 @@ class Mixer extends Store<MixerState> {
 
   /** Sends the headphone bus to that output now (the choice itself is not changed). */
   private async useHeadphones(id: string): Promise<boolean> {
+    const turn = ++this.hpTurn
     const dest = this.ctx.destination
     // Back to the plain stereo routing first.
-    const unlink = (to: AudioNode): void => {
-      try {
-        this.masterOut.disconnect(to)
-      } catch {
-        /* was not connected */
-      }
-    }
     this.hpOut.disconnect()
-    unlink(dest)
-    if (this.split.length) unlink(this.split[1])
+    this.speakers.disconnect()
     this.split.forEach((n) => n.disconnect())
     this.split = []
-    this.player.pause()
-    this.player.srcObject = null
+    if (this.hpCtx) {
+      void this.hpCtx.close().catch(() => undefined)
+      this.hpCtx = null
+    }
+    let wide = false
     if (dest.channelCount !== 2) {
       dest.channelCount = 2
       dest.channelInterpretation = 'speakers'
@@ -507,7 +675,7 @@ class Mixer extends Store<MixerState> {
       const merger = this.ctx.createChannelMerger(4)
       const fromMaster = this.ctx.createChannelSplitter(2)
       const fromPhones = this.ctx.createChannelSplitter(2)
-      this.masterOut.connect(fromMaster)
+      this.speakers.connect(fromMaster)
       this.hpOut.connect(fromPhones)
       fromMaster.connect(merger, 0, 0)
       fromMaster.connect(merger, 1, 1)
@@ -515,27 +683,51 @@ class Mixer extends Store<MixerState> {
       fromPhones.connect(merger, 1, 3)
       merger.connect(dest)
       this.split = [merger, fromMaster, fromPhones]
-      // masterOut also feeds hpMaster; only its link to fromMaster belongs to this routing.
     } else {
-      this.masterOut.connect(dest)
+      this.speakers.connect(dest)
       if (id === 'split') {
         id = ''
         error = 'The master output has no channels 3-4.'
       } else if (id) {
+        // A second AudioContext on that device: unlike an <audio> element it can reach outputs 3-4,
+        // where a DJ controller (DJControl Inpulse, DDJ…) has its headphone jack.
+        const out = new AudioContext({ latencyHint: 'interactive' })
         try {
+          await (out as any).setSinkId(id)
+          if (turn !== this.hpTurn) {
+            void out.close().catch(() => undefined)
+            return false
+          }
           this.hpOut.connect(this.stream)
-          this.player.srcObject = this.stream.stream
-          await (this.player as any).setSinkId(id)
-          await this.player.play()
+          const src = out.createMediaStreamSource(this.stream.stream)
+          const dest = out.destination
+          wide = dest.maxChannelCount >= 4
+          if (wide && this.state.hpChannels === '34') {
+            dest.channelCount = 4
+            dest.channelCountMode = 'explicit'
+            dest.channelInterpretation = 'discrete'
+            const lr = out.createChannelSplitter(2)
+            const merger = out.createChannelMerger(4)
+            src.connect(lr)
+            lr.connect(merger, 0, 2)
+            lr.connect(merger, 1, 3)
+            merger.connect(dest)
+          } else {
+            src.connect(dest)
+          }
+          this.hpCtx = out
+          void out.resume().catch(() => undefined)
         } catch {
+          void out.close().catch(() => undefined)
+          if (turn !== this.hpTurn) return false
           this.hpOut.disconnect()
-          this.player.srcObject = null
+          wide = false
           id = ''
           error = 'Couldn\'t use that output for the headphones.'
         }
       }
     }
-    this.set({ hpDevice: id, audioError: error })
+    this.set({ hpDevice: id, hpWide: wide, audioError: error })
     return error === null
   }
 }

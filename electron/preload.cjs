@@ -33,6 +33,10 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   dlFolder: () => ipcRenderer.invoke('vx:dl-folder'),
   dlServer: () => ipcRenderer.invoke('vx:dl-server'),
   dlSetServer: (url) => ipcRenderer.invoke('vx:dl-set-server', url),
+  stemsFetch: (id) => ipcRenderer.invoke('vx:stems-fetch', id),
+  dlLibrary: () => ipcRenderer.invoke('vx:dl-library'),
+  dlSunnify: () => ipcRenderer.invoke('vx:dl-sunnify'),
+  dlSetSunnify: (url) => ipcRenderer.invoke('vx:dl-set-sunnify', url),
   onDownload: (callback) => {
     const listener = (_event, state) => callback(state)
     ipcRenderer.on('vx:dl', listener)
@@ -40,6 +44,15 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   },
   // AI stems of a local file: id = SHA-1 of the file, pcm = interleaved stereo float32.
   stemsAvailable: () => ipcRenderer.invoke('vx:stems-available'),
+  // The models that make them (AI Stems, Settings → Extensions): here or not, download, delete.
+  modelsState: () => ipcRenderer.invoke('vx:models-state'),
+  modelsInstall: () => ipcRenderer.invoke('vx:models-install'),
+  modelsRemove: () => ipcRenderer.invoke('vx:models-remove'),
+  onModelsProgress: (callback) => {
+    const listener = (_event, progress) => callback(progress)
+    ipcRenderer.on('vx:models-progress', listener)
+    return () => ipcRenderer.removeListener('vx:models-progress', listener)
+  },
   stemsHas: (id) => ipcRenderer.invoke('vx:stems-has', id),
   // Size of the interface, and the ⌘+ / ⌘− / ⌘0 keys (the page decides, so its setting stays in step).
   setZoom: (factor) => ipcRenderer.invoke('vx:set-zoom', factor),
@@ -90,11 +103,13 @@ contextBridge.exposeInMainWorld('vxDesktop', {
     return () => ipcRenderer.removeListener('vx:zoom-key', listener)
   },
   stemsCached: (id) => ipcRenderer.invoke('vx:stems-cached', id),
-  stemsSave: (id, stems, rate) => ipcRenderer.invoke('vx:stems-save', id, stems, rate),
+  // The stems' WAV files go over in pieces (pcmPart), then stemsSave / voxSave stores what was sent.
+  pcmPart: (id, name, bytes, first) => ipcRenderer.invoke('vx:pcm-part', id, name, bytes, first),
+  stemsSave: (id) => ipcRenderer.invoke('vx:stems-save', id),
   // LEAD and BACKING of a track (its VOCAL stem split again): stored beside its stems.
   voxHas: (id) => ipcRenderer.invoke('vx:vox-has', id),
   voxCached: (id) => ipcRenderer.invoke('vx:vox-cached', id),
-  voxSave: (id, parts, rate) => ipcRenderer.invoke('vx:vox-save', id, parts, rate),
+  voxSave: (id) => ipcRenderer.invoke('vx:vox-save', id),
   // EXPORT STEMS: pick a folder, write WAV files into it (pcm = interleaved stereo float32), show one in Finder.
   exportFolder: () => ipcRenderer.invoke('vx:export-folder'),
   exportWrite: (dir, name, pcm, rate, bits) => ipcRenderer.invoke('vx:export-write', dir, name, pcm, rate, bits),

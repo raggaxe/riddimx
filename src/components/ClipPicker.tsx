@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { canSplit, openClipEntry, openClipFile, splitClipStems, type ClipTrack } from '../engine/cliptrack'
 import { deckA, deckB, type ClipPart, type Deck } from '../engine/deck'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
+import { aiModels } from '../engine/ai/models'
 import { library } from '../library'
 import { useStore } from '../store'
 import { Tag } from './icons'
@@ -54,6 +55,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
   const b = useStore(deckB)
   const lyr = useStore(lyrics).lines
   const entries = useStore(library).entries
+  useStore(aiModels) // Split comes with AI Stems
   const [from, setFrom] = useState<From>(() => (a.kind === 'local' || b.kind !== 'local' ? 'A' : 'B'))
   const onDeck = from === 'A' || from === 'B'
   const deckName: 'A' | 'B' = from === 'B' ? 'B' : 'A'
@@ -276,7 +278,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
                   ? onDeck
                     ? s.aiStems === 'working'
                       ? 'Splitting the stems… ' + Math.round(s.aiProgress * 100) + '%'
-                      : 'The stems are ready once the deck has split this track (desktop app, files)'
+                      : 'The stems are ready once the deck has split this track (needs AI Stems, files)'
                     : 'Split the stems first (button below)'
                   : hint
               }
@@ -298,7 +300,7 @@ export function ClipPicker({ onClip }: { onClip(buffer: AudioBuffer | null, name
               {splitting !== null ? 'Splitting… ' + Math.round(splitting * 100) + '%' : 'Split stems'}
             </button>
           ) : (
-            <span className="dr-note">Stems are split in the desktop app.</span>
+            <span className="dr-note">To split stems, install AI Stems in Settings → Extensions.</span>
           )}
         </div>
       )}

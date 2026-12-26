@@ -88,7 +88,14 @@ class Jam extends Store<JamState> {
       mic: make('mic', mic.join, (d) => mic.setToDeck(d !== 'M')),
     }
     mic.voiceOut.connect(this.strip.mic.input)
+    this.strip.mic.users.add(() => true) // the voice never waits
     mic.setToDeck(strips.mic.dest !== 'M')
+  }
+
+  /** Whether the voice goes where its strip says, or straight to the master (the JAM taken off the app). */
+  routeVoice(on: boolean): void {
+    const s = this.state.strips.mic
+    this.strip.mic.update(on ? s : { ...s, dest: 'M', cue: false, aux: s.aux.map(() => 0) })
   }
 
   setRec(rec: boolean): void {

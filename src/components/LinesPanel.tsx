@@ -6,6 +6,8 @@ import { TRACKS, instrument, type TrackId } from '../engine/instrument'
 import { useStore } from '../store'
 import { toast } from '../toasts'
 import { Icon, Tag } from './icons'
+import { SoundLine } from './GroovesPanel'
+import { applyStyle } from './jamStyle'
 
 /**
  * LINES: the GROOVES menu for the instruments. Every drum style writes its own bass line, keys and lead,
@@ -19,6 +21,7 @@ export function LinesPanel({ anchor, onClose }: { anchor: HTMLElement | null; on
   const [target, setTarget] = useState<TrackId | 'all'>('all')
   const [genre, setGenre] = useState(() => (GENRES.find((g) => g.styles.some((x) => x.id === now)) ?? GENRES[0]).id)
   const [withDrums, setWithDrums] = useState(false)
+  const [sounds, setSounds] = useState(true)
   const [hearing, setHearing] = useState<string | null>(null)
   const timer = useRef(0)
   const asked = useRef(0)
@@ -45,31 +48,22 @@ export function LinesPanel({ anchor, onClose }: { anchor: HTMLElement | null; on
     if (was === id) return
     setHearing(id)
     const turn = asked.current
-    const seconds = await instrument.previewLine(id, ids)
+    const seconds = await instrument.previewLine(id, ids, sounds, withDrums)
     if (turn !== asked.current) return
     if (seconds === null) return setHearing(null)
     timer.current = window.setTimeout(() => setHearing(null), seconds * 1000)
   }
   const use = (id: string, name: string) => {
     quiet()
-    instrument.applyLine(id, ids)
+    const undo = applyStyle(id, { drums: withDrums ? 'all' : null, tempo: true, kit: true, sounds, lines: true, tracks: ids })
     if (target !== 'all') instrument.setActive(target)
-    const alsoDrums = withDrums && drums.applyGroove(id, 'all', true)
-    toast.info('LINES', `${name}: ${target === 'all' ? 'bass, keys and lead' : TRACKS.find((t) => t.id === target)!.label.toLowerCase()}${alsoDrums ? ', with its drums in A–D' : ''}`, {
-      actions: [
-        {
-          label: 'UNDO',
-          run: () => {
-            ids.forEach((t) => instrument.undo(t))
-            if (alsoDrums) drums.undoGroove()
-          },
-        },
-      ],
+    toast.info('LINES', `${name}: ${target === 'all' ? 'bass, keys and lead' : TRACKS.find((t) => t.id === target)!.label.toLowerCase()}${withDrums ? ', with its drums in A–D' : ''}`, {
+      actions: [{ label: 'UNDO', run: undo }],
     })
   }
 
   return (
-    <EnginePanel anchor={anchor} title="LINES" tag={<span className="engine-tag">4 BARS IN {s.key}</span>} onClose={onClose} width={600} id="jam_lines">
+    <EnginePanel anchor={anchor} title="LINES" tag={<span className="engine-tag">4 BARS IN {s.key}</span>} onClose={onClose} width={740} id="jam_lines">
       <div className="ln-into" role="radiogroup" aria-label="Write into">
         <span>INTO</span>
         {[{ id: 'all' as const, label: 'ALL' }, ...TRACKS].map((t) => (
@@ -113,6 +107,7 @@ export function LinesPanel({ anchor, onClose }: { anchor: HTMLElement | null; on
                 <div className="grv-what">
                   <b>{x.name}</b>
                   <small>{x.id === groove ? 'The style your drums play now' : x.hint}</small>
+                  {sounds && <SoundLine id={x.id} only={ids} />}
                 </div>
                 <span className="grv-meta">{x.bpm} BPM</span>
                 <button className="grv-key grv-use" onClick={() => use(x.id, x.name)} title={there ? 'Write another take of this style' : 'Write this style'}>
@@ -124,8 +119,11 @@ export function LinesPanel({ anchor, onClose }: { anchor: HTMLElement | null; on
         </ul>
       </div>
       <footer className="grv-foot">
-        <button className={'grv-key' + (withDrums ? ' on' : '')} aria-pressed={withDrums} onClick={() => setWithDrums(!withDrums)} title="Also fill drum patterns A–D with the style, with its swing and kit (and its tempo when SYNC is INT)">
+        <button className={'grv-key' + (withDrums ? ' on' : '')} aria-pressed={withDrums} onClick={() => (quiet(), setWithDrums(!withDrums))} title="Also fill drum patterns A–D with the style, with its swing and kit (and its tempo when SYNC is INT)">
           <Tag icon="drum">DRUMS TOO</Tag>
+        </button>
+        <button className={'grv-key' + (sounds ? ' on' : '')} aria-pressed={sounds} onClick={() => (quiet(), setSounds(!sounds))} title="Also take the sounds the genre plays these lines with">
+          SOUNDS
         </button>
         <small>AGAIN writes another take. ▶ plays the take you would get.</small>
       </footer>

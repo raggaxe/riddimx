@@ -7,7 +7,7 @@ import { song } from './song'
 import { FLAT_INST, instrument } from './instrument'
 import { audioIn } from './audioin'
 import { looper, LOOPS } from './looper'
-import { toWav } from './drops'
+import { toWav } from './wavfile'
 import { readZip, writeZip } from './zip'
 import { loadSound, run, storeSound } from './audiostore'
 

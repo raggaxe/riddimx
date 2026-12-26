@@ -163,6 +163,7 @@ class AudioIn extends Store<AudioInState> {
     last.connect(this.through).connect(this.preMonitor)
     this.signal.connect(this.past).connect(this.preMonitor)
     this.preMonitor.connect(this.monitorGain).connect(jam.strip.audioin.input)
+    jam.strip.audioin.users.add(() => this.state.on)
     this.routeInput()
     this.apply()
     this.state.slots.forEach((_, i) => this.buildSlot(i))
@@ -189,6 +190,7 @@ class AudioIn extends Store<AudioInState> {
         this.set({ error: 'The input disconnected. Plug it in again and press INPUT.' })
       })
       this.source = mixer.ctx.createMediaStreamSource(this.stream)
+      jam.strip.audioin.wake()
       this.source.connect(this.splitter)
       this.set({ on: true, error: null })
       void mixer.refreshDevices() // labels show once access is given

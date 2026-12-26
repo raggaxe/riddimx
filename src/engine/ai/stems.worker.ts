@@ -8,10 +8,12 @@
  *      { type: 'urgent', tracks }  (tracks on the decks, most urgent first)
  *      { type: 'cancel', id }   (only a job that has not started)
  *      { type: 'warm' }         (load the model now, a job is on its way)
- * Out: { id, engine } · { id, started } · { id, progress } · { id, stems } · { id, error }
+ * Out: { id, engine } · { id, started } · { id, progress } · { id, wavs } · { id, error }
  */
 import * as ort from 'onnxruntime-web/webgpu'
-import { separate, SOURCES, MODEL_URL } from './demucs'
+import { separate, SAMPLE_RATE, SOURCES, MODEL_URL } from './demucs'
+import { onGpu } from './gpu'
+import { wav16 } from './wav'
 import ortMjs from '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs?url'
 import ortWasm from '../../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm?url'
 
@@ -95,10 +97,12 @@ async function work(job: Job, left: Float32Array, right: Float32Array): Promise<
       await turn(job)
       busy = true
       try {
-        const out = await s.run({
-          mix: new ort.Tensor('float32', mix, [1, 2, mix.length / 2]),
-          mag: new ort.Tensor('float32', mag, [1, 4, 2048, mag.length / (4 * 2048)]),
-        })
+        const pass = () =>
+          s.run({
+            mix: new ort.Tensor('float32', mix, [1, 2, mix.length / 2]),
+            mag: new ort.Tensor('float32', mag, [1, 4, 2048, mag.length / (4 * 2048)]),
+          })
+        const out = await (engine === 'GPU' ? onGpu(pass) : pass())
         return { spec: out.spec.data as Float32Array, wave: out.wave.data as Float32Array }
       } finally {
         busy = false
@@ -106,10 +110,9 @@ async function work(job: Job, left: Float32Array, right: Float32Array): Promise<
       }
     }
     const stems = await separate(left, right, run, (progress) => self.postMessage({ id, progress }))
-    self.postMessage(
-      { id, stems },
-      SOURCES.map((name) => stems[name].buffer as ArrayBuffer),
-    )
+    // As the files they are stored in, made here: the page only has to pass them on.
+    const wavs = Object.fromEntries(SOURCES.map((name) => [name, wav16(stems[name], SAMPLE_RATE)]))
+    self.postMessage({ id, wavs }, Object.values(wavs))
   } catch (err) {
     self.postMessage({ id, error: String((err as Error)?.message ?? err) })
   } finally {

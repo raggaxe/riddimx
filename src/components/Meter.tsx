@@ -26,6 +26,7 @@ export function Meter({ node, label, stereo = false, across = false }: { node: A
     })
     const data = new Float32Array(1024)
     const level = analysers.map(() => 0)
+    const shown = analysers.map(() => NaN)
     let hotUntil = 0
     let raf = 0
     const draw = () => {
@@ -43,7 +44,11 @@ export function Meter({ node, label, stereo = false, across = false }: { node: A
         const target = toHeight(peak)
         level[i] = target > level[i] ? target : level[i] * 0.93
         const cover = covers.current[i]
-        if (cover) cover.style.transform = `${across ? 'scaleX' : 'scaleY'}(${1 - level[i]})`
+        const rest = Math.round((1 - level[i]) * 500) / 500
+        if (cover && rest !== shown[i]) {
+          shown[i] = rest
+          cover.style.transform = `${across ? 'scaleX' : 'scaleY'}(${rest})`
+        }
       })
       box.current?.classList.toggle('clip', now < hotUntil)
     }

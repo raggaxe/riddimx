@@ -1,4 +1,5 @@
 import { fileId, stemsFor } from './ai/stems'
+import { canSeparate } from './ai/models'
 import type { AiPart } from './deck'
 import { mixer } from './mixer'
 import { desktop } from './ytremote'
@@ -23,8 +24,8 @@ async function decodeStems(files: Record<AiPart, Uint8Array>): Promise<Record<Ai
   return Object.fromEntries(PARTS.map((p, i) => [p, parts[i]])) as Record<AiPart, AudioBuffer>
 }
 
-/** Splitting stems happens in the desktop app only (the model runs there and the stems are stored). */
-export const canSplit = (): boolean => !!desktop?.stemsSave
+/** Splitting stems needs the desktop app and its AI Stems extension. */
+export const canSplit = canSeparate
 
 export async function openClipFile(file: File, title = file.name.replace(/\.[^.]+$/, '')): Promise<ClipTrack> {
   const bytes = await file.arrayBuffer()

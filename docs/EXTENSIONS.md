@@ -1,0 +1,39 @@
+# Extensões
+
+Settings → EXTENSIONS. Parte do app que o DJ instala ou remove. O código de uma extensão que não está instalada não carrega.
+
+O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. Instalação nova começa sem nenhuma; quem atualiza de uma versão anterior fica com todas.
+
+## Como funciona
+
+- `src/extensions.ts`: a lista (`EXTENSIONS`: nome, fornecedor, setor, páginas que ocupa), o que está instalado (`vx_extensions` no localStorage: `on` e `seen`; uma extensão que não está em `seen` era parte do app até então e fica ligada) e os ganchos que o núcleo chama (`hooks`: PANIC, teclado MIDI).
+- `src/ext/<nome>.ts`: o código da extensão. Exporta `code` com `pages` (abas e páginas), `parts` (peças sempre na tela, como LIVE na barra de cima), `install` (o que precisa baixar), `start`, `stop` e `busy` (o motivo para não poder sair agora, por exemplo a JAM tocando).
+- O núcleo nunca importa direto o que é só de uma extensão. Um `import` esquecido (por exemplo de `engine/drums`) traz tudo de volta para o início: conferir no `npm run build` se o arquivo `jam-*.js` continua separado do `main-*.js`.
+- Remover desliga na hora; a memória volta na próxima abertura. Os ajustes ficam guardados.
+
+## AI Stems
+
+- `electron/models.cjs` baixa os modelos, confere o SHA-256 e continua de onde parou se a rede cair. App instalado: pasta de dados do app, `models/`. Rodando do código: `public/models/`, e REMOVE não apaga os arquivos de lá.
+- `src/engine/ai/models.ts` (`canSeparate`) diz se dá para separar. Stems já feitos, e os que o servidor fez, tocam sem a extensão.
+- `htdemucs.onnx` fica na release `models-1` do GitHub, publicada uma vez só, como pré-release (sem isso ela vira a "última versão" e as apps param de achar atualização):
+  ```bash
+  gh release create models-1 public/models/htdemucs.onnx --repo raggaxe/riddimx --prerelease --title "AI models 1" --notes "Demucs htdemucs (MIT) em ONNX, baixado pela extensão AI Stems."
+  ```
+- `UVR_MDXNET_KARA_2.onnx` vem da release do próprio projeto UVR.
+- Modelo novo: release nova (`models-2`), e trocar endereço, tamanho e SHA-256 em `electron/models.cjs`. `npm run release` para se algum modelo estiver fora do ar.
+
+## Partes que dormem
+
+`src/engine/nap.ts`: efeitos, AUX, echo, Dub Box e canais da JAM saem do grafo de áudio enquanto ninguém usa e acordam na hora. Parte nova do áudio que fica ligada sem uso deve usar um `Nap`.
+
+## Ordem combinada
+
+1. [x] Áudio parado dorme.
+2. [x] Página EXTENSIONS com JAM (Performance) e Downloads (Sources), fornecedor RiddimX.
+3. [x] AI Stems: os modelos (217 MB) baixados à parte. Falta publicar a release `models-1` antes da próxima versão do app.
+4. [x] Drops: a aba onde se fazem os drops. O banco de drops, a tecla DROP e os pads são do núcleo: o que já foi feito toca sem ela.
+5. [x] Go Live e convidado (LIVE e JOIN na barra de cima). `src/relay.ts` é do núcleo: o Phone também usa.
+6. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
+7. [ ] Terceiros, primeiro só conteúdo (sons, skins, mapeamentos). Código de terceiros exige assinatura e permissões.
+
+O Server fica no núcleo: é parte da biblioteca. `src/downloads.ts` também, porque a música do servidor chega por ele.

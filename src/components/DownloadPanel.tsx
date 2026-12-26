@@ -3,21 +3,28 @@ import { createPortal } from 'react-dom'
 import { deckA, deckB, type Deck } from '../engine/deck'
 import { downloads, type Download } from '../downloads'
 import { library } from '../library'
+import { showList } from '../browse'
+import { ui } from '../ui'
 import { useStore } from '../store'
+import { ServerField } from './ServerField'
 import { Icon, Tag, type IconName } from './icons'
 
 /** Where a link comes from: its icon and short name, from the address alone. */
-type Source = 'dropbox' | 'drive' | 'youtube' | 'link'
+type Source = 'server' | 'dropbox' | 'drive' | 'youtube' | 'spotify' | 'link'
 const SOURCE: Record<Source, { icon: IconName; name: string }> = {
+  server: { icon: 'globe', name: 'My server' },
   dropbox: { icon: 'open', name: 'Dropbox' },
   drive: { icon: 'folder', name: 'Google Drive' },
   youtube: { icon: 'play', name: 'YouTube' },
+  spotify: { icon: 'radio', name: 'Spotify' },
   link: { icon: 'link', name: 'Link' },
 }
 function sourceOf(url: string): Source {
+  if (url.includes('/api/riddimx/file/')) return 'server'
   if (/dropbox(usercontent)?\.com/i.test(url)) return 'dropbox'
   if (/drive\.google\.com|docs\.google\.com/i.test(url)) return 'drive'
   if (/youtube\.com|youtu\.be/i.test(url)) return 'youtube'
+  if (/spotify\.com/i.test(url)) return 'spotify'
   return 'link'
 }
 function hostOf(url: string): string {
@@ -28,13 +35,17 @@ function hostOf(url: string): string {
   }
 }
 
+/** What a playlist brought: "12 NEW · 48 ALREADY THERE". */
+const serverSum = (d: Download) =>
+  [d.fresh ? d.fresh + ' NEW' : '', d.had ? d.had + ' ALREADY THERE' : '', d.partial ? 'SOME NOT FOUND' : ''].filter(Boolean).join(' · ') || 'ALL ALREADY THERE'
+
 const mb = (n?: number) => (n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : '')
 
 /** Download tab: paste a direct link to an audio file; it downloads and goes into the library. */
 export function DownloadPanel() {
-  const { list, folder, server } = useStore(downloads)
+  const { list, folder, server, sunnify } = useStore(downloads)
   const busy = list.filter((d) => d.status === 'downloading').length
-  const done = list.filter((d) => d.status === 'done').length
+  const done = list.filter((d) => d.status === 'done' && !d.onServer).length
   const failed = list.filter((d) => d.status === 'error').length
   const [url, setUrl] = useState('')
   const [setup, setSetup] = useState(false)
@@ -61,7 +72,7 @@ export function DownloadPanel() {
         <input
           type="url"
           value={url}
-          placeholder="Paste a link: Dropbox, Drive, YouTube or a .mp3 / .wav / .flac"
+          placeholder="Paste a link: Dropbox, Drive, YouTube, Spotify or a .mp3 / .wav / .flac"
           aria-label="Link to an audio file"
           spellCheck={false}
           disabled={!downloads.available}
@@ -78,7 +89,12 @@ export function DownloadPanel() {
         </button>
       )}
       {downloads.available && (
-        <button className={'btn' + (server ? ' on' : '')} onClick={() => setSetup(!setup)} aria-expanded={setup} title="YouTube links through your own MeTube server">
+        <button
+          className={'btn' + (server || sunnify ? ' on' : '')}
+          onClick={() => setSetup(!setup)}
+          aria-expanded={setup}
+          title="YouTube and Spotify links through your own MeTube / Sunnify servers"
+        >
           <Tag icon="globe">Server</Tag>
         </button>
       )}
@@ -92,7 +108,7 @@ export function DownloadPanel() {
       {!downloads.available ? (
         <p className="empty">Downloading files needs the RiddimX desktop app.</p>
       ) : list.length === 0 ? (
-        <Empty server={!!server} onServer={() => setSetup(true)} />
+        <Empty server={!!server} sunnify={!!sunnify} onServer={() => setSetup(true)} />
       ) : (
         <div className="dl-list">
           <header className="dl-head">
@@ -119,12 +135,13 @@ export function DownloadPanel() {
 }
 
 /** Before the first download: what can be pasted, and where it goes. */
-function Empty({ server, onServer }: { server: boolean; onServer: () => void }) {
+function Empty({ server, sunnify, onServer }: { server: boolean; sunnify: boolean; onServer: () => void }) {
   const cards: { src: Source; what: string; state: string; off?: boolean }[] = [
     { src: 'link', what: 'MP3, WAV, FLAC, AIFF, M4A, OGG or OPUS: label promos, your own server', state: 'READY' },
     { src: 'dropbox', what: 'The share link of one file', state: 'READY' },
     { src: 'drive', what: 'The share link of one file', state: 'READY' },
     { src: 'youtube', what: server ? 'The audio comes here; your MeTube server keeps the video' : 'Only through your own MeTube server', state: server ? 'VIA SERVER' : 'SET UP', off: !server },
+    { src: 'spotify', what: sunnify ? 'A track comes here; playlists and albums go to your server, and show in your library' : 'Only through your own Sunnify server', state: sunnify ? 'VIA SERVER' : 'SET UP', off: !sunnify },
   ]
   return (
     <div className="dl-empty">
@@ -159,7 +176,7 @@ function Empty({ server, onServer }: { server: boolean; onServer: () => void }) 
           </li>
         ))}
       </ul>
-      <p className="dl-not">Not Spotify or WeTransfer pages: they open a web page, not the file.</p>
+      <p className="dl-not">Not WeTransfer pages: they open a web page, not the file.</p>
     </div>
   )
 }
@@ -168,7 +185,7 @@ function Row({ d }: { d: Download }) {
   const entry = d.entryId ? library.byId(d.entryId) : undefined
   const load = (deck: Deck) => entry && library.load(entry, deck)
   const share = d.total ? Math.min(1, (d.received ?? 0) / d.total) : 0
-  const title = d.name || d.url
+  const title = d.name || (d.onServer ? 'Spotify list' : d.url)
   const src = sourceOf(d.url)
   const pct = Math.round(share * 100)
   return (
@@ -178,10 +195,12 @@ function Row({ d }: { d: Download }) {
       </span>
       <span className="dl-name" title={d.url}>
         <b>{title}</b>
-        <small>{hostOf(d.url)}</small>
+        <small>{sourceOf(d.url) === 'server' ? 'My server' : hostOf(d.url)}</small>
       </span>
       <span className="dl-state">
-        {d.status === 'downloading' && d.stage === 'server' ? (
+        {d.onServer && d.status === 'downloading' ? (
+          <small role="status">{d.fresh ? d.fresh + ' new on your server so far…' : 'Your server is getting it…'}</small>
+        ) : d.status === 'downloading' && d.stage === 'server' ? (
           <small role="status">{share ? 'On your server · ' + pct + '%' : 'Your server is getting it…'}</small>
         ) : d.status === 'downloading' ? (
           d.total ? (
@@ -196,7 +215,7 @@ function Row({ d }: { d: Download }) {
           )
         ) : d.status === 'done' ? (
           <em className="dl-chip ok">
-            <Icon name="check" size={10} /> IN THE LIBRARY
+            <Icon name="check" size={10} /> {!d.onServer ? 'IN THE LIBRARY' : d.list || d.fresh || d.had ? serverSum(d) : 'SENT TO SERVER'}
           </em>
         ) : d.status === 'cancelled' ? (
           <em className="dl-chip">CANCELLED</em>
@@ -209,7 +228,7 @@ function Row({ d }: { d: Download }) {
       <span className="dl-size">{mb(d.status === 'done' ? d.total : d.received)}</span>
       <span className="dl-act">
         {d.status === 'downloading' && (
-          <button className="dl-key icon" onClick={() => downloads.cancel(d.id)} aria-label={'Cancel ' + title} title="Cancel">
+          <button className="dl-key icon" onClick={() => downloads.cancel(d.id)} aria-label={(d.onServer ? 'Stop following ' : 'Cancel ') + title} title={d.onServer ? 'Stop following it here (your server carries on)' : 'Cancel'}>
             <Icon name="close" />
           </button>
         )}
@@ -223,7 +242,19 @@ function Row({ d }: { d: Download }) {
             </button>
           </>
         )}
-        {d.status === 'done' && (
+        {d.onServer && (
+          <button
+            className="dl-key"
+            onClick={() => {
+              showList(d.list && library.get().lists.includes(d.list) ? d.list : null)
+              ui.open('library')
+            }}
+            title="Its tracks, in the library"
+          >
+            <Tag icon="list">SEE TRACKS</Tag>
+          </button>
+        )}
+        {d.status === 'done' && d.path && (
           <button className="dl-key icon" onClick={() => downloads.reveal(d.path)} aria-label={'Show ' + title + ' in its folder'} title="Show in folder">
             <Icon name="folder" />
           </button>
@@ -243,62 +274,30 @@ function Row({ d }: { d: Download }) {
   )
 }
 
-/** The DJ's own MeTube server: YouTube links go to it, and the audio comes back here. */
+/** The DJ's own servers: YouTube links go to MeTube, Spotify links to Sunnify; the audio comes back here. */
 function ServerBox({ onClose }: { onClose: () => void }) {
-  const { server } = useStore(downloads)
-  const [value, setValue] = useState(server)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const save = async (next: string) => {
-    setBusy(true)
-    setError(null)
-    const err = await downloads.setServer(next)
-    setBusy(false)
-    if (err) setError(err)
-    else onClose()
-  }
-
+  const { server, sunnify } = useStore(downloads)
   return (
-    <form
-      className="dl-server"
-      onSubmit={(e) => {
-        e.preventDefault()
-        void save(value)
-      }}
-    >
-      <label htmlFor="dl-server-url">MeTube server for YouTube links</label>
-      <div className="dl-server-row">
-        <input
-          id="dl-server-url"
-          type="url"
-          value={value}
-          placeholder="http://192.168.1.10:8083"
-          spellCheck={false}
-          autoComplete="off"
-          aria-describedby="dl-server-help"
-          aria-invalid={!!error}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        />
-        <button className="btn" type="submit" disabled={busy || !value.trim()}>
-          {busy ? 'Checking…' : 'Save'}
-        </button>
-        {server && (
-          <button className="btn" type="button" disabled={busy} onClick={() => void save('')}>
-            Turn off
-          </button>
-        )}
-      </div>
-      {error ? (
-        <p className="err" id="dl-server-help" role="alert">
-          {error}
-        </p>
-      ) : (
-        <p id="dl-server-help">
-          Only a server of your own, that only you can reach (your home network, or Tailscale when away). The address stays on this Mac.
-        </p>
-      )}
-    </form>
+    <div className="dl-server">
+      <ServerField
+        label="MeTube server for YouTube links"
+        id="dl-server-metube"
+        placeholder="http://192.168.1.10:8083"
+        saved={server}
+        save={(v) => downloads.setServer(v)}
+        onClose={onClose}
+      />
+      <ServerField
+        label="Sunnify server for Spotify links"
+        id="dl-server-sunnify"
+        placeholder="http://192.168.1.10:8097"
+        saved={sunnify}
+        save={(v) => downloads.setSunnify(v)}
+        onClose={onClose}
+      />
+      <p id="dl-server-help">
+        Only servers of your own, that only you can reach (your home network, or Tailscale when away). The addresses stay on this Mac.
+      </p>
+    </div>
   )
 }

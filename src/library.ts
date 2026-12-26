@@ -3,8 +3,10 @@ import type { Deck } from './engine/deck'
 import { parseYouTubeId } from './engine/youtube'
 import { parseSpotifyTrack } from './engine/spotify'
 import { bpmStore } from './engine/bpm'
-import { desktop } from './engine/ytremote'
+import { desktop, type ServerTrack } from './engine/ytremote'
 import { knownVerdict, probeYouTube } from './engine/ytprobe'
+import { loadGuard, type LoadAnswer } from './loadguard'
+import { settings } from './settings'
 import { toast } from './toasts'
 import { tagsFromName, tagsOf } from './engine/tags'
 import { covers } from './covers'
@@ -17,6 +19,7 @@ import { Cancelled, fileId, setUrgent, stemsModel, stemsFor, warmStems } from '.
 import { MODEL } from './engine/ai/demucs'
 import { KARAOKE_RATE, KARAOKE_TAG } from './engine/ai/karaoke'
 import { canSplitVox, hasVox, splitVox } from './engine/ai/vocalsplit'
+import { aiModels, canSeparate } from './engine/ai/models'
 
 export interface Entry {
   id: string
@@ -40,6 +43,8 @@ export interface Entry {
   tagged?: boolean | number // local files: tags read (TAGS = title, artist, album and cover picture)
   stems?: string // local files, desktop app: the model that separated its AI stems, or 'error' (until then it plays its original sound)
   vox?: string // its AI vocal split into LEAD and BACKING: the model that did it, or 'error'
+  srv?: string // on the DJ's own server: its id there (serverlib.ts). With no path it is only there, and comes over when it is loaded
+  at?: number // when it was added to the library, or to the server (ms)
 }
 
 /** Versions of the same instrumental, found by listening (see engine/riddim.ts). */
@@ -68,6 +73,7 @@ interface LibraryState {
   stemsUpgrade: string[] // ids of files playing with stems by an older model, to separate again when nothing waits
   voxWaiting: string[] // ids of files with stems whose vocal is not split into LEAD and BACKING yet
   missing: string[] // ids of files no longer where they were on disk (moved, renamed or deleted)
+  serverOn: boolean // the DJ's server answers: what is only there can be loaded
 }
 
 /** Drag type of a library row being dragged onto a deck (the data is the entry id). */
@@ -102,6 +108,16 @@ function savePlayed(played: string[], playedAt: Record<string, number>): void {
 const LS_KEY = 'vx_links'
 const LS_LISTS = 'vx_lists'
 const LS_RIDDIM_NAMES = 'vx_riddim_names'
+const LS_HIDDEN = 'vx_srv_hidden'
+const LS_SRV_LISTS = 'vx_srv_lists' // playlists of the server already made into lists here
+
+function savedSet(key: string): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(key) || '[]')
+  } catch {
+    return []
+  }
+}
 
 /** Riddim grouping is set aside for now: no listening in the background, nothing shown. */
 export const RIDDIMS_ON = false
@@ -152,6 +168,7 @@ class Library extends Store<LibraryState> {
       stemsUpgrade: [],
       voxWaiting: [],
       missing: [],
+      serverOn: false,
     })
     this.regroup()
     // Files moved away from where they were: shown as missing until the DJ relinks them. Checked again
@@ -171,22 +188,15 @@ class Library extends Store<LibraryState> {
     queueMicrotask(() => this.dropBlocked(this.state.entries.filter((e) => e.kind === 'youtube' && e.ref && knownVerdict(e.ref) === 'blocked')))
     window.setTimeout(() => void this.sweepYouTube(), 6000)
     window.setTimeout(() => void this.tagOld(), 4000)
-    // Every file gets its AI stems in the background as soon as it is in the library; it plays its original
-    // sound meanwhile. Files with stems by an older model use those while they are separated again,
-    // after the new ones; failed ones are tried again.
-    const local = this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems !== MODEL)
-    this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
-    this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
-    // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
-    // their stems are done.
-    this.splitVoices(this.state.entries.filter((e) => e.kind === 'local' && e.path && e.stems && e.stems !== 'error' && e.vox !== KARAOKE_TAG).map((e) => e.id))
+    // The AI models came (AI Stems, at start or installed now) or went away.
+    aiModels.subscribe(() => (canSeparate() ? this.separateAll() : this.set({ stemsWaiting: [], stemsUpgrade: [], voxWaiting: [] })))
     // Find the BPM of every saved clip up front, so it is known before the clip reaches a deck.
     for (const e of this.state.entries) this.lookup(e)
     // Files saved without their measurements (added before this existed) are measured in the background.
     // Also files measured before riddims existed, so they find their versions.
     this.measure(
       this.state.entries
-        .filter((e) => e.kind === 'local' && (e.duration === undefined || (RIDDIMS_ON && e.duration > 40 && e.riddim === undefined)))
+        .filter((e) => e.kind === 'local' && !this.remote(e) && (e.duration === undefined || (RIDDIMS_ON && e.duration > 40 && e.riddim === undefined)))
         .map((e) => e.id),
     )
   }
@@ -296,19 +306,24 @@ class Library extends Store<LibraryState> {
 
   // ───────────────────────── AI stems ─────────────────────────
 
-  /** Whether the file is still waiting for its AI stems (desktop app only; links never wait). */
+  /** Whether the file is still waiting for its AI stems (with AI Stems only; links never wait). */
   waitingStems(entry: Entry): boolean {
-    return entry.kind === 'local' && this.reachable(entry) && !!desktop?.stemsSave && !entry.stems
+    return entry.kind === 'local' && !this.remote(entry) && this.reachable(entry) && canSeparate() && !entry.stems
   }
 
   /** The track can be reached: links always; files when open in this session or still where they were on disk. */
   reachable(entry: Entry): boolean {
-    return entry.kind !== 'local' || !!entry.file || (!!entry.path && !this.isMissing(entry))
+    return entry.kind !== 'local' || !!entry.file || (!!entry.path && !this.isMissing(entry)) || (this.remote(entry) && this.state.serverOn)
+  }
+
+  /** A track that is on the DJ's server and not (or no longer) on this computer. */
+  remote(entry: Entry): boolean {
+    return !!entry.srv && !entry.file && (!entry.path || this.state.missing.includes(entry.id))
   }
 
   /** A file the library knows by its place on disk, and it is not there any more. */
   isMissing(entry: Entry): boolean {
-    return entry.kind === 'local' && !entry.file && this.state.missing.includes(entry.id)
+    return entry.kind === 'local' && !entry.file && !entry.srv && this.state.missing.includes(entry.id)
   }
 
   /** Looks on disk for every file known by its place: the ones no longer there are marked missing. */
@@ -363,6 +378,22 @@ class Library extends Store<LibraryState> {
     this.measure(back.filter((e) => e.duration === undefined).map((e) => e.id))
   }
 
+  /**
+   * Every file gets its AI stems in the background as soon as it is in the library; it plays its original
+   * sound meanwhile. Files with stems by an older model use those while they are separated again,
+   * after the new ones; failed ones are tried again.
+   */
+  private separateAll(): void {
+    const files = this.state.entries.filter((e) => e.kind === 'local' && (e.path || e.file))
+    const local = files.filter((e) => e.stems !== MODEL)
+    this.separate(local.filter((e) => !e.stems || e.stems === 'error').map((e) => e.id))
+    this.upgrade(local.filter((e) => e.stems && e.stems !== 'error').map((e) => e.id))
+    // Every file with stems gets LEAD and BACKING too (failed ones are tried again); the others once
+    // their stems are done.
+    this.splitVoices(files.filter((e) => e.stems && e.stems !== 'error' && e.vox !== KARAOKE_TAG).map((e) => e.id))
+  }
+
+  /** Also without the models: a file new here may have stems stored, or made by the DJ's server. */
   private separate(ids: string[]): void {
     if (!desktop?.stemsSave) return
     const fresh = ids.filter((id) => !this.state.stemsWaiting.includes(id) && id !== this.state.separating)
@@ -373,7 +404,7 @@ class Library extends Store<LibraryState> {
   }
 
   private upgrade(ids: string[]): void {
-    if (!desktop?.stemsSave) return
+    if (!canSeparate()) return
     const fresh = ids.filter((id) => !this.state.stemsUpgrade.includes(id) && id !== this.state.separating)
     if (!fresh.length) return
     this.set({ stemsUpgrade: [...this.state.stemsUpgrade, ...fresh] })
@@ -407,6 +438,7 @@ class Library extends Store<LibraryState> {
       }
       if (await hasVox(sha)) result = KARAOKE_TAG
     } catch (e) {
+      if (e instanceof Cancelled) return
       console.warn('Vocal split failed', entry.title, e)
     } finally {
       this.progressed(id, null, 'voxProgress')
@@ -455,7 +487,14 @@ class Library extends Store<LibraryState> {
             // Good enough to play with now; separated again later.
             result = stored
             this.upgrade([id])
-          } else if ((await this.split(id, sha, bytes, true)) === 'done') result = MODEL
+          } else {
+            const done = await this.split(id, sha, bytes, true)
+            if (done === 'dropped') {
+              this.checked.delete(id) // no models: it is queued again when they come
+              continue
+            }
+            if (done === 'done') result = MODEL
+          }
         }
       } catch (e) {
         console.warn('AI stems failed', entry.title, e)
@@ -608,7 +647,7 @@ class Library extends Store<LibraryState> {
   private commit(entries: Entry[], error: string | null = null): void {
     this.set({ entries, error })
     // Local files are kept only when their place on disk is known (desktop app).
-    const links = entries.filter((e) => e.kind !== 'local' || e.path).map(({ file: _file, ...rest }) => rest)
+    const links = entries.filter((e) => e.kind !== 'local' || e.path || e.srv).map(({ file: _file, ...rest }) => rest)
     localStorage.setItem(LS_KEY, JSON.stringify(links))
   }
 
@@ -631,7 +670,7 @@ class Library extends Store<LibraryState> {
         skipped.push(known.title)
         continue
       }
-      const entry: Entry = { id: crypto.randomUUID(), kind: 'local', title: file.name.replace(/\.[^.]+$/, ''), artist: '', file, path, size: file.size }
+      const entry: Entry = { id: crypto.randomUUID(), kind: 'local', title: file.name.replace(/\.[^.]+$/, ''), artist: '', file, path, size: file.size, at: Date.now() }
       added.push(entry)
       result.push(entry)
     }
@@ -675,7 +714,8 @@ class Library extends Store<LibraryState> {
     if (!other) return false
     const [keep, drop] = this.state.entries.indexOf(other) < this.state.entries.indexOf(e) ? [other, e] : [e, other]
     if (Object.values(this.state.onDeck).includes(drop.id)) return false // on a deck now: sorted out next time
-    if (drop.list && !keep.list) this.patchEntry(keep.id, { list: drop.list })
+    this.patchEntry(keep.id, { list: keep.list ?? drop.list, srv: keep.srv ?? drop.srv })
+    this.patchEntry(drop.id, { srv: undefined }) // a copy, not a track the DJ took out
     this.remove(drop.id)
     this.copies.push(drop.title)
     window.clearTimeout(this.copiesTimer)
@@ -753,11 +793,20 @@ class Library extends Store<LibraryState> {
   }
 
   /** A file on disk (a download): added once, measured and split like a dropped file. */
-  addPath(path: string): Entry {
+  addPath(path: string, from: Partial<Entry> = {}): Entry {
     const known = this.state.entries.find((e) => e.kind === 'local' && e.path === path)
     if (known) return known
+    // A track of the server that has come over: the same row, now with its file.
+    const row = from.srv && this.state.entries.find((e) => e.srv === from.srv && this.remote(e))
+    if (row) {
+      this.set({ missing: this.state.missing.filter((id) => id !== row.id) })
+      this.patchEntry(row.id, { path })
+      this.measure([row.id]) // tags and cover; what the server measured is kept
+      this.separate([row.id])
+      return this.byId(row.id)!
+    }
     const name = path.split(/[\\/]/).pop()!
-    const entry: Entry = { id: crypto.randomUUID(), kind: 'local', title: name.replace(/\.[^.]+$/, ''), artist: '', path }
+    const entry: Entry = { id: crypto.randomUUID(), kind: 'local', title: name.replace(/\.[^.]+$/, ''), artist: '', path, at: Date.now(), ...from }
     this.commit([...this.state.entries, entry])
     this.measure([entry.id])
     this.separate([entry.id])
@@ -880,11 +929,106 @@ class Library extends Store<LibraryState> {
   }
 
   /** File a track under a list (or under none). */
+  /** Tracks of the server the DJ took out of the library: they do not come back with the next look at it. */
+  private hidden = new Set<string>(savedSet(LS_HIDDEN))
+  private hide(ids: string[]): void {
+    ids.forEach((id) => this.hidden.add(id))
+    localStorage.setItem(LS_HIDDEN, JSON.stringify([...this.hidden]))
+  }
+  get hiddenCount(): number {
+    return this.hidden.size
+  }
+  unhide(): void {
+    this.hidden.clear()
+    localStorage.removeItem(LS_HIDDEN)
+  }
+
+  /**
+   * The music on the DJ's server, in the same library as the files here: one row per track, wherever it is.
+   * A file that is here too (same content, or same name and size) keeps its row; the others get one with
+   * no file, brought over when it is loaded. A playlist there is a list here, until the DJ deletes it.
+   */
+  mergeServer(tracks: ServerTrack[], lists: { name: string; ids: string[] }[]): void {
+    const seen = new Set(savedSet(LS_SRV_LISTS))
+    const made = lists.filter((l) => !seen.has(l.name))
+    if (made.length) {
+      localStorage.setItem(LS_SRV_LISTS, JSON.stringify([...seen, ...made.map((l) => l.name)]))
+      made.forEach((l) => this.addList(l.name))
+    }
+    const listOf = new Map<string, string>()
+    for (const l of lists) if (this.state.lists.includes(l.name)) for (const id of l.ids) if (!listOf.has(id)) listOf.set(id, l.name)
+    const nameOf = (s: string) => s.split(/[\\/]/).pop()!.toLowerCase().normalize()
+    const byId = new Map(tracks.map((t) => [t.id, t]))
+    const byFile = new Map(tracks.map((t) => [nameOf(t.name) + '|' + t.size, t]))
+    const rows = new Set<string>()
+    let changed = false
+    const entries: Entry[] = []
+    for (const e of this.state.entries) {
+      if (e.kind !== 'local') {
+        entries.push(e)
+        continue
+      }
+      const file = e.path ?? e.file?.name
+      const t = e.srv ? byId.get(e.srv) : file && e.size !== undefined ? byFile.get(nameOf(file) + '|' + e.size) : undefined
+      if (!t || rows.has(t.id)) {
+        // No longer on the server (or listed twice): its row goes, unless the file is here.
+        if (e.srv && this.remote(e) && !Object.values(this.state.onDeck).includes(e.id)) changed = true
+        else entries.push(e)
+        continue
+      }
+      rows.add(t.id)
+      const next: Entry = {
+        ...e,
+        srv: t.id,
+        bpm: e.bpm ?? t.bpm ?? undefined,
+        key: e.key ?? t.key ?? undefined,
+        list: e.list ?? (e.srv ? undefined : listOf.get(t.id)),
+        at: e.at ?? t.added * 1000,
+      }
+      const same = next.srv === e.srv && next.bpm === e.bpm && next.key === e.key && next.list === e.list && next.at === e.at
+      if (!same) changed = true
+      entries.push(same ? e : next)
+    }
+    for (const t of [...tracks].sort((a, b) => a.added - b.added)) {
+      if (rows.has(t.id) || this.hidden.has(t.id)) continue
+      changed = true
+      entries.push({
+        id: 'srv-' + t.id,
+        kind: 'local',
+        srv: t.id,
+        title: t.title,
+        artist: t.artist,
+        size: t.size,
+        duration: t.dur || undefined,
+        bpm: t.bpm ?? undefined,
+        key: t.key ?? undefined,
+        list: listOf.get(t.id),
+        at: t.added * 1000,
+      })
+    }
+    if (changed) this.commit(entries, this.state.error)
+  }
+
+  /** The server is no longer connected: what was only there leaves the library. */
+  dropServer(): void {
+    const entries = this.state.entries.filter((e) => !this.remote(e))
+    if (entries.length !== this.state.entries.length) this.commit(entries)
+  }
+
+  setServerOn(serverOn: boolean): void {
+    if (serverOn !== this.state.serverOn) this.set({ serverOn })
+  }
+
+  /** Set by serverlib.ts: brings a track that is only on the server and puts it on the deck. */
+  fetchTo: ((entry: Entry, deck: Deck, answer?: LoadAnswer) => void) | null = null
+
   setList(id: string, list: string | undefined): void {
     this.commit(this.state.entries.map((e) => (e.id === id ? { ...e, list } : e)))
   }
 
   remove(id: string): void {
+    const srv = this.byId(id)?.srv
+    if (srv) this.hide([srv])
     this.asked.delete(id)
     covers.forget(id)
     this.set({
@@ -964,7 +1108,7 @@ class Library extends Store<LibraryState> {
 
   /** Local file still waiting for its BPM, key and length to be measured. */
   waitingAnalysis(entry: Entry): boolean {
-    return entry.kind === 'local' && this.reachable(entry) && entry.duration === undefined
+    return entry.kind === 'local' && !this.remote(entry) && this.reachable(entry) && entry.duration === undefined
   }
 
   /** Local file the app could not decode: it cannot be played. */
@@ -984,11 +1128,31 @@ class Library extends Store<LibraryState> {
     return this.state.entries.find((e) => e.id === id)
   }
 
-  load(entry: Entry, deck: Deck): void {
+  /** False when the load has to wait for the DJ's yes, or is not allowed: the crowd would hear it. */
+  private mayLoad(entry: Entry, deck: Deck): boolean {
+    const s = settings.get()
+    const { playing, title } = deck.get()
+    if (playing && s.loadPlaying === 'block') {
+      toast.warn('Deck ' + deck.name + ' is playing', 'Stop it before loading "' + entry.title + '". Settings, Decks changes this.', { key: 'load-block' })
+      return false
+    }
+    const other = s.syncNewTrack === 'ask' ? deck.followerOnAir : null
+    const over = playing && s.loadPlaying === 'ask' ? title : null
+    if (over === null && !other) return true
+    const bpm = entry.kind === 'local' ? entry.bpm : bpmStore.get().bpms[entry.kind + ':' + entry.ref]
+    const { bpm: own, rate } = other?.get() ?? { bpm: null, rate: 1 }
+    const pitch = s.cleanTempo ? 1 : deck.get().rate
+    const follower = other && { deck: other, now: (own ?? 0) * rate, next: bpm ? other.tempoWith(bpm * pitch) : null }
+    loadGuard.ask({ entry, deck, over, follower }, (answer) => this.load(this.byId(entry.id) ?? entry, deck, answer))
+    return false
+  }
+
+  /** `answer`: the DJ has already said yes to what the crowd will hear. */
+  load(entry: Entry, deck: Deck, answer?: LoadAnswer): void {
     // A Spotify track the DJ has a file of: the file goes on the deck, with BPM, waveform and stems.
     const own = this.localFor(entry)
     if (own) {
-      this.load(own, deck)
+      this.load(own, deck, answer)
       return
     }
     if (entry.kind === 'youtube' && entry.ref && knownVerdict(entry.ref) === 'blocked') {
@@ -1007,10 +1171,21 @@ class Library extends Store<LibraryState> {
       if (deck.get().kind === 'none') deck.notice(error)
       return
     }
+    if (this.remote(entry)) {
+      if (this.state.serverOn) {
+        if (answer || this.mayLoad(entry, deck)) this.fetchTo?.(entry, deck, answer)
+      } else {
+        const error = `"${entry.title}" is on your server, which can't be reached now.`
+        this.set({ error })
+        if (deck.get().kind === 'none') deck.notice(error)
+      }
+      return
+    }
+    if (!answer && !this.mayLoad(entry, deck)) return
     this.set({ onDeck: { ...this.state.onDeck, [deck.name]: entry.id } })
     void this.urge(entry, deck.name)
     if (entry.kind !== 'local') this.recordLength(entry, deck)
-    deck.prepare(entry.title) // loading from now on: a PLAY pressed meanwhile waits for this track
+    deck.prepare(entry.title, answer && deck.followerOnAir && settings.get().syncNewTrack === 'ask' ? answer.follow : undefined) // loading from now on: a PLAY pressed meanwhile waits for this track
     const onMeta = (title: string, artist: string) => this.rename(entry.id, title, artist)
     if (entry.kind === 'local' && !entry.file && entry.path) void this.reopen(entry, deck)
     else if (entry.kind === 'local' && entry.file) void deck.loadFile(entry.file)

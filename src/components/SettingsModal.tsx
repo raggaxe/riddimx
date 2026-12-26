@@ -5,6 +5,7 @@ import { FEATURES, ui, type SettingsPage } from '../ui'
 import { AiPanel } from './AiPanel'
 import { AudioPanel } from './AudioPanel'
 import { DubPanel } from './DubPanel'
+import { LoadPanel } from './LoadPanel'
 import { RewindPanel } from './RewindPanel'
 import { SpotifyAccount } from './SpotifyPanel'
 import { MidiPanel } from './MidiPanel'
@@ -19,8 +20,8 @@ import { ExtensionsPanel } from './ExtensionsPanel'
 const ALL_PAGES: { id: SettingsPage; icon: IconName; label: string; hint: string }[] = [
   { id: 'geral', icon: 'gear', label: 'General', hint: 'Size, colours, jog and track' },
   { id: 'skins', icon: 'layers', label: 'Skins', hint: 'Dark, white and more looks' },
-  { id: 'ext', icon: 'plus', label: 'Extensions', hint: 'Effects, sounds, skins and controllers' },
-  { id: 'decks', icon: 'disc', label: 'Decks', hint: 'DUB and ◀◀ Rewind buttons' },
+  { id: 'ext', icon: 'plus', label: 'Extensions', hint: 'Add or remove parts of the app' },
+  { id: 'decks', icon: 'disc', label: 'Decks', hint: 'Loading, SYNC, DUB and ◀◀ Rewind' },
   { id: 'audio', icon: 'speaker', label: 'Audio', hint: 'Master output, headphones, mic input' },
   { id: 'midi', icon: 'midi', label: 'Controls', hint: 'MIDI controller, gamepad and keyboard' },
   { id: 'celular', icon: 'phone', label: 'Phone', hint: 'The phone becomes a wireless controller' },
@@ -97,6 +98,7 @@ export function SettingsModal() {
             {page === 'midi' && <MidiPanel />}
             {page === 'decks' && (
               <div className="sm-decks">
+                <LoadPanel />
                 <DubPanel />
                 <RewindPanel />
               </div>

@@ -1861,6 +1861,7 @@ tr.fresh {
   inset: 0;
   background: #0a0907;
   transform-origin: top;
+  will-change: transform; /* moves every frame: slid by the graphics chip, not painted again */
 }
 
 .meter.clip {
@@ -11530,6 +11531,29 @@ button.ru-ear:disabled {
   white-space: nowrap;
 }
 
+.ap2-out {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 230px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.ap2-out b {
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ap2-out i {
+  color: var(--dim);
+  font-size: 10px;
+  font-style: normal;
+}
+
 .ap2-hint {
   flex-basis: 100%;
   margin: 2px 2px 0;
@@ -21039,6 +21063,11 @@ button.lv-chip {
   background: var(--panel-2);
   border: 1px solid var(--line);
 }
+.dl-server-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .dl-server label {
   color: var(--dim);
   font-size: 10px;
@@ -21054,6 +21083,10 @@ button.lv-chip {
 .dl-server-row input {
   flex: 1 1 220px;
   min-width: 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
   font-size: 12px;
 }
 .dl-server p {
@@ -21764,7 +21797,7 @@ button.lv-chip {
   }
 }
 /* Laptop heights (1280×800): the whole desk and dub column still fit without scrolling. */
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk {
     padding-top: 5px;
     padding-bottom: 4px;
@@ -24259,7 +24292,7 @@ body {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: calc(50% + 68px);
+  left: calc(50% + 126px); /* half the counter, and air */
   right: 12px;
   display: flex;
   align-items: center;
@@ -26234,6 +26267,18 @@ body {
   background: #22201b;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
 }
+/* A long list (the kits): two columns, read down. */
+.rowmenu.long {
+  display: block;
+  width: 330px;
+  columns: 2;
+  column-gap: 2px;
+}
+.rowmenu.long button {
+  width: 100%;
+  margin-bottom: 2px;
+  break-inside: avoid;
+}
 .app .rowmenu button,
 .rowmenu button {
   height: 26px;
@@ -26318,7 +26363,7 @@ body {
 .app .bottom .desk .desk-scale {
   margin: 7px 0;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-level,
   .app .bottom .desk .desk-scale {
     margin: 5px 0;
@@ -26337,7 +26382,7 @@ body {
   height: 13px;
   line-height: 13px;
 }
-@media (min-height: 851px) {
+@container desk (min-height: 340.01px) {
   .app .bottom .desk .desk-send .knob-dial {
     width: 28px;
     height: 28px;
@@ -26352,7 +26397,7 @@ body {
 .app .bottom .desk .desk-strips {
   padding-top: 8px;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-strips {
     padding-top: 7px;
   }
@@ -26495,7 +26540,7 @@ body {
 .app .bottom .desk .desk-fx > .desk-key:disabled {
   opacity: 0.75;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-fx {
     gap: 4px;
     padding-block: 5px;
@@ -28468,7 +28513,7 @@ body {
 .app .bottom .desk .desk-strip.off > :not(.desk-sends) {
   opacity: 0.4;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-strips .desk-page {
     gap: 4px;
   }
@@ -31683,7 +31728,7 @@ body {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: 10px;
-  height: min(360px, calc(100vh - 170px));
+  height: min(400px, calc(100vh - 170px));
 }
 .grv-genres,
 .grv-styles {
@@ -31769,6 +31814,23 @@ body {
   color: var(--dim);
   font-size: 9px;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* What a style plays: its kit, then the sounds of bass, keys and lead. */
+.grv-plays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 9px;
+  margin-top: 3px;
+  color: var(--dim);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.grv-plays > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   white-space: nowrap;
 }
 .grv-meta {
@@ -32430,6 +32492,36 @@ body {
 .app .jam .je-tb .jam-key.je-clear {
   width: 52px;
   padding: 0;
+}
+
+/* A low panel (13" screens): the eight rows take the room of the velocity lane, so every name can be read. */
+.je {
+  container: je / size;
+}
+@container je (max-height: 215px) {
+  .je-main > .je-vel {
+    display: none;
+  }
+  .je-main > .je-grid {
+    gap: 1px;
+  }
+  .je-grid .je-line.je-nums {
+    height: 13px;
+  }
+  .je-grid .je-line button {
+    --d: 1px;
+    --lip: 0px;
+    --socket: 0.5px;
+  }
+  .app .jam .je-grid .je-line .jam-key {
+    padding-block: 0;
+    font-size: 9px;
+    line-height: 1;
+  }
+  .app .jam .je-line .meter,
+  .app .jam .je-line .meter .meter-bar {
+    height: 8px;
+  }
 }
 
 /* ── the drum grid ── */
@@ -34230,7 +34322,7 @@ body {
   gap: 10px;
   justify-content: center;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-send .knob-dial:not(#x),
   .app .bottom .desk .desk-fxknob .knob-dial:not(#x),
   .app .bottom .desk .desk-fxknob.ret .knob-dial:not(#x) {
@@ -35047,7 +35139,7 @@ body {
   background: color-mix(in srgb, var(--aux-c) 22%, #1d1a15);
   color: #f6f1e6;
 }
-@media (max-height: 850px) {
+@container desk (max-height: 340px) {
   .app .bottom .desk .desk-page .desk-auxkey:not(#x) {
     height: 22px;
   }
@@ -35390,6 +35482,31 @@ body {
   font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.1em;
+}
+/* An extension's card is not a key itself: its keys are at its foot, on one line across the row. */
+.app .sx-card.still:not(#x) {
+  grid-template-rows: auto auto auto 1fr;
+  align-content: stretch;
+  cursor: default;
+}
+.sx-keys {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.app .sx-card .sx-err {
+  color: var(--ui-text);
+  font-weight: 700;
+}
+.sx-sector {
+  margin: 24px 0 8px;
+  color: var(--ui-dim);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+.sx-lead + section .sx-sector {
+  margin-top: 0;
 }
 
 /* LIGHT skin (beta): the dark app turned to daylight in one step, hues kept (invert, then the hue turned
@@ -35979,4 +36096,389 @@ html[data-theme='light'] .app :is(img, video, .sx-swatch) {
 }
 .sg-ses .jam-ses-row .jam-key {
   flex: 1;
+}
+
+/* ═════════ Faders: smooth under a controller ═════════
+   What moves with every message has a layer of its own, so a frame redraws the cap and not the mixer around
+   it. The crossfader's A and B follow its position: no colour fade on top (it never got to finish). */
+.app .mixer .xf-side,
+.app .mixer .xf-track,
+.app .mixer .vfader {
+  will-change: transform;
+}
+.app .mixer .xf-side {
+  transition-property: transform;
+}
+
+/* ═════════ Library: the DJ's own server ═════════ */
+.srv-head {
+  position: sticky;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 6px 8px;
+}
+.srv-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.srv-head > i {
+  flex: 1;
+}
+.srv-head > button {
+  flex: none;
+}
+.library .lib-tracks tr.gap,
+.library .lib-tracks tr.gap:hover {
+  background: none;
+}
+.library .lib-tracks tr.gap td {
+  padding: 0;
+  border: 0;
+}
+.library .lib-lists .lib-list.lib-server {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.library .lib-lists {
+  overflow-x: hidden;
+}
+.library .lib-lists .lib-list {
+  min-width: 0;
+}
+.library .lib-lists .lib-list > button:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.srv-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(560px, 100%);
+  margin: auto;
+  padding: 12px;
+}
+.srv-setup strong {
+  font-size: 16px;
+}
+.srv-setup p {
+  margin: 0;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.srv-setup p.err {
+  color: var(--err);
+}
+.srv-setup .dl-server-field {
+  width: 100%;
+}
+.srv-setup label,
+.srv-facts dt {
+  color: var(--dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.srv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.srv-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.srv-keys {
+  display: flex;
+  gap: 8px;
+}
+
+/* ═════════ "Load anyway?" ═════════ */
+.lg {
+  display: grid;
+  gap: 16px;
+  width: min(540px, 100%);
+  padding: 24px;
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+}
+.lg h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.lg p {
+  margin: 0 0 6px;
+  color: var(--ui-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lg p b {
+  color: var(--ui-text);
+}
+.lg-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st .ap2-info.lg-note {
+  flex-basis: 100%;
+  line-height: 1.4;
+  white-space: normal;
+}
+.lg-cancel {
+  margin-left: auto;
+}
+.lg footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ui-text-2);
+  font-size: 11px;
+}
+.lg footer button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* STEMS never scrolls: the desk is as tall as its panel, and gives up room by the panel's own height (the
+   divider moves it, not only the window). Each step keeps every control; the faders take what is left. */
+.app .bottom .panel:has(> .desk) {
+  container: desk / size;
+}
+.app .bottom .panel > .desk:not(#x) {
+  height: 100%;
+  min-height: 150px;
+}
+.app .bottom .desk .desk-strips:not(#x) {
+  grid-template-rows: auto minmax(40px, 1fr) auto auto;
+  min-height: 0;
+}
+/* BYP and CLEAR share a line. */
+@container desk (max-height: 400px) {
+  .app .bottom .desk .desk-fx:not(#x) {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    column-gap: 3px;
+  }
+  .app .bottom .desk .desk-fx > :not(.desk-key):not(#x) {
+    grid-column: 1 / -1;
+  }
+  .app .bottom .desk .desk-fx > .desk-key:not(#x):not(#y) {
+    height: 26px;
+    margin: 0;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .app .bottom .desk .desk-fx > .desk-key .dm-ic:not(#x) {
+    display: none;
+  }
+}
+/* Low: CUE is its headphones beside the name, and the fader gets that line. */
+@container desk (max-height: 300px) {
+  .app .bottom .desk .desk-strip > .desk-plate:not(#x) {
+    grid-area: 3 / 1;
+    justify-self: start;
+    width: calc(100% - 18px);
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .app .bottom .desk .desk-strip > .desk-plate .dm-ic:not(#x) {
+    display: none;
+  }
+  .app .bottom .desk .desk-strip > .desk-cue:not(#x) {
+    grid-area: 3 / 1;
+    justify-self: end;
+    width: 16px;
+    height: 21px;
+    font-size: 0;
+  }
+  .app .bottom .desk .desk-strip > .desk-cue svg:not(#x) {
+    width: 11px;
+    height: 11px;
+  }
+}
+/* Very low: the send knobs go, their numbers stay on one line. AUX 1–4 beside the deck's name put the
+   sends on the faders. The effect column turns wide, its three knobs side by side. */
+@container desk (max-height: 235px) {
+  .app .bottom .desk .desk-sends:not(#x) {
+    grid-template-columns: repeat(4, 16px);
+    column-gap: 1px;
+  }
+  .app .bottom .desk .desk-send .knob-dial:not(#x) {
+    display: none;
+  }
+  .app .bottom .desk .desk-send .desk-grp:not(#x) {
+    width: 16px;
+  }
+  .app .bottom .desk .desk-strip:not(#x) {
+    padding-top: 6px;
+  }
+  .app .bottom .desk .desk-fx:not(#x) {
+    grid-template-columns: 1fr 1fr;
+    width: 136px;
+  }
+  .app .bottom .desk .desk-fx > .desk-pick:not(#x) {
+    grid-column: auto;
+  }
+  .app .bottom .desk .desk-fxknobs:not(#x) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-around;
+    gap: 4px;
+  }
+  .app .bottom .desk .desk-fxknob:not(#x) {
+    flex: 1 1 0;
+    align-self: center;
+    border-top: 0;
+  }
+  .app .bottom .desk .desk-fxknob > span:not(#x) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .app .bottom .desk .plg2-group:not(#x) {
+    padding-top: 3px;
+  }
+  .app .bottom .desk .plg2-group .plg2-grid:not(#x) {
+    gap: 3px;
+  }
+  .app .bottom .desk .plg2-group .plg2-key:not(#x) {
+    height: 19px;
+  }
+}
+
+/* The tab row with many tabs (extensions installed) on a laptop: the tabs not open drop their icon and get
+   air between the names, and the library's keys go short. The search takes what that frees. */
+@media (max-width: 1560px) {
+  .app .bottom .tabs:has(> .tab:nth-of-type(7)) > .tab:not(.active) .ic-tag > .dm-ic:not(#x) {
+    display: none;
+  }
+  .app .bottom .tabs:has(> .tab:nth-of-type(7)) > .tab:not(#x) {
+    padding: 0 9px;
+  }
+  .app .bottom .tabs:has(> .tab:nth-of-type(7)) .lib-top .lib-wide {
+    display: none;
+  }
+  .app .bottom .tabs:has(> .tab:nth-of-type(7)) .lib-top .btn.lib-add:not(#x):not(#y) {
+    width: 64px;
+  }
+}
+
+/* Deck header on a laptop: the title takes the whole lower line, under the two small keys, and the BPM
+   box only what "140.0" and the gap to the other deck need. */
+@media (max-width: 1560px) {
+  .app .deck .dk-head:not(#x) {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto 88px;
+    grid-template-rows: 17px 14px;
+    align-items: center;
+    row-gap: 0;
+  }
+  .app .deck .dk-head > .deck-title:not(#x) {
+    display: contents;
+  }
+  .app .deck .dk-head > .dk-cover:not(#x) {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+  .app .deck .dk-head > .deck-title > span:not(#x) {
+    grid-area: 1 / 2;
+  }
+  .app .deck .dk-head > .deck-title > strong:not(#x) {
+    grid-area: 2 / 2 / 3 / 5;
+  }
+  .app .deck .dk-head > .deck-title > span:not(#x) {
+    justify-content: flex-start;
+    justify-self: stretch;
+  }
+  /* The list opens under the header and as wide as it, not from its key: it stays inside its deck. */
+  .app .deck .dk-head > .dk-load:not(#x) {
+    grid-area: 1 / 3;
+    align-self: start;
+    position: static;
+    width: 18px;
+    height: 15px;
+  }
+  .app .deck .dk-head > .dk-load > .dk-load-key:not(#x) {
+    width: 18px;
+    height: 15px;
+  }
+  .app .deck .dk-head > .dk-load > .dk-load-pop:not(#x):not(#y) {
+    top: 100%;
+    right: 0;
+    left: 0;
+    width: auto;
+  }
+  .app .deck .dk-head > .eject:not(#x) {
+    grid-area: 1 / 4;
+    align-self: start;
+    height: 15px;
+  }
+  .app .deck .dk-head > .bpm:not(#x) {
+    grid-area: 1 / 5 / 3 / 6;
+    width: 88px;
+    min-width: 0;
+  }
+}
+/* The artist beside the badge ends in "…", never cut mid-letter. */
+.app .deck .deck-title .dk-artist {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The waveform's zoom keys stand clear of the time left, which is written at the right end of each lane. */
+.app .trackview .tv-zoom:not(#x) {
+  right: 58px;
+}
+
+/* Top bar on a laptop: one busy line at a time (the rest in its tooltip). On air, COPY LINK, INVITE and STOP
+   are their icons and the level steps aside (the mixer has it), so nothing runs under the bar counter. */
+@media (max-width: 1560px) {
+  .app .topbar .tb-status > .tb-busy:not(:first-child) {
+    display: none;
+  }
+  .app .topbar .tb-show:has(.lv-chip) > .tb-meter:not(#x) {
+    display: none;
+  }
+  .app .topbar .lv-via {
+    display: none; /* the key's tooltip says it */
+  }
+  .app .topbar .lv-bar > .lv-short:not(#x) {
+    width: 28px;
+    padding: 0;
+    font-size: 0;
+  }
+  .app .topbar .lv-bar > .lv-short .ic-tag:not(#x) {
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+  }
+  .app .topbar .lv-bar > .lv-short .ic-tag > .dm-ic:not(#x) {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+  }
 }

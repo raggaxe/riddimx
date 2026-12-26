@@ -35,3 +35,14 @@ export const browseLoad = (deck: 'A' | 'B' | 'free'): void => ask({ step: 0, loa
 
 /** The library panel takes every waiting request at once. */
 export const takeBrowse = (): BrowseRequest[] => browse.take()
+
+/** The list the library opens on, asked by another page (Download → SEE TRACKS). */
+let asked: string | null = null
+export function showList(name: string | null): void {
+  asked = name
+}
+export function listAsked(): string | null {
+  const name = asked
+  asked = null
+  return name
+}

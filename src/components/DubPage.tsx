@@ -5,6 +5,7 @@ import { DUB_PRESET_DRAG, dubBox, FACTORY, padLit, PATCH_LIMITS, SOUND_PADS, SUR
 import { dropToEdit, myDrops } from '../engine/mydrops'
 import { outboard } from '../engine/outboard'
 import { DROP_PAD, PAD_GAIN, PAD_PAGE, padName, sampler } from '../engine/sampler'
+import { extensions } from '../extensions'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { AiFireKey, AiFireSay, FireButton } from './CentrePages'
@@ -151,6 +152,9 @@ function FireKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
   )
 }
 
+/** The Drops tab, or where to install it. */
+const openDrops = (): void => (extensions.has('voice') ? ui.open('voice') : ui.openSettings('ext'))
+
 /**
  * DROP: plays the drop on it (from the Drops tab, or picked here); with none, it takes the bass out for
  * one bar. Right click, or a click on the name, lists the bank; a drop dragged from the bank goes on it.
@@ -161,6 +165,8 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
   const { dropping } = useStore(outboard)
   const playing = useStore(dubBox).dropPlaying
   const { list } = useStore(myDrops)
+  useStore(extensions)
+  const canMake = extensions.has('voice')
   const [at, setAt] = useState<At | null>(null)
   const [over, setOver] = useState(false)
   const name = padName(slot)
@@ -227,11 +233,11 @@ function DropKeyBlock({ editing, edit }: { editing: boolean; edit?: () => void }
               ))}
             </div>
           ) : (
-            <p className="dx-none">No drops yet. Make one in the Drops tab.</p>
+            <p className="dx-none">{canMake ? 'No drops yet. Make one in the Drops tab.' : 'No drops yet. Install Drops to make them.'}</p>
           )}
           <div className="dbx-pop-foot">
-            <button role="menuitem" onClick={() => (ui.open('voice'), setAt(null))}>
-              <Tag icon="voice">Drops tab</Tag>
+            <button role="menuitem" onClick={() => (openDrops(), setAt(null))}>
+              <Tag icon="voice">{canMake ? 'Drops tab' : 'Get Drops'}</Tag>
             </button>
             {name && (
               <button
@@ -461,13 +467,15 @@ function DropSettings() {
   const { onBar, bassCut } = useStore(dropKey)
   const d = useStore(dubBox)
   const { list } = useStore(myDrops)
+  useStore(extensions)
+  const canMake = extensions.has('voice')
   const fx = d.dropFx
   const name = padName(slot)
   const [pLo, pHi] = PATCH_LIMITS.pitch
   const edit = () => {
     const kept = list.find((x) => holds(slot, x))
-    if (kept) dropToEdit.ask(kept.id)
-    ui.open('voice')
+    if (kept && canMake) dropToEdit.ask(kept.id)
+    openDrops()
   }
   const off = !name
   return (
@@ -521,7 +529,7 @@ function DropSettings() {
         <button className={'dx-key' + (bassCut ? ' on' : '')} aria-pressed={bassCut} disabled={off} onClick={() => dropKey.setBassCut(!bassCut)} title="As the drop plays, the bass also goes out for one bar">
           <Tag icon="cut">BASS CUT</Tag>
         </button>
-        <button className="dx-key dx-more" onClick={edit} title={name ? 'Open this drop in the Drops tab' : 'Make a drop in the Drops tab'} aria-label="Edit in Drops">
+        <button className="dx-key dx-more" onClick={edit} title={!canMake ? 'To make or change drops, install Drops (Settings → Extensions)' : name ? 'Open this drop in the Drops tab' : 'Make a drop in the Drops tab'} aria-label="Edit in Drops">
           ⋯
         </button>
       </div>

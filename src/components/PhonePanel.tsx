@@ -165,7 +165,7 @@ function AnywhereBody() {
               ? 'Connecting to the server…'
               : pr.state === 'none'
                 ? relayEditable
-                  ? 'This app has no RiddimX server yet (set it in the LIVE panel: GO LIVE, then click LIVE).'
+                  ? 'This app has no RiddimX server yet (set it in the LIVE panel, with the Go Live extension: LIVE, then click LIVE again).'
                   : 'Not available in this version: use the Wi-Fi link.'
                 : pr.state === 'error'
                   ? "Couldn't reach the server: " + pr.error

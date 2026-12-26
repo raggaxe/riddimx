@@ -116,14 +116,23 @@ const FILLS_4: [number, number, number][][] = [
   [[RIM, 0, 1], [RIM, 1, 1], [PERC, 2, 1], [SNARE, 3, 2]],
   [[SNARE, 0, 1], [PERC, 1, 1], [SNARE, 2, 1], [PERC, 3, 2]],
   [[SNARE, 0, 2], [SNARE, 2, 1], [SNARE, 3, 1]],
+  [[SNARE, 0, 1], [SNARE, 1, 1], [PERC, 2, 1], [KICK, 3, 2], [CLAP, 3, 2]],
+  [[PERC, 0, 1], [PERC, 1, 1], [KICK, 2, 1], [SNARE, 3, 2]],
+  [[KICK, 0, 2], [CLAP, 0, 2], [KICK, 3, 2], [SNARE, 3, 2]],
+  [[SNARE, 0, 1], [KICK, 1, 1], [KICK, 2, 1], [SNARE, 3, 2]],
 ]
 /** Over 8 steps (the last two beats): a run on the eighths that tightens into sixteenths. */
 const FILLS_8: [number, number, number][][] = [
   [[SNARE, 0, 1], [SNARE, 2, 1], [SNARE, 4, 1], [SNARE, 5, 1], [SNARE, 6, 1], [SNARE, 7, 2]],
   [[KICK, 0, 1], [SNARE, 2, 1], [KICK, 4, 1], [SNARE, 5, 1], [RIM, 6, 1], [SNARE, 7, 2]],
   [[RIM, 0, 1], [RIM, 2, 1], [SNARE, 4, 1], [SNARE, 5, 1], [SNARE, 6, 2], [SNARE, 7, 2]],
+  [[SNARE, 0, 1], [SNARE, 1, 1], [PERC, 2, 1], [PERC, 3, 1], [SNARE, 4, 1], [SNARE, 5, 1], [PERC, 6, 1], [KICK, 7, 2]],
+  [[SNARE, 0, 2], [KICK, 1, 1], [SNARE, 3, 2], [KICK, 4, 1], [SNARE, 6, 2], [PERC, 7, 1]],
+  [[SNARE, 0, 1], [PERC, 1, 1], [KICK, 2, 1], [SNARE, 3, 1], [PERC, 4, 1], [KICK, 5, 1], [SNARE, 6, 1], [CLAP, 7, 2], [KICK, 7, 2]],
+  [[KICK, 0, 2], [SNARE, 0, 2], [KICK, 3, 2], [SNARE, 3, 2], [KICK, 6, 2], [SNARE, 6, 2]],
 ]
-export const FILL_COUNT = FILLS_4.length
+/** How many fills there are over one beat and over two. */
+export const FILL_COUNT = { 4: FILLS_4.length, 8: FILLS_8.length } as const
 
 /**
  * FILL: a fill over the last 4 steps (`span` 4) or 8 steps (`span` 8) of the pattern; the steps before
@@ -140,6 +149,12 @@ export function fill(steps: number[][], length: number, span: 4 | 8, seed: numbe
   }
   for (const [v, at, val] of shape) s[v][from + at] = Math.max(s[v][from + at], val)
   return s
+}
+
+/** How hard the hits of a fill are: it climbs to its last one. */
+export function fillVel(steps: number[][], length: number, span: 4 | 8): number[][] {
+  const from = length - span
+  return steps.map((row, v) => row.map((x, i) => (x && i >= from && i < length && v !== SH ? (x === 2 ? 1 : Math.round((0.5 + (0.35 * (i - from)) / (span - 1)) * 100) / 100) : 0)))
 }
 
 /** Candidate notes MORE may add, heaviest first: [voice, step] on free steps that fit the groove. */

@@ -1,5 +1,5 @@
 import { library, type Entry } from './library'
-import { desktop } from './engine/ytremote'
+import { canSeparate } from './engine/ai/models'
 import { decks } from './engine/deck'
 import { KARAOKE_TAG } from './engine/ai/karaoke'
 import { canSplitVox } from './engine/ai/vocalsplit'
@@ -21,7 +21,7 @@ export interface TrackProcessing {
  * files the app can no longer reach).
  */
 export function processingOf(entry: Entry): TrackProcessing | null {
-  if (entry.kind !== 'local' || !library.reachable(entry)) return null
+  if (entry.kind !== 'local' || library.remote(entry) || !library.reachable(entry)) return null
   if (library.unreadable(entry)) {
     return { bpm: 'error', key: 'error', stems: 'error', vox: 'error', error: 'The file is damaged or not an audio format the app reads.' }
   }
@@ -37,7 +37,7 @@ export function processingOf(entry: Entry): TrackProcessing | null {
         ? 'queued'
         : entry.stems === 'error'
           ? 'error'
-          : entry.stems || !desktop?.stemsSave // in the browser nothing separates: nothing to wait for
+          : entry.stems || !canSeparate() // no AI Stems here: nothing to wait for
             ? 'done'
             : 'queued'
   // LEAD and BACKING: split by the library's queue, or by a deck the track was loaded on (it does not wait).

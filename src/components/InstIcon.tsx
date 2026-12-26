@@ -14,7 +14,73 @@ const electric = (
     <path d="M8.2 7.8 13 3M11.8 1.800l2.4 2.4" />
   </>
 )
+const accordion = (
+  <>
+    <path d="M2 3.5h3v9H2zM11 3.5h3v9h-3z" />
+    <path d="M5 4.5l1.5 1L8 4.5l1.5 1 1.500-1M5 11.5l1.5-1 1.500 1 1.500-1 1.500 1M6.500 5.500v5M8 4.500v7M9.500 5.500v5" />
+  </>
+)
+/** The arranger keyboard: its screen over the keys. */
+const arranger = (
+  <>
+    <rect x="1.5" y="3" width="13" height="10" rx="1.2" />
+    <path d="M1.500 8h13M5 8v5M8 8v5M11 8v5M4 5.500h3.500M10 5.500h0M12 5.500h0" />
+  </>
+)
+const trumpet = (
+  <>
+    <path d="M1.500 8h8.300c1.700 0 3-1.200 4.400-3v6c-1.400-1.800-2.700-3-4.400-3" />
+    <path d="M5 5.500V11M7 5.500V11M5 11h2" />
+  </>
+)
+const small = (
+  <>
+    <circle cx="5" cy="11" r="2.800" />
+    <circle cx="5" cy="11" r=".7" />
+    <path d="M7 9l5.500-5.500M11.300 2.300l2.400 2.400" />
+  </>
+)
 const ICONS: Record<SoundId, React.ReactNode> = {
+  slap: (
+    <>
+      {electric}
+      <path d="M11.500 10l2.500 2.500M14 9.500v3h-3" />
+    </>
+  ),
+  '808': <path d="M1.500 8c.8-7 2-7 2.800 0s1.800 5 2.500 0 1.600-3.500 2.300 0 1.500 2 2.200 0 1.500-.8 3.200 0" />,
+  'key-bass': arranger,
+  'organ-bass': <path d="M2 13V7M5 13V3M8 13V6M11 13V9M14 13v-2" />,
+  reese: <path d="M1.500 10 5 4.500V10l3.500-5.500V10L12 4.500V10M4 13l3.500-5.500V13L11 7.500V13l3.500-5.500" />,
+  accordion,
+  keyboard: arranger,
+  brass: trumpet,
+  stab: <path d="M3 13V3l4 10M7 13V5l3.500 8M10.500 13V8l3 5M1.500 13h13" />,
+  pad: <path d="M1.500 11c2-5 4.500-5 6.500-2s4.500 2 6.500-3M1.500 13.500c2-3 4.500-3 6.500-1.500s4.500 1 6.500-2" />,
+  nylon: small,
+  marimba: <path d="M2 4v8M5 4.500v7M8 5v6M11 5.500v5M14 6v4M1.500 6.500l13 1.200" />,
+  sanfona: accordion,
+  piseiro: arranger,
+  trumpet,
+  cavaco: small,
+  whistle: (
+    <>
+      <circle cx="5.500" cy="9.500" r="3.500" />
+      <path d="M5.500 6h9v3H9M9.500 6v1.500" />
+    </>
+  ),
+  pluck: <path d="M1.500 12.500h2V3c1 6 2.500 9 5 9.300s4 .2 6 .2" />,
+  steelpan: (
+    <>
+      <ellipse cx="8" cy="6" rx="6.300" ry="3" />
+      <path d="M1.700 6v3.500c0 1.700 2.800 3 6.300 3s6.300-1.300 6.300-3V6M6 6h0M9.500 5.300h0M9 7.300h0" />
+    </>
+  ),
+  distorted: (
+    <>
+      {electric}
+      <path d="M11 9.500 9.800 12h2.600l-1.200 2.500" />
+    </>
+  ),
   sub: <path d="M1.5 8c1.7-6 4.8-6 6.5 0s4.8 6 6.5 0" />,
   finger: electric,
   pick: (

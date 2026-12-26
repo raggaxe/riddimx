@@ -18,6 +18,7 @@ const { createLive } = require('./live.cjs')
 const { setupMusicFolder } = require('./musicfolder.cjs')
 const { setupDownloads } = require('./downloads.cjs')
 const { setupSounds } = require('./sounds.cjs')
+const { createModels, modelFile } = require('./models.cjs')
 
 // VX_ORIGIN (from source only) points a test run at another dev server, so it never touches the DJ's app on 5173.
 const ORIGIN = (!app.isPackaged && process.env.VX_ORIGIN) || 'http://127.0.0.1:5173'
@@ -85,6 +86,19 @@ function serveDist() {
       res.writeHead(403).end()
       return
     }
+    if (pathname.startsWith('/models/')) {
+      // The AI models are not in the app: they are where the AI Stems extension downloaded them.
+      const model = modelFile(pathname.slice('/models/'.length))
+      const from = model && fs.createReadStream(model)
+      if (!from) return void res.writeHead(404).end('Not found')
+      from.once('error', () => (res.headersSent ? res.destroy() : res.writeHead(404).end('Not found')))
+      from.once('open', () => {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': fs.statSync(model).size, 'Cache-Control': 'no-cache' })
+        from.pipe(res)
+      })
+      res.once('close', () => from.destroy())
+      return
+    }
     fs.readFile(file, (err, data) => {
       if (err) {
         res.writeHead(404).end('Not found')
@@ -125,6 +139,8 @@ const STEM_NAMES = ['vocals', 'drums', 'bass', 'other']
 // The model the app separates with (src/engine/ai/demucs.ts MODEL). Stems made by another one are done again.
 const STEM_MODEL = 'htdemucs'
 const stemsDir = (id) => path.join(app.getPath('userData'), 'stems', id)
+/** Where the pieces of a track's new WAV files are put together (vx:pcm-part) until they are stored. */
+const sentDir = (id) => stemsDir(id) + '.in'
 
 /**
  * The model that made this track's stored stems, or null when there are none. Stems by an older model
@@ -170,25 +186,6 @@ function run(cmd, args, onLine, env) {
 }
 
 /** A 16-bit PCM WAV file from interleaved stereo float32. */
-function wav16(pcm, rate) {
-  const n = pcm.length
-  const out = Buffer.alloc(44 + n * 2)
-  out.write('RIFF', 0)
-  out.writeUInt32LE(36 + n * 2, 4)
-  out.write('WAVEfmt ', 8)
-  out.writeUInt32LE(16, 16)
-  out.writeUInt16LE(1, 20)
-  out.writeUInt16LE(2, 22)
-  out.writeUInt32LE(rate, 24)
-  out.writeUInt32LE(rate * 4, 28)
-  out.writeUInt16LE(4, 32)
-  out.writeUInt16LE(16, 34)
-  out.write('data', 36)
-  out.writeUInt32LE(n * 2, 40)
-  for (let i = 0; i < n; i++) out.writeInt16LE(Math.round(Math.max(-1, Math.min(1, pcm[i])) * 32767), 44 + i * 2)
-  return out
-}
-
 /** A PCM WAV file (16 or 24 bit) from interleaved stereo float32: EXPORT STEMS in the library. */
 function wavPcm(pcm, rate, bits) {
   const bytes = bits === 24 ? 3 : 2
@@ -216,10 +213,10 @@ function wavPcm(pcm, rate, bits) {
 }
 
 /**
- * Stores the 4 stems the app separated (interleaved stereo float32 each) as AAC files for this track,
+ * Stores the 4 stems the app separated (the WAV files sent with vx:pcm-part) as AAC files for this track,
  * so the next time it loads they are there at once. afconvert comes with every Mac; elsewhere they stay WAV.
  */
-async function saveStems(id, stems, rate) {
+async function saveStems(id) {
   // Made in a folder of its own and swapped in at the end: stems already there stay usable until then.
   const final = stemsDir(id)
   const dir = final + '.new'
@@ -230,7 +227,7 @@ async function saveStems(id, stems, rate) {
     const encoded = await Promise.allSettled(
       STEM_NAMES.map(async (name) => {
         const wav = path.join(dir, name + '.wav')
-        await fs.promises.writeFile(wav, wav16(stems[name], rate))
+        await fs.promises.rename(path.join(sentDir(id), name + '.wav'), wav)
         if (process.platform !== 'darwin') return // no afconvert here: the WAV is kept as it is
         await run('/usr/bin/afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', wav, path.join(dir, name + '.part')])
         await fs.promises.rename(path.join(dir, name + '.part'), path.join(dir, name + '.m4a'))
@@ -245,6 +242,8 @@ async function saveStems(id, stems, rate) {
   } catch (e) {
     fs.rmSync(dir, { recursive: true, force: true })
     throw e
+  } finally {
+    fs.rmSync(sentDir(id), { recursive: true, force: true })
   }
   return readStems(final)
 }
@@ -266,14 +265,17 @@ function readVox(dir) {
   return Object.fromEntries(VOX_NAMES.map((name, i) => [name, fs.readFileSync(files[i])]))
 }
 
-async function saveVox(id, parts, rate) {
+async function saveVox(id) {
   const dir = stemsDir(id)
-  if (!stemsModel(dir)) return null // the stems themselves are not there (any more)
+  if (!stemsModel(dir)) {
+    fs.rmSync(sentDir(id), { recursive: true, force: true })
+    return null // the stems themselves are not there (any more)
+  }
   fs.rmSync(path.join(dir, 'vox.txt'), { force: true })
   await Promise.all(
     VOX_NAMES.map(async (name) => {
       const wav = path.join(dir, name + '.wav')
-      await fs.promises.writeFile(wav, wav16(parts[name], rate))
+      await fs.promises.rename(path.join(sentDir(id), name + '.wav'), wav)
       if (process.platform !== 'darwin') return
       await run('/usr/bin/afconvert', ['-f', 'm4af', '-d', 'aac', '-b', '256000', wav, path.join(dir, name + '.part')])
       await fs.promises.rename(path.join(dir, name + '.part'), path.join(dir, name + '.m4a'))
@@ -281,6 +283,7 @@ async function saveVox(id, parts, rate) {
     }),
   )
   fs.writeFileSync(path.join(dir, 'vox.txt'), VOX_MODEL)
+  fs.rmSync(sentDir(id), { recursive: true, force: true })
   return true
 }
 
@@ -398,8 +401,15 @@ app.whenReady().then(async () => {
     }
   })
   ipcMain.handle('vx:stems-available', () => true)
+  // AI Stems (Settings → Extensions): the models, downloaded when the DJ installs it.
+  const models = createModels()
+  ipcMain.handle('vx:models-state', (event) => (event.sender === win.webContents ? models.state() : null))
+  ipcMain.handle('vx:models-install', (event) =>
+    event.sender === win.webContents ? models.install((p) => !win.isDestroyed() && win.webContents.send('vx:models-progress', p)) : null,
+  )
+  ipcMain.handle('vx:models-remove', (event) => (event.sender === win.webContents ? models.remove() : null))
   setupMusicFolder({ app, dialog, ipcMain, win })
-  setupDownloads({ app, ipcMain, net, shell, win })
+  const servers = setupDownloads({ app, ipcMain, net, shell, win })
   setupSounds({ dialog, ipcMain, shell, win })
   // New versions from GitHub: checked, downloaded and installed when the DJ restarts (see updater.cjs).
   const updater = setupUpdater(win)
@@ -492,10 +502,10 @@ app.whenReady().then(async () => {
   const fitZoom = () => {
     if (win.isDestroyed()) return
     const [w, h] = win.getContentSize()
-    // Same rule as fitScale in src/ui.ts: enlarge with big windows; under 1280 px wide shrink as one piece
-    // (to 75 %, then the page scrolls sideways) so nothing gets squeezed out of shape.
+    // Same rule as fitScale in src/ui.ts: enlarge with big windows; under 1280 px wide or 780 px high
+    // shrink as one piece (to 75 %, then the page scrolls) so nothing gets squeezed out of shape.
     const up = Math.min(w / 1440, h / 900)
-    const fit = up >= 1 ? up : w < 1280 ? Math.max(0.75, w / 1280) : 1
+    const fit = up >= 1 ? up : Math.max(0.75, Math.min(1, w / 1280, h / 780))
     const factor = fit * userZoom
     if (Math.abs(win.webContents.getZoomFactor() - factor) > 0.001) win.webContents.setZoomFactor(factor)
   }
@@ -513,10 +523,34 @@ app.whenReady().then(async () => {
     if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return null
     return readStems(stemsDir(id))
   })
-  ipcMain.handle('vx:stems-save', (event, id, stems, rate) => {
-    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !stems) return null
-    if (!STEM_NAMES.every((name) => stems[name] instanceof Float32Array)) return null
-    return saveStems(id, stems, Number(rate) || 44100)
+  // One piece of a stem's WAV file; `first` starts the file anew.
+  ipcMain.handle('vx:pcm-part', async (event, id, name, bytes, first) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return null
+    if (![...STEM_NAMES, ...VOX_NAMES].includes(name) || !(bytes instanceof Uint8Array)) return null
+    const file = path.join(sentDir(id), name + '.wav')
+    if (first) await fs.promises.mkdir(sentDir(id), { recursive: true })
+    await fs.promises.writeFile(file, bytes, { flag: first ? 'w' : 'a' })
+    return true
+  })
+  const sent = (id, names) => names.every((name) => fs.existsSync(path.join(sentDir(id), name + '.wav')))
+  // Made already by the DJ's own server: brought over and stored as if made here.
+  ipcMain.handle('vx:stems-fetch', async (event, id) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return false
+    const final = stemsDir(id)
+    const dir = final + '.srv'
+    fs.rmSync(dir, { recursive: true, force: true })
+    try {
+      if (!(await servers.readyStems(id, dir, { names: STEM_NAMES, model: STEM_MODEL }, { names: VOX_NAMES, model: VOX_MODEL }))) return false
+      fs.rmSync(final, { recursive: true, force: true })
+      fs.renameSync(dir, final)
+      return true
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  ipcMain.handle('vx:stems-save', (event, id) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !sent(id, STEM_NAMES)) return null
+    return saveStems(id)
   })
 
   ipcMain.handle('vx:vox-has', (event, id) => {
@@ -534,10 +568,9 @@ app.whenReady().then(async () => {
     if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id)) return null
     return readVox(stemsDir(id))
   })
-  ipcMain.handle('vx:vox-save', (event, id, parts, rate) => {
-    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !parts) return null
-    if (!VOX_NAMES.every((name) => parts[name] instanceof Float32Array)) return null
-    return saveVox(id, parts, Number(rate) || 44100)
+  ipcMain.handle('vx:vox-save', (event, id) => {
+    if (event.sender !== win.webContents || !/^[0-9a-f]{40}$/.test(id) || !sent(id, VOX_NAMES)) return null
+    return saveVox(id)
   })
   // EXPORT STEMS: the DJ picks a folder, then each file is written there (only into the folder picked).
   let exportDir = null

@@ -1,20 +1,21 @@
-RiddimX 0.8.1 — real keys, the White skin, and SYNC that holds your tempo
+RiddimX 0.9.0: a JAM that plays your style, extensions, and a lighter app
 
-SYNC
-- Loading a new track on the deck you synced to no longer changes the tempo of the deck that is playing.
-- Settings → Sync: ASK (the default, a message offers to follow), KEEP BPM or FOLLOW.
+JAM
+- Pick a style and it brings its own drum kit, bass, keys and lead. 23 new drum kits and many new sounds: accordion, sanfona, piseiro keys, 808, cavaco, trumpet, steel pan.
+- New PISEIRO · FORRÓ styles: pisadinha, piseiro, vaquejada, arrocha and brega funk. 50 styles in all.
+- USE writes A groove, B moving, C full and D a 4-bar build. FILL · BUILD climbs for 1, 2 or 4 bars.
+- Better lines: hooks for each style, and a bass that turns around on the last bar. UNDO brings everything back.
 
-Keys and skins
-- Every button and pad is now a real key: it goes down when pressed and lights when on.
-- Dark: pads stay neutral and show their colour only while they sound.
-- The Light skin is now White, with coloured pads. The DARK / WHITE key in the top bar switches.
-- Green and cyan went back to yellow. The metronome, MON and headphone CUE light white (CUE with +M is red).
+Extensions
+- Settings → Extensions: JAM, AI Stems, Drops, Go Live and Downloads can be installed or removed. If you are updating, they all stay on.
+- The AI Stems models (217 MB) no longer come inside the app. They download by themselves the first time you open this version, only once. Stems already made keep playing.
 
-Pads
-- DUB pad N takes the sound you put on Sampler pad N. The Dub Box can still send its own sound to any of the sixteen.
-- TO DUB PAD on a Sampler pad copies it to the DUB pad you choose.
-- A DUB pad stays lit while its sound plays.
+Sound and library
+- Play the master on more than one speaker at the same time, Bluetooth included, each with its own volume and delay.
+- Loading a track over one that is playing asks first.
+- The tracks on your own server show in the library.
 
 Also
-- JAM, AUDIO IN: a bigger REC and lower loop slots.
-- The window no longer goes small enough to cut controls off.
+- Lighter: effects and channels nobody is using go to sleep and wake at once.
+- Fits 13-inch screens better, and STEMS no longer scrolls.
+- In the WHITE skin, the drum steps show their level again.

@@ -4,7 +4,7 @@ import { clock, BEATS_PER_BAR } from './clock'
 import { jam } from './jam'
 import { audioIn } from './audioin'
 import { sampler, PADS } from './sampler'
-import { toWav } from './drops'
+import { toWav } from './wavfile'
 
 /**
  * AUDIO IN looper: four loops (A B C D) on top of each other, each in its own AudioWorklet, made the first
@@ -311,6 +311,10 @@ class Looper extends Store<LooperState> {
     this.tracks = LOOPS.map(() => ({ node: null, at: 0, then: null, back: 'empty', last: null, start: 0, epoch: 0, resume: false, exports: [] }))
     this.out = mixer.ctx.createGain()
     this.out.connect(jam.strip.audioin.input)
+    // A loop on the clock or about to be: the strip is on before it sounds.
+    const sounding = () => this.state.slots.some((s) => s.next !== null || (s.mode !== 'empty' && s.mode !== 'stopped'))
+    jam.strip.audioin.users.add(sounding)
+    this.subscribe(() => sounding() && jam.strip.audioin.wake())
     clock.subscribe(() => this.clockMoved())
   }
 

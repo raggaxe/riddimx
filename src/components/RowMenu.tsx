@@ -53,7 +53,7 @@ export function RowMenu({ anchor, items, onClose }: { anchor: DOMRect; items: Ro
 
   const iconed = items.some((x) => x.icon)
   return createPortal(
-    <div ref={box} className="rowmenu" role="menu" style={at ?? { left: -999, top: -999 }}>
+    <div ref={box} className={'rowmenu' + (items.length > 18 ? ' long' : '')} role="menu" style={at ?? { left: -999, top: -999 }}>
       {items.map((item, i) => (
         <button
           key={item.label}

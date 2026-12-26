@@ -1,9 +1,17 @@
 import { useEffect } from 'react'
-import { mixer } from '../engine/mixer'
+import { MAX_OUT_DELAY, mixer, type ExtraOutput } from '../engine/mixer'
 import { mic } from '../engine/mic'
 import { useStore } from '../store'
 import { Knob } from './Knob'
 import { Tag } from './icons'
+import { Segment } from '../ui/kit'
+
+const STATUS: Record<Exclude<ExtraOutput['status'], 'on'>, string> = {
+  same: 'Already in use as master or headphone',
+  gone: 'Not connected: comes back by itself',
+  failed: "Couldn't open it: click REFRESH",
+}
+const ms = (v: number) => Math.round(v) + ' ms'
 
 /** The audio interface: where the sound goes (master, headphone) and where the microphone comes in. */
 export function AudioPanel() {
@@ -15,6 +23,8 @@ export function AudioPanel() {
   const ctx = mixer.ctx
   const latency = Math.round(((ctx.baseLatency || 0) + ((ctx as AudioContext & { outputLatency?: number }).outputLatency || 0)) * 1000)
   const hpOn = m.hpDevice !== ''
+  const main = m.masterDevice || m.defaultDevice
+  const free = m.devices.filter((d) => d.id !== main && d.id !== m.hpDevice && !m.extras.some((e) => e.id === d.id))
 
   const pct = (v: number) => Math.round(v * 100) + '%'
 
@@ -43,19 +53,55 @@ export function AudioPanel() {
           <button className="ap2-btn" onClick={() => mixer.testTone('master')} title="Three beeps on the master">
             <Tag icon="loud">TEST</Tag>
           </button>
+          {m.extras.length > 0 && (
+            <div className="ap2-knobs">
+              <Knob label="DELAY" value={m.masterDelay} min={0} max={MAX_OUT_DELAY} reset={0} format={ms} onChange={(v) => mixer.setMasterDelay(v)} />
+            </div>
+          )}
         </div>
+        {m.extras.map((e) => (
+          <div className="ap2-body" key={e.id} role="group" aria-label={'Extra speaker ' + e.label}>
+            <span className="ap2-out">
+              <b title={e.label}>{e.label || 'Speaker'}</b>
+              {e.status !== 'on' && <i>{STATUS[e.status]}</i>}
+            </span>
+            <button className="ap2-btn" disabled={e.status !== 'on'} onClick={() => mixer.testExtra(e.id)} title="Three beeps on this speaker only">
+              <Tag icon="loud">TEST</Tag>
+            </button>
+            <div className={'ap2-knobs' + (e.status === 'on' ? '' : ' bypassed')}>
+              <Knob label="DELAY" value={e.delay} min={0} max={MAX_OUT_DELAY} reset={0} format={ms} onChange={(delay) => mixer.setExtra(e.id, { delay })} />
+              <Knob label="VOLUME" value={e.volume} min={0} max={1} reset={1} origin={0} format={pct} onChange={(volume) => mixer.setExtra(e.id, { volume })} />
+            </div>
+            <button className="ap2-btn" onClick={() => void mixer.removeExtra(e.id)} aria-label={'Remove ' + e.label}>
+              REMOVE
+            </button>
+          </div>
+        ))}
+        {free.length > 0 && (
+          <div className="ap2-body">
+            <select value="" aria-label="Add a speaker to the master" title="The same master on one more output, as many as you want" onChange={(e) => void mixer.addExtra(e.target.value)}>
+              <option value="">+ Add speaker</option>
+              {free.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </section>
 
       <section className={'mx-sec ap2-unit' + (hpOn ? '' : ' off')} aria-label="Headphone">
         <header className="ap2-head">
           <b>Headphone</b>
           <span>cue · only you hear it</span>
+          {m.hpWide && <i className="ap2-tag">4 channels</i>}
         </header>
         <div className="ap2-body">
           <select
             value={m.hpDevice}
             aria-label="Headphone output"
-            title="No 4-channel interface: master on one output and headphones on another (e.g. USB or Bluetooth speakers and the Mac's headphone jack)"
+            title="Master on one output and headphones on another (e.g. Bluetooth speakers and the controller's headphone jack, or the Mac's)"
             onChange={(e) => void mixer.setHeadphoneDevice(e.target.value)}
           >
             <option value="">Off</option>
@@ -68,6 +114,17 @@ export function AudioPanel() {
                 </option>
               ))}
           </select>
+          {m.hpWide && m.hpDevice !== 'split' && (
+            <Segment
+              label="Headphone outputs"
+              items={[
+                { id: '12', label: 'OUT 1-2' },
+                { id: '34', label: 'OUT 3-4' },
+              ]}
+              value={m.hpChannels}
+              onChange={(c) => void mixer.setHeadphoneChannels(c)}
+            />
+          )}
           <button className="ap2-btn" disabled={!hpOn} onClick={() => mixer.testTone('phones')} title="Three beeps in the headphones">
             <Tag icon="loud">TEST</Tag>
           </button>
@@ -142,7 +199,7 @@ export function AudioPanel() {
 
       {/* A missing interface and output errors are shown as toasts. */}
       <p className="ap2-hint">
-        <b>Audio interface:</b> plug it into USB, click REFRESH, pick the interface as Master output and press TEST. 4-channel interface (or a controller with a headphone out): pick “Channels 3-4” for the headphones. No interface: master on the speakers and headphones on the Mac's headphone jack. Each channel's headphone button in the mixer sends that deck to the cue, even with the fader down.
+        <b>Audio interface:</b> plug it into USB, click REFRESH, pick the interface as Master output and press TEST. 4-channel interface (or a controller with a headphone out): pick “Channels 3-4” for the headphones. Master on other speakers (Bluetooth, the Mac's): pick the controller as Headphone, on OUT 3-4. More speakers: add them under Output master; if they echo, press the master's TEST and turn up DELAY on the one that sounds first. No interface: master on the speakers and headphones on the Mac's headphone jack. Each channel's headphone button in the mixer sends that deck to the cue, even with the fader down.
       </p>
     </div>
   )
