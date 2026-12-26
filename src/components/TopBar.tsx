@@ -259,7 +259,7 @@ export function TopBar() {
       {set.beatCounter && <BeatCounter />}
       {/* The right half: the busy line takes what is left beside the bar counter, which stays centred. */}
       <div className="tb-end">
-        <div className="tb-status" aria-live="polite">
+        <div className="tb-status" aria-live="polite" title={busy.join(' · ') || undefined}>
           {busy.map((text) => (
             <span key={text} className="tb-busy">
               <i aria-hidden="true" />

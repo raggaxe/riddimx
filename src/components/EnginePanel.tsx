@@ -84,7 +84,8 @@ export function EnginePanel({
       const h = host()
       const below = tl.top + ah + 6
       const fitsBelow = below + ht <= h.clientHeight - 8
-      setAt(clampTo(tl.left + aw / 2 - w / 2, fitsBelow ? below : tl.top - ht - 6))
+      // Its key may be half out of view (a page that scrolls): the panel is whole all the same.
+      setAt(clampTo(tl.left + aw / 2 - w / 2, fitsBelow ? below : Math.min(tl.top - ht - 6, h.clientHeight - ht - 8)))
     }
     place()
     window.addEventListener('resize', place)

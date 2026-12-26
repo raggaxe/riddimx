@@ -5,7 +5,7 @@ import { jam } from '../engine/jam'
 import { TRACKS, instrument } from '../engine/instrument'
 import { ui } from '../ui'
 import { drums, levelOf, PATTERNS, velocityOf, type PatternId } from '../engine/drums'
-import { KITS, VOICES } from '../engine/drumkit'
+import { KITS, VOICES, rowDrum } from '../engine/drumkit'
 import { Meter } from './Meter'
 import { JamTop, SideFader } from './JamTop'
 import { VOICE_SHORT, useDrumMenus, usePlayhead } from './drumShared'
@@ -162,7 +162,7 @@ export function DrumsPage() {
                   setAux(null)
                 }}
                 onContextMenu={(e) => menus.openVoiceMenu(e, v)}
-                title={(d.custom[v] ? `${name}: ${d.custom[v]!.name} (your sound)` : name) + (rec && playing ? '. Hit: written into the pattern (REC)' : '. Hit to hear it and set its level') + '. Right-click: edit or change the sound'}
+                title={(d.custom[v] ? `${name}: ${d.custom[v]!.name} (your sound)` : name + (rowDrum(d.kit, v) ? ' · ' + rowDrum(d.kit, v) : '')) + (rec && playing ? '. Hit: written into the pattern (REC)' : '. Hit to hear it and set its level') + '. Right-click: edit or change the sound'}
               >
                 <span>{d.custom[v] ? d.custom[v]!.name : VOICE_SHORT[v]}</span>
               </button>
@@ -231,7 +231,7 @@ export function DrumsPage() {
           <Icon name="trash" size={13} />
         </button>
         <span className="dm-gap" />
-        <button className="jam-key dm-grooves" onClick={menus.openGrooves} title="Styles by genre, FROM DECK, VARY, FILL, MORE and LESS">
+        <button className="jam-key dm-grooves" onClick={menus.openGrooves} title="Styles by genre, FROM DECK, VARY, FILL, BUILD, MORE and LESS">
           <Tag icon="grid">GROOVES</Tag>
         </button>
         <button className="jam-key dm-edit" onClick={(e) => menus.editSound(e.currentTarget, soundOf)} title={`Edit the sound of ${VOICES[soundOf]}: tune, decay, EQ, filter, drive, pan`}>

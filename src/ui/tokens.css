@@ -182,6 +182,10 @@
 }
 /* WHITE skin: deeper caps and a harder socket. */
 html[data-theme='light'] {
+  /* The drum steps by level, on white caps. */
+  --step-soft: linear-gradient(180deg, #ffe27a, #eec23c);
+  --step-med: linear-gradient(180deg, #ffae2b, #e8850a);
+  --step-hard: linear-gradient(180deg, #ff6a45, #d93a1a);
   --cap-plain: #4a453b; /* on white caps the plain light is the dark one */
   --cap-plain-ink: #fffaf0;
   --cap-extra: 1px;

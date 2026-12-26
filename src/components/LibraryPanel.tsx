@@ -408,7 +408,9 @@ export function LibraryPanel() {
       {entries.length > 0 && (
         <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
           {plus}
-          Add Music
+          <span>
+            Add<span className="lib-wide"> Music</span>
+          </span>
         </button>
       )}
       <label className="lib-search">
@@ -485,13 +487,13 @@ export function LibraryPanel() {
       >
         <Tag icon="spark">Suggest</Tag>
       </button>
-      <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : undefined}>
+      <span className="lib-count" title={analyzing ? 'Measuring BPM and key…' : total > 0 ? 'Total duration ' + hours(total) : undefined}>
         <span className="lib-stat">
           {note}
           {shown.length} {shown.length === 1 ? 'track' : 'tracks'}
         </span>
         {total > 0 && (
-          <span className="lib-stat" aria-label={'Total duration ' + hours(total)}>
+          <span className="lib-stat lib-wide" aria-label={'Total duration ' + hours(total)}>
             {time}
             {hours(total)}
           </span>

@@ -28,7 +28,8 @@ export interface Style {
   name: string
   bpm: number
   swing: number // 0.5 straight … 0.75
-  kit: 'roots' | 'steppers'
+  /** Its drum kit (drumkit.ts, kits.ts). */
+  kit: string
   hint: string
   base: Bar
   /** Written by hand when the rule would not suit the style. */
@@ -55,7 +56,7 @@ export const GENRES: Genre[] = [
         name: 'One drop',
         bpm: 72,
         swing: 0.56,
-        kit: 'roots',
+        kit: 'rockers',
         hint: 'Nothing on the one: kick and rim together on the three',
         base: {
           kick: '.... .... X... ....',
@@ -70,7 +71,7 @@ export const GENRES: Genre[] = [
         name: 'Rockers',
         bpm: 76,
         swing: 0.54,
-        kit: 'roots',
+        kit: 'rockers',
         hint: 'Kick on one and three, rim on three, the hats push forward',
         base: {
           kick: 'X... .... x... ....',
@@ -129,7 +130,7 @@ export const GENRES: Genre[] = [
         name: 'Lovers rock',
         bpm: 74,
         swing: 0.56,
-        kit: 'roots',
+        kit: 'rockers',
         hint: 'Soft one drop with a shaker, for the slow ones',
         base: {
           kick: '.... .... X... ....',
@@ -149,7 +150,7 @@ export const GENRES: Genre[] = [
         name: 'Ska',
         bpm: 118,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'studio',
         hint: 'Fast, snare on two and four, open hat on the offbeat',
         base: {
           kick: 'X... .... x... ....',
@@ -163,7 +164,7 @@ export const GENRES: Genre[] = [
         name: 'Rocksteady',
         bpm: 84,
         swing: 0.56,
-        kit: 'roots',
+        kit: 'studio',
         hint: 'Slower than ska, rim on two and four, the hats lay back',
         base: {
           kick: 'X... .... x... ....',
@@ -177,7 +178,7 @@ export const GENRES: Genre[] = [
         name: 'Nyabinghi',
         bpm: 70,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'nyabinghi',
         hint: 'Rasta heartbeat: the bass drum on one and three, funde on the beats, akete talks',
         base: {
           kick: 'X... .... X... ....',
@@ -197,7 +198,7 @@ export const GENRES: Genre[] = [
         name: '90s riddim',
         bpm: 96,
         swing: 0.52,
-        kit: 'steppers',
+        kit: 'digital',
         hint: 'Kick that skips, snare and clap on two and four',
         base: {
           kick: 'X... ...x X... ..x.',
@@ -211,7 +212,7 @@ export const GENRES: Genre[] = [
         name: 'Modern',
         bpm: 100,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'dancehall',
         hint: 'Clap on two and four, the kick bounces between them',
         base: {
           kick: 'X... ..x. ..x. x...',
@@ -225,7 +226,7 @@ export const GENRES: Genre[] = [
         name: 'Bashment',
         bpm: 96,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'dancehall',
         hint: '3-3-2 snare over a steady kick: the dem bow bounce',
         base: {
           kick: 'X... ..X. X... ..X.',
@@ -260,7 +261,7 @@ export const GENRES: Genre[] = [
         name: 'Digital dub',
         bpm: 72,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'digital',
         hint: '80s digital: steppers kick, rim and clap on three, busy hats',
         base: {
           kick: 'X... x... X... x...',
@@ -275,7 +276,7 @@ export const GENRES: Genre[] = [
         name: 'Dubwise half-time',
         bpm: 140,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'steppers',
         hint: 'Half-time at 140: one kick, snare on three, all space',
         base: {
           kick: 'X... .... .... ....',
@@ -296,7 +297,7 @@ export const GENRES: Genre[] = [
         name: 'Samba',
         bpm: 98,
         swing: 0.54,
-        kit: 'roots',
+        kit: 'samba',
         hint: 'Surdo on the two (KICK), tamborim (PERC), ganzá (SHAKER)',
         base: {
           kick: '.... X... .... X...',
@@ -310,7 +311,7 @@ export const GENRES: Genre[] = [
         name: 'Samba-reggae',
         bpm: 100,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'bahia',
         hint: 'Bahia: surdos in conversation, repique on the rim',
         base: {
           kick: 'X... ..x. X... ....',
@@ -325,7 +326,7 @@ export const GENRES: Genre[] = [
         name: 'Bossa nova',
         bpm: 130,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'studio',
         hint: 'Kick in the dotted figure, cross-stick (RIM) in the bossa clave',
         base: {
           kick: 'x..x x..x x..x x..x',
@@ -338,7 +339,7 @@ export const GENRES: Genre[] = [
         name: 'Baião',
         bpm: 90,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'forro',
         hint: 'Zabumba (KICK and RIM), triangle on the hats',
         base: {
           kick: 'X..x .... X..x ....',
@@ -351,7 +352,7 @@ export const GENRES: Genre[] = [
         name: 'Xote',
         bpm: 80,
         swing: 0.56,
-        kit: 'roots',
+        kit: 'forro',
         hint: 'Slow forró: kick on one and the and of two, triangle',
         base: {
           kick: 'X... ..x. X... ..x.',
@@ -365,7 +366,7 @@ export const GENRES: Genre[] = [
         name: 'Ijexá',
         bpm: 95,
         swing: 0.52,
-        kit: 'roots',
+        kit: 'afro',
         hint: 'Afoxé: agogô (PERC) leads, shekere (SHAKER) under it',
         base: {
           kick: 'X... .... ..x. ....',
@@ -379,7 +380,7 @@ export const GENRES: Genre[] = [
         name: 'Funk carioca',
         bpm: 130,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'baile',
         hint: 'Tamborzão: the kick in the 3-3-2 figure, clap on two and four',
         base: {
           kick: 'X..x ..x. X..x ..x.',
@@ -393,13 +394,117 @@ export const GENRES: Genre[] = [
         name: 'Maracatu',
         bpm: 90,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'maracatu',
         hint: 'Baque virado: alfaias (KICK), caixa rolling, gonguê bell (PERC)',
         base: {
           kick: 'X..x ..X. ..x. X...',
           snare: 'x.xx x.xx x.xx x.xx',
           perc: 'x..x ..x. x.x. ..x.',
           sh: '..x. ..x. ..x. ..x.',
+        },
+      },
+    ],
+  },
+  {
+    id: 'piseiro',
+    name: 'PISEIRO · FORRÓ',
+    styles: [
+      {
+        id: 'pisadinha',
+        name: 'Pisadinha',
+        bpm: 84,
+        swing: 0.5,
+        kit: 'piseiro',
+        hint: 'Keyboard and drum machine: the kick steps in 3-3-2, the snare answers off the beat',
+        base: {
+          kick: 'X..x .... X..x ..x.',
+          snare: '.... ..X. .... ..X.',
+          rim: '.... x... .... x...',
+          hh: 'x.xx x.xx x.xx x.xx',
+          sh: '..x. ..x. ..x. ..x.',
+        },
+        variation: {
+          kick: 'X..x .... X..x .xx.',
+          snare: '.... ..X. ...x ..X.',
+          rim: '.... x..x .... x.x.',
+          hh: 'x.xx x.xx x.xx x.x.',
+          oh: '.... .... .... ...x',
+          perc: '.... .... .... .x.x',
+          sh: '..x. ..x. ..x. ..x.',
+        },
+        full: {
+          kick: 'X..x ..x. X..x ..x.',
+          snare: '.... X.X. .... X.X.',
+          clap: '.... X... .... X...',
+          rim: '..x. .... ..x. ...x',
+          hh: 'xxxx xxxx xxxx xxxx',
+          oh: '..x. .... ..x. ....',
+          perc: '.... .... .... ..xx',
+          sh: 'x.xx x.xx x.xx x.xx',
+        },
+      },
+      {
+        id: 'piseiro',
+        name: 'Piseiro',
+        bpm: 78,
+        swing: 0.5,
+        kit: 'piseiro',
+        hint: 'Heavier and slower to the floor: kick on the beats, snare on the 3-3-2',
+        base: {
+          kick: 'X... x... X... x.x.',
+          snare: '...X ..x. ...X ..x.',
+          hh: 'x.x. x.x. x.x. x.x.',
+          oh: '..x. .... ..x. ....',
+          perc: '.... .... .... .x..',
+          sh: 'xxxx xxxx xxxx xxxx',
+        },
+      },
+      {
+        id: 'vaquejada',
+        name: 'Forró de vaquejada',
+        bpm: 92,
+        swing: 0.52,
+        kit: 'forro',
+        hint: 'The gallop: zabumba (KICK) and bacalhau (RIM), the triangle never stops',
+        base: {
+          kick: 'X..x ..x. X..x ....',
+          snare: '.... .... .... ..x.',
+          rim: '..x. x..x ..x. x..x',
+          hh: 'x.xx x.xx x.xx x.xx',
+          oh: '..X. ..X. ..X. ..X.',
+          sh: 'xxxx xxxx xxxx xxxx',
+        },
+      },
+      {
+        id: 'arrocha',
+        name: 'Arrocha',
+        bpm: 72,
+        swing: 0.5,
+        kit: 'piseiro',
+        hint: 'Slow and close: a bolero from the keyboard, the rim whispers',
+        base: {
+          kick: 'X... ..x. x... ....',
+          snare: '.... X... .... X..x',
+          rim: '..xx ..x. ..xx ..x.',
+          hh: 'x.x. x.x. x.x. x.x.',
+          perc: '.... .... .... ..xx',
+          sh: 'x.xx x.xx x.xx x.xx',
+        },
+      },
+      {
+        id: 'brega-funk',
+        name: 'Brega funk',
+        bpm: 85,
+        swing: 0.5,
+        kit: 'baile',
+        hint: 'Recife: dry metal snare on the 3-3-2 with a double at the end, kick low and short',
+        base: {
+          kick: 'X... .... X..x ....',
+          snare: '...X ..X. ...X ..Xx',
+          rim: '.... .... ..x. ....',
+          clap: '.... x... .... x...',
+          hh: '..x. ..x. ..x. ..x.',
+          perc: 'x... .x.. x... .x..',
         },
       },
     ],
@@ -413,7 +518,7 @@ export const GENRES: Genre[] = [
         name: 'Boom bap',
         bpm: 90,
         swing: 0.58,
-        kit: 'roots',
+        kit: 'boombap',
         hint: 'Heavy kick, snare on two and four, swung hats',
         base: {
           kick: 'X... ...x .xX. ....',
@@ -426,7 +531,7 @@ export const GENRES: Genre[] = [
         name: 'Trap',
         bpm: 140,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'trap',
         hint: 'Half-time: clap on three, fast hats',
         base: {
           kick: 'X... .... ..x. ...x',
@@ -445,7 +550,7 @@ export const GENRES: Genre[] = [
         name: 'Lo-fi',
         bpm: 82,
         swing: 0.6,
-        kit: 'roots',
+        kit: 'lofi',
         hint: 'Lazy boom bap: heavy swing, a late kick, soft hats',
         base: {
           kick: 'X... ...x ..X. ....',
@@ -465,7 +570,7 @@ export const GENRES: Genre[] = [
         name: 'Straight',
         bpm: 110,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'rock',
         hint: 'Kick on one and three, snare on two and four, eighth hats',
         base: {
           kick: 'X... .... X.x. ....',
@@ -478,7 +583,7 @@ export const GENRES: Genre[] = [
         name: 'Half-time',
         bpm: 76,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'rock',
         hint: 'Snare only on three: heavy and wide',
         base: {
           kick: 'X... .... ..x. ....',
@@ -491,7 +596,7 @@ export const GENRES: Genre[] = [
         name: 'Shuffle',
         bpm: 100,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'studio',
         hint: 'Triplet feel on the hats',
         base: {
           kick: 'X... .... X... ....',
@@ -504,7 +609,7 @@ export const GENRES: Genre[] = [
         name: 'Punk',
         bpm: 170,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'rock',
         hint: 'Fast and straight: kick on one and three, snare on two and four',
         base: {
           kick: 'X... ..x. X... ..x.',
@@ -523,7 +628,7 @@ export const GENRES: Genre[] = [
         name: 'Pop 4/4',
         bpm: 110,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'pop',
         hint: 'Kick, clap on two and four, eighth hats, shaker',
         base: {
           kick: 'X... ..x. X... ....',
@@ -538,7 +643,7 @@ export const GENRES: Genre[] = [
         name: 'Ballad',
         bpm: 72,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'studio',
         hint: 'Slow, rim on two and four',
         base: {
           kick: 'X... .... ..x. ....',
@@ -557,7 +662,7 @@ export const GENRES: Genre[] = [
         name: 'Funk',
         bpm: 100,
         swing: 0.52,
-        kit: 'steppers',
+        kit: 'soul',
         hint: 'Sixteenth hats, ghost notes around the backbeat, syncopated kick',
         base: {
           kick: 'X... ..x. ..X. .x..',
@@ -571,7 +676,7 @@ export const GENRES: Genre[] = [
         name: 'Motown',
         bpm: 112,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'soul',
         hint: 'Snare and tambourine (PERC) together on two and four',
         base: {
           kick: 'X... ..x. X... ..x.',
@@ -586,7 +691,7 @@ export const GENRES: Genre[] = [
         name: 'Disco',
         bpm: 118,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'soul',
         hint: 'Four on the floor, open hat on every off-beat',
         base: {
           kick: 'X... X... X... X...',
@@ -607,7 +712,7 @@ export const GENRES: Genre[] = [
         name: 'Afrobeat',
         bpm: 110,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'afro',
         hint: 'Fela style: open kick, ghosted snare, bell (PERC) and busy hats',
         base: {
           kick: 'X... ..x. ..x. ....',
@@ -622,7 +727,7 @@ export const GENRES: Genre[] = [
         name: 'Afrobeats',
         bpm: 104,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'afropop',
         hint: 'Afropop: 3-3-2 rim, clap on two and four, shaker',
         base: {
           kick: 'X... ..X. ..X. ....',
@@ -637,7 +742,7 @@ export const GENRES: Genre[] = [
         name: 'Highlife',
         bpm: 120,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'afro',
         hint: 'Bright and bouncy: the bell line (PERC) leads, light snare',
         base: {
           kick: 'X... ..x. X... ..x.',
@@ -658,7 +763,7 @@ export const GENRES: Genre[] = [
         name: 'House',
         bpm: 124,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'house',
         hint: 'Four on the floor, clap on two and four, open hat off-beats',
         base: {
           kick: 'X... X... X... X...',
@@ -672,7 +777,7 @@ export const GENRES: Genre[] = [
         name: 'Techno',
         bpm: 130,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'techno',
         hint: 'Driving kick, off-beat hats, a perc that moves',
         base: {
           kick: 'X... X... X... X...',
@@ -687,7 +792,7 @@ export const GENRES: Genre[] = [
         name: 'Jungle',
         bpm: 170,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'breaks',
         hint: 'Chopped breakbeat feel: broken kick, snare with ghosts',
         base: {
           kick: 'X.X. .... ..XX ....',
@@ -700,7 +805,7 @@ export const GENRES: Genre[] = [
         name: 'Drum & bass',
         bpm: 174,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'breaks',
         hint: 'Two-step: kick on one, snare on two and four, kick late in the bar',
         base: {
           kick: 'X... .... ..X. ....',
@@ -720,7 +825,7 @@ export const GENRES: Genre[] = [
         name: 'Reggaeton',
         bpm: 94,
         swing: 0.5,
-        kit: 'steppers',
+        kit: 'dembow',
         hint: 'Dembow: kick on every beat, snare on the 3-3-2',
         base: {
           kick: 'X... X... X... X...',
@@ -733,7 +838,7 @@ export const GENRES: Genre[] = [
         name: 'Cumbia',
         bpm: 92,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'cumbia',
         hint: 'Guacharaca (SHAKER) driving, congas (PERC), bombo on one and three',
         base: {
           kick: 'X... .... X... ....',
@@ -747,7 +852,7 @@ export const GENRES: Genre[] = [
         name: 'Salsa',
         bpm: 95,
         swing: 0.5,
-        kit: 'roots',
+        kit: 'latin',
         hint: 'Son clave 3-2 on the RIM, conga tumbao, maracas; one bar = the whole clave',
         base: {
           kick: '...x .... ...x ....',

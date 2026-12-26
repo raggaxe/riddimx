@@ -502,10 +502,10 @@ app.whenReady().then(async () => {
   const fitZoom = () => {
     if (win.isDestroyed()) return
     const [w, h] = win.getContentSize()
-    // Same rule as fitScale in src/ui.ts: enlarge with big windows; under 1280 px wide shrink as one piece
-    // (to 75 %, then the page scrolls sideways) so nothing gets squeezed out of shape.
+    // Same rule as fitScale in src/ui.ts: enlarge with big windows; under 1280 px wide or 780 px high
+    // shrink as one piece (to 75 %, then the page scrolls) so nothing gets squeezed out of shape.
     const up = Math.min(w / 1440, h / 900)
-    const fit = up >= 1 ? up : w < 1280 ? Math.max(0.75, w / 1280) : 1
+    const fit = up >= 1 ? up : Math.max(0.75, Math.min(1, w / 1280, h / 780))
     const factor = fit * userZoom
     if (Math.abs(win.webContents.getZoomFactor() - factor) > 0.001) win.webContents.setZoomFactor(factor)
   }

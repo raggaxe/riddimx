@@ -235,3 +235,17 @@ html[data-theme='light'] :where(.app) :is(button, .sample, .key):is(.on, .now, .
     filter: invert(1) hue-rotate(180deg) brightness(1.15);
   }
 }
+
+/* The drum steps keep their three levels (SOFT, MED, HARD) in WHITE, where the cap would cover them. */
+html[data-theme='light'] :where(.app) :is(.je-step, .dm-step):is(.l0, .l1, .l2):not(#_):not(#__):not(#___):not(#____) {
+  background: var(--step-face);
+}
+html[data-theme='light'] :is(.je-step, .dm-step).l0 {
+  --step-face: var(--step-soft);
+}
+html[data-theme='light'] :is(.je-step, .dm-step).l1 {
+  --step-face: var(--step-med);
+}
+html[data-theme='light'] :is(.je-step, .dm-step).l2 {
+  --step-face: var(--step-hard);
+}

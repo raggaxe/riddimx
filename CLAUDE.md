@@ -78,6 +78,6 @@ Desligados no código, ver `docs/ROADMAP.md`: letras (`LYRICS_ON`) e auto dub no
 - Vermelho: FIRE, o KILL do isolador ligado (pulsando) e o mic no ar (TALK = ON AIR, degradê vermelho). Fechado, o TALK é uma tecla creme (branca).
 - Exceção de cor: os 4 AUX do STEMS são grupos e têm cor própria (`--aux1…4`: creme, ciano, verde, laranja, as cores da paleta), a mesma em cada envio, retorno e número.
 - Labels de no mínimo 9px.
-- Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900 e 1280×800).
-- Janela mínima: 960×600 (`electron/main.cjs`). Abaixo de 1280 de largura o app encolhe inteiro até 75%; menor que 960 os controles são cortados, e isso fica para um modo mobile (ainda não existe).
+- Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900, 1280×800 e 1280×690, que é o que sobra numa tela de 13" com a barra de menu e o Dock; com todas as extensões instaladas, músicas na biblioteca e nos decks).
+- Janela mínima: 960×600 (`electron/main.cjs`). Abaixo de 1280 de largura ou 780 de altura o app encolhe inteiro até 75%; menor que 960 os controles são cortados, e isso fica para um modo mobile (ainda não existe).
 - Centro (em cima) é acesso rápido: só o que se usa ao vivo ou tem atalho. O que é detalhe ou ajuste fino fica nas abas de baixo; não repetir no centro o que já existe nelas ou no deck.

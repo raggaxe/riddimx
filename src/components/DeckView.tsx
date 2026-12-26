@@ -307,7 +307,7 @@ export function DeckView({ deck, other }: { deck: Deck; other: Deck }) {
                         +{versions.members.length - 1} {versions.members.length === 2 ? 'version' : 'versions'}
                       </button>
                     )}
-                    {s.loading ? <i className="dk-loading">loading…</i> : s.artist}
+                    {s.loading ? <i className="dk-loading">loading…</i> : s.artist && <span className="dk-artist">{s.artist}</span>}
                   </>
                 )}
               </span>

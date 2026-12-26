@@ -1,9 +1,12 @@
+import { GENRE_KITS, type Layer, type LayerKit, type VoiceDef } from './kits'
+
 /**
  * Factory drum kits, made by synthesis when the app starts (no sample files): each voice is rendered
  * once into an AudioBuffer by an OfflineAudioContext, then played like a sample. The kits share the
  * same recipes with different settings: ROOTS 808 (round and warm), STEPPERS (deeper, tight and dry),
  * DIGITAL (the hard, bright 80s dancehall machine) and ROCKERS (rootsy, closer to a played kit).
  * Every setting past the first five of a kit is optional and falls back to the ROOTS value.
+ * The kits of the other genres (kits.ts) are written voice by voice, in layers.
  */
 export const VOICES = ['KICK', 'SNARE', 'RIM', 'CL HAT', 'OP HAT', 'CLAP', 'PERC', 'SHAKER'] as const
 export const VOICE_COUNT = VOICES.length
@@ -28,7 +31,8 @@ export interface KitDef {
   shaker?: { hp: number; attack: number; decay: number }
 }
 
-export const KITS: KitDef[] = [
+/** The four sound system kits, on the shared recipes. */
+const ROOTS_KITS: KitDef[] = [
   { id: 'roots', label: 'ROOTS 808', kick: { from: 140, to: 46, decay: 0.55, drive: 0.15 }, snare: { tone: 185, noise: 0.7, decay: 0.2 }, hat: 0.045, openHat: 0.32, perc: 330 },
   // Deeper and drier: a long sub, a tight high snare, small bright hats, a short clap.
   {
@@ -76,6 +80,15 @@ export const KITS: KitDef[] = [
     shaker: { hp: 4200, attack: 0.03, decay: 0.1 },
   },
 ]
+
+export type Kit = KitDef | LayerKit
+export const KITS: Kit[] = [...ROOTS_KITS, ...GENRE_KITS]
+export const findKit = (id: string): Kit => KITS.find((k) => k.id === id) ?? KITS[0]
+/** The drum a row plays in a kit ("ZABUMBA" on KICK), or null when it is what the row says. */
+export function rowDrum(id: string, voice: number): string | null {
+  const kit = findKit(id)
+  return ('rows' in kit && kit.rows?.[VOICES[voice]]) || null
+}
 
 type Render = (ctx: OfflineAudioContext, kit: KitDef) => void
 
@@ -255,8 +268,115 @@ const RECIPES: Record<(typeof VOICES)[number], { seconds: number; render: Render
   },
 }
 
+// ───────────────────────── kits written in layers (kits.ts) ─────────────────────────
+
+const curves = new Map<number, Float32Array<ArrayBuffer>>()
+function driven(ctx: BaseAudioContext, amount: number): WaveShaperNode {
+  let c = curves.get(amount)
+  if (!c) {
+    const k = 1 + amount * 7
+    c = new Float32Array(1025)
+    for (let i = 0; i < c.length; i++) c[i] = Math.tanh(k * (i / 512 - 1)) / Math.tanh(k)
+    curves.set(amount, c)
+  }
+  const s = ctx.createWaveShaper()
+  s.curve = c
+  s.oversample = '4x'
+  return s
+}
+
+function layer(ctx: OfflineAudioContext, l: Layer, out: AudioNode, seed: number): void {
+  const at = l.at ?? 0
+  if (l.t === 'ring') {
+    const sum = ctx.createGain()
+    sum.gain.value = l.g
+    sum.connect(out)
+    for (const [ratio, level, decay] of l.m) {
+      const o = ctx.createOscillator()
+      o.frequency.value = l.f * ratio
+      o.connect(env(ctx, level, 0.0006, decay, at)).connect(sum)
+      o.start(at)
+    }
+    return
+  }
+  const e = env(ctx, l.g, l.a ?? 0.001, l.d, at)
+  e.connect(out)
+  if (l.t === 'osc') {
+    const o = ctx.createOscillator()
+    o.type = l.wave ?? 'sine'
+    o.frequency.setValueAtTime(l.f, at)
+    if (l.to && l.sweep) o.frequency.exponentialRampToValueAtTime(l.to, at + l.sweep)
+    if (l.fm) {
+      const [ratio, index, decay] = l.fm
+      const m = ctx.createOscillator()
+      m.frequency.value = l.f * ratio
+      m.connect(env(ctx, index * l.f, 0.0005, decay, at)).connect(o.frequency)
+      m.start(at)
+    }
+    o.connect(e)
+    o.start(at)
+  } else if (l.t === 'noise') {
+    const n = noise(ctx, ctx.length / ctx.sampleRate, seed)
+    const f = filter(ctx, l.type, l.f, l.q)
+    if (l.to) f.frequency.exponentialRampToValueAtTime(l.to, at + l.d)
+    n.connect(f).connect(e)
+    n.start(0)
+  } else metal(ctx, ctx.length / ctx.sampleRate, 1.7 * l.x).connect(filter(ctx, 'highpass', l.hp)).connect(e)
+}
+
+/** The loudest 50 ms of a sound (RMS). */
+function loudest(d: Float32Array, rate: number): number {
+  const w = Math.round(rate * 0.05)
+  let sum = 0
+  let most = 0
+  for (let i = 0; i < d.length; i++) {
+    sum += d[i] * d[i]
+    if (i >= w) sum -= d[i - w] * d[i - w]
+    if (sum > most) most = sum
+  }
+  return Math.sqrt(most / w)
+}
+/** How loud each voice may get (RMS): a saturated drum is louder than a clean one of the same peak. */
+const LOUDEST = [0.6, 0.27, 0.19, 0.055, 0.12, 0.23, 0.3, 0.09]
+
+async function renderVoice(def: VoiceDef, room: [number, number] | undefined, seed: number, rate: number): Promise<AudioBuffer> {
+  const wet = room ? (def.room ?? 0) : 0
+  const seconds = def.s + (wet ? room![0] : 0)
+  const ctx = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate)
+  const mix = ctx.createGain()
+  def.layers.forEach((l, i) => layer(ctx, l, mix, seed * 101 + i * 17 + 3))
+  let last: AudioNode = mix
+  if (def.drive) last = last.connect(driven(ctx, def.drive))
+  if (def.lp) last = last.connect(filter(ctx, 'lowpass', def.lp))
+  last.connect(ctx.destination)
+  if (wet) {
+    // A small room: noise dying away, its lows left out so the kick stays firm.
+    const [length, bright] = room!
+    const ir = ctx.createBuffer(1, Math.ceil(length * rate), rate)
+    const d = ir.getChannelData(0)
+    const n = noise(ctx, length, 91).buffer!.getChannelData(0)
+    const first = Math.round(rate * 0.004)
+    for (let i = first; i < d.length; i++) d[i] = n[i] * Math.exp((-5 * i) / d.length)
+    const conv = ctx.createConvolver()
+    conv.buffer = ir
+    const g = ctx.createGain()
+    g.gain.value = wet * 1.6
+    last.connect(filter(ctx, 'highpass', 180)).connect(conv).connect(filter(ctx, 'lowpass', bright)).connect(g).connect(ctx.destination)
+  }
+  const out = await ctx.startRendering()
+  // To its level, without a click at the end.
+  const d = out.getChannelData(0)
+  let peak = 0
+  for (const x of d) peak = Math.max(peak, Math.abs(x))
+  const gain = Math.min(def.level / (peak || 1), LOUDEST[seed - 1] / (loudest(d, rate) || 1))
+  const fade = Math.round(d.length * 0.12)
+  for (let i = 0; i < d.length; i++) d[i] *= gain * Math.min(1, (d.length - 1 - i) / fade)
+  return out
+}
+
 /** Renders every voice of a kit (in parallel, off the audio thread). */
-export async function renderKit(kit: KitDef, sampleRate: number): Promise<AudioBuffer[]> {
+export async function renderKit(kit: Kit, sampleRate: number): Promise<AudioBuffer[]> {
+  if ('voices' in kit) return Promise.all(VOICES.map((v, i) => renderVoice(kit.voices[v], kit.room, i + 1, sampleRate)))
   return Promise.all(
     VOICES.map((v) => {
       const { seconds, render } = RECIPES[v]

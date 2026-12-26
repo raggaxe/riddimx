@@ -14,7 +14,8 @@ function CopyButton({ label, text, title }: { label: string; text: string; title
   }, [done])
   return (
     <button
-      className={'lv-btn' + (done ? ' on' : '')}
+      className={'lv-btn lv-short' + (done ? ' on' : '')}
+      aria-label={done ? 'Copied' : label}
       disabled={!text}
       title={title + (text ? '\n' + text : '')}
       onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => undefined)}
@@ -124,7 +125,7 @@ export function LiveBar() {
         title={(s.held ? s.held + '. ' : '') + (s.congested ? 'Upload full: lower quality, new listeners wait. ' : '') + s.listeners + ' listening · ' + where}
       >
         <i aria-hidden="true" />
-        {s.held ? 'HELD' : s.congested ? 'FULL' : relay ? 'LIVE · SERVER' : s.relayState === 'connecting' ? 'LIVE · …' : open ? 'LIVE' : 'LIVE · LAN'} {s.listeners}
+        {s.held ? 'HELD' : s.congested ? 'FULL' : relay ? <>LIVE<span className="lv-via"> · SERVER</span></> : s.relayState === 'connecting' ? 'LIVE · …' : open ? 'LIVE' : 'LIVE · LAN'} {s.listeners}
       </button>
       <CopyButton label="COPY LINK" text={live.shareLink('listen')} title={'Listen link · ' + where} />
       {s.guest ? (
@@ -142,7 +143,7 @@ export function LiveBar() {
       ) : (
         <CopyButton label="INVITE" text={live.shareLink('guest')} title={'Invite a guest DJ to steer deck ' + s.guestDeck + ' (they paste it in JOIN) · ' + where} />
       )}
-      <button className="lv-stop" onClick={() => live.stop()} title="End the live set: listeners and guest are disconnected">
+      <button className="lv-stop lv-short" aria-label="Stop the live set" onClick={() => live.stop()} title="End the live set: listeners and guest are disconnected">
         <Tag icon="stop">STOP</Tag>
       </button>
       {info && i && <ReachPanel />}

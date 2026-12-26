@@ -67,10 +67,11 @@ export function useDrumMenus() {
     setHasCopy(true)
   }
 
-  /** VARY, FILL, MORE and LESS on one pattern. */
+  /** VARY, FILL, BUILD, MORE and LESS on one pattern. */
   const tool = {
     vary: (id: PatternId) => void drums.tool(id, 'vary'),
     fill: (id: PatternId, beats: 1 | 2) => void drums.tool(id, beats === 2 ? 'fill8' : 'fill4'),
+    build: (id: PatternId, bars: 1 | 2 | 4) => void drums.tool(id, `build${bars}`),
     more: (id: PatternId) => void (drums.tool(id, 'more') || toast.info('MORE', `Pattern ${id} has no room left`)),
     less: (id: PatternId) => void (drums.tool(id, 'less') || toast.info('LESS', `Only kick and snare on the beats are left in ${id}`)),
   }
@@ -78,6 +79,12 @@ export function useDrumMenus() {
     { label: `VARY ${id}`, run: () => tool.vary(id), disabled: !filled(id), hint: 'Another take of the same groove: kick and snare on the beats stay. Again: another take' },
     { label: `FILL ${id} · 1 BEAT`, run: () => tool.fill(id, 1), disabled: !filled(id), hint: 'A fill on the last beat of the pattern. Again: another fill' },
     { label: `FILL ${id} · 2 BEATS`, run: () => tool.fill(id, 2), disabled: !filled(id), hint: 'A longer fill on the last two beats. Again: another fill' },
+    ...([1, 2, 4] as const).map((bars) => ({
+      label: `BUILD ${id} · ${bars} ${bars === 1 ? 'BAR' : 'BARS'}`,
+      run: () => tool.build(id, bars),
+      disabled: !filled(id),
+      hint: `The first bar of the pattern climbs to a drop over ${bars} ${bars === 1 ? 'bar' : 'bars'}, the way its style does. Again: another build`,
+    })),
     { label: `MORE ${id}`, run: () => tool.more(id), disabled: !filled(id), hint: 'Two more notes a bar: hats, shaker, perc, ghost notes' },
     { label: `LESS ${id}`, run: () => tool.less(id), disabled: !filled(id), hint: 'Two fewer notes a bar, the light ones first. Kick and snare on the beats stay' },
   ]
@@ -102,14 +109,14 @@ export function useDrumMenus() {
   const openGrooves = (e: React.MouseEvent<HTMLElement>) => {
     const el = e.currentTarget
     at(el, [
-      { label: 'STYLES · A–D…', run: () => openGrooveStyles(el), hint: 'Fill A–D with a style by genre (A base, B variation, C fuller, D fill)' },
+      { label: 'STYLES · A–D…', run: () => openGrooveStyles(el), hint: 'Fill A–D with a style by genre, with its drum kit, sounds and lines (A groove, B moving, C full, D build)' },
       { label: `FROM DECK INTO ${d.current}…`, run: () => openFromDeck(el), hint: `Read the drums of the track on deck A or B into pattern ${d.current}` },
       ...toolItems(d.current),
     ])
   }
-  const openFill = (e: React.MouseEvent<HTMLElement>) => at(e.currentTarget, toolItems(d.current).slice(1, 3))
+  const openFill = (e: React.MouseEvent<HTMLElement>) => at(e.currentTarget, toolItems(d.current).slice(1, 6))
   const openMore = (e: React.MouseEvent<HTMLElement>) =>
-    at(e.currentTarget, [...toolItems(d.current).slice(3), { label: `CLEAR ${d.current}`, run: () => drums.clear(d.current), disabled: !filled(d.current), danger: true, confirm: `CLEAR ${d.current}? PRESS AGAIN`, hint: `Clear every step of pattern ${d.current}` }])
+    at(e.currentTarget, [...toolItems(d.current).slice(6), { label: `CLEAR ${d.current}`, run: () => drums.clear(d.current), disabled: !filled(d.current), danger: true, confirm: `CLEAR ${d.current}? PRESS AGAIN`, hint: `Clear every step of pattern ${d.current}` }])
 
   const editSound = (el: HTMLElement, voice: number) => setEditVoice({ anchor: el, voice })
   const loadFile = (v: number) => {

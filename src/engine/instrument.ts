@@ -10,6 +10,7 @@ import { decks } from './deck'
 import { drums } from './drums'
 import { findStyle } from './grooves'
 import { keyOfNotes, parseKey } from './key'
+import { soundsOf } from './stylesounds'
 import { changeMode, LINE_BARS, makeLine, progression, type LineRecipe, type Mode } from './lines'
 
 /**
@@ -122,7 +123,7 @@ function cleanLine(l: Partial<LineRecipe> | null | undefined): LineRecipe | null
   if (!l || typeof l.style !== 'string' || !findStyle(l.style) || !Array.isArray(l.prog)) return null
   const prog = l.prog.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
   if (![1, 2, 4].includes(prog.length)) return null
-  return { style: l.style, take: Math.max(0, Math.floor(Number(l.take) || 0)), prog, edited: l.edited === true }
+  return { style: l.style, take: Math.max(0, Math.floor(Number(l.take) || 0)), prog, ...(l.v === 2 && { v: 2 as const }), edited: l.edited === true }
 }
 
 /** The key said by what was saved, else the one its notes are in. */
@@ -189,7 +190,7 @@ class Instrument extends Store<InstrumentState> {
   private sustain = false
   private voices = new Set<Voice>()
   /** What each change to a track's loop replaced, the last on top (UNDO, up to UNDO_MAX). */
-  private history: Record<TrackId, Pick<TrackState, 'notes' | 'bars' | 'line'>[]> = { bass: [], organ: [], lead: [] }
+  private history: Record<TrackId, (Pick<TrackState, 'notes' | 'bars' | 'line'> & Partial<Pick<TrackState, 'sound' | 'shape'>>)[]> = { bass: [], organ: [], lead: [] }
   /** A note just recorded is already sounding live: its first pass is not played again. */
   private skip = new WeakMap<Note, number>()
   readonly sink: MidiSink = { device: null, message: null, allOff: null }
@@ -344,19 +345,23 @@ class Instrument extends Store<InstrumentState> {
     const others = TRACKS.filter((t) => !ids.includes(t.id) && tracks[t.id].notes.length)
     const led = others.map((t) => tracks[t.id].line).find((l) => l)
     const prog = led?.prog ?? (others.some((t) => t.id !== 'lead') ? [1] : progression(style, this.mode, take))
-    return { style, take, prog }
+    return { style, take, prog, v: 2 }
   }
 
-  applyLine(style: string, ids: TrackId[]): void {
-    if (!findStyle(style)) return
+  /** A style into some tracks: its notes (`lines`), its sounds (each as it comes, EDIT SOUND flat), or both. One UNDO step a track. */
+  applyStyle(style: string, ids: TrackId[], { lines, sounds }: { lines: boolean; sounds: boolean }): void {
+    if (!findStyle(style) || (!lines && !sounds)) return
     const line = this.nextLine(style, ids)
     const tracks = { ...this.state.tracks }
+    const play = soundsOf(style)
     for (const id of ids) {
-      this.checkpoint(id)
-      tracks[id] = { ...tracks[id], notes: this.written(id, line, this.state.key), bars: LINE_BARS, oct: 0, line }
+      this.checkpoint(id, sounds)
+      if (lines) tracks[id] = { ...tracks[id], notes: this.written(id, line, this.state.key), bars: LINE_BARS, oct: 0, line }
+      if (sounds) tracks[id] = { ...tracks[id], sound: play[id], shape: FLAT_INST }
     }
     if (ids.includes(this.state.active)) this.allOff()
     this.set({ tracks })
+    if (sounds) this.applySounds()
     this.persist()
   }
 
@@ -375,7 +380,7 @@ class Instrument extends Store<InstrumentState> {
   /** NEW LINE: another take on one track, in its own style, else in the style of the drums. */
   varyLine(id: TrackId = this.state.active): string {
     const style = this.state.tracks[id].line?.style ?? drums.get().groove ?? 'one-drop'
-    this.applyLine(style, [id])
+    this.applyStyle(style, [id], { lines: true, sounds: false })
     return style
   }
 
@@ -383,14 +388,26 @@ class Instrument extends Store<InstrumentState> {
   private previewOut: GainNode | null = null
   private previewShapers: Shaper[] = []
 
+  /** Notes of your own on a track: played, drawn, read from a deck, or a line you changed. */
+  get hasOwnNotes(): boolean {
+    const first = starter().notes
+    return TRACKS.some(({ id }) => {
+      const { notes, line } = this.state.tracks[id]
+      if (!notes.length || (line && !line.edited)) return false
+      // the bass line a new JAM starts with does not count
+      return id !== 'bass' || notes.length !== first.length || notes.some((n, i) => n.beat !== first[i].beat || n.length !== first[i].length)
+    })
+  }
+
   /** The line USE would write, four bars of it with the style's drums, in the headphones only (CUE). Returns how long it lasts (s), or null. */
-  async previewLine(style: string, ids: TrackId[]): Promise<number | null> {
+  async previewLine(style: string, ids: TrackId[], sounds: boolean, ownKit = true): Promise<number | null> {
     this.stopPreview()
     const spec = findStyle(style)
     if (!spec) return null
     const line = this.nextLine(style, ids)
-    const t0 = await drums.previewGroove(style, LINE_BARS)
-    if (t0 === null) return null
+    const drumming = await drums.previewGroove(style, ownKit)
+    if (!drumming) return null
+    const t0 = drumming.at
     const ctx = mixer.ctx
     const out = (this.previewOut = ctx.createGain())
     out.gain.value = 0.5 // under the drums of the preview, which play at full level
@@ -398,7 +415,7 @@ class Instrument extends Store<InstrumentState> {
     const still = ctx.createGain() // no bend, no vibrato
     const beat = 60 / spec.bpm
     for (const id of ids) {
-      const { sound, shape } = this.state.tracks[id]
+      const { sound, shape } = sounds ? { sound: soundsOf(style)[id], shape: FLAT_INST } : this.state.tracks[id]
       const shaper = new Shaper(ctx, out)
       shaper.set(shape)
       this.previewShapers.push(shaper)
@@ -707,10 +724,10 @@ class Instrument extends Store<InstrumentState> {
   }
 
   /** Before a change by hand: what UNDO goes back to. */
-  checkpoint(id: TrackId = this.state.active): void {
-    const { notes, bars, line } = this.state.tracks[id]
+  checkpoint(id: TrackId = this.state.active, sounds = false): void {
+    const { notes, bars, line, sound, shape } = this.state.tracks[id]
     const h = this.history[id]
-    h.push({ notes, bars, line })
+    h.push({ notes, bars, line, ...(sounds && { sound, shape }) })
     if (h.length > UNDO_MAX) h.shift()
   }
 
@@ -720,7 +737,9 @@ class Instrument extends Store<InstrumentState> {
 
   undo(id: TrackId = this.state.active): void {
     const back = this.history[id].pop()
-    if (back) this.setTrack(id, back)
+    if (!back) return
+    this.setTrack(id, back)
+    if (back.sound) this.applySounds()
   }
 
   addNote(note: Note): void {

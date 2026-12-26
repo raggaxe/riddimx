@@ -119,7 +119,7 @@ export function FromDeckPanel({ anchor, target, onClose }: { anchor: HTMLElement
   }
 
   const use = (m: Match) => {
-    if (!drums.applyGroove(m.style.id, target, false)) return
+    if (!drums.applyGroove(m.style.id, target, { tempo: false, kit: false })) return
     toast.info('GROOVE', `${m.style.name} in pattern ${target}`, { actions: [{ label: 'UNDO', run: () => drums.undoGroove() }] })
     onClose()
   }

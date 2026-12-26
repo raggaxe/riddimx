@@ -3,7 +3,7 @@
  * a delay one period long, losing a little each time) and a piano (two strings of partials, each dying at its
  * own pace, with the knock of the hammer). Nothing is sampled, so there is nothing to download.
  */
-export type StringKind = 'finger' | 'upright' | 'pick' | 'guitar' | 'piano'
+export type StringKind = 'finger' | 'upright' | 'pick' | 'slap' | 'guitar' | 'nylon' | 'cavaco' | 'piano'
 
 interface Pluck {
   /** How bright the pluck is (Hz), where along the string it lands, how long it rings (s). */
@@ -19,6 +19,9 @@ const PLUCKS: Record<Exclude<StringKind, 'piano'>, Pluck> = {
   finger: { bright: 1500, at: 0.24, ring: 4, damp: 0.55 },
   upright: { bright: 800, at: 0.36, ring: 1.6, damp: 0.72, body: [0.35, 95] },
   pick: { bright: 5200, at: 0.12, ring: 4.5, damp: 0.35 },
+  slap: { bright: 9000, at: 0.07, ring: 3, damp: 0.3, body: [0.3, 110] },
+  nylon: { bright: 2600, at: 0.28, ring: 2.2, damp: 0.45, body: [0.22, 130] },
+  cavaco: { bright: 8000, at: 0.14, ring: 1.1, damp: 0.24, body: [0.18, 320] },
   guitar: { bright: 6000, at: 0.18, ring: 2.6, damp: 0.3, body: [0.12, 190] },
 }
 
