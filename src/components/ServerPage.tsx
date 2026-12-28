@@ -1,4 +1,4 @@
-import { downloads } from '../downloads'
+import { doneOf, downloads, titleOf } from '../downloads'
 import { library } from '../desk'
 import { serverLib } from '../serverlib'
 import { useStore } from '../store'
@@ -8,10 +8,10 @@ import { Tag } from './icons'
 /** Library → Server: connecting the DJ's own server, and how it is doing. Its music is in the library itself. */
 export function ServerPage({ onClose }: { onClose: () => void }) {
   const s = useStore(serverLib)
-  const { sunnify } = useStore(downloads)
+  const { sunnify, list } = useStore(downloads)
   const { entries } = useStore(library)
   const here = entries.filter((e) => e.srv && !library.remote(e)).length
-  const job = s.jobs.find((j) => j.state === 'running')
+  const jobs = list.filter((d) => d.onServer && d.status === 'downloading')
   const on = s.status === 'ready'
 
   return (
@@ -45,10 +45,10 @@ export function ServerPage({ onClose }: { onClose: () => void }) {
               </dd>
             </div>
           )}
-          {job && (
+          {jobs.length > 0 && (
             <div>
               <dt>Downloading</dt>
-              <dd role="status">{(job.list ?? 'A list') + (job.new ? ' · ' + job.new + ' new' : '')}</dd>
+              <dd role="status">{jobs.map((d) => titleOf(d) + (d.tracks ? ' · ' + doneOf(d) + ' of ' + d.tracks : '')).join(', ')}</dd>
             </div>
           )}
         </dl>

@@ -9,6 +9,7 @@ import { FEATURES } from '../ui'
 import { BrowseGrid, GroupHeader, artistsOf, albumKeyOf, inGroup, type BrowseMode, type Group } from './LibraryBrowse'
 import { browse, listAsked, takeBrowse } from '../browse'
 import { downloads } from '../downloads'
+import { hooks } from '../extensions'
 import { serverLib } from '../serverlib'
 import { ServerPage } from './ServerPage'
 import { bpmStore } from '../engine/bpm'
@@ -1045,6 +1046,7 @@ export function LibraryPanel() {
           anchor={rowMenu.at}
           items={[
             ...(library.remote(rowMenu.entry) ? [{ label: 'BRING TO THIS COMPUTER', disabled: !library.reachable(rowMenu.entry), hint: 'To play it with no server', run: () => serverLib.bring([rowMenu.entry]) }] : []),
+            ...[...hooks.trackMenu].map((item) => item(rowMenu.entry)),
             {
               label: 'EXPORT STEMS…',
               disabled: rowMenu.entry.kind !== 'local' || library.remote(rowMenu.entry),

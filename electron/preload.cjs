@@ -35,6 +35,7 @@ contextBridge.exposeInMainWorld('vxDesktop', {
   dlSetServer: (url) => ipcRenderer.invoke('vx:dl-set-server', url),
   stemsFetch: (id) => ipcRenderer.invoke('vx:stems-fetch', id),
   dlLibrary: () => ipcRenderer.invoke('vx:dl-library'),
+  dlJobs: () => ipcRenderer.invoke('vx:dl-jobs'),
   dlSunnify: () => ipcRenderer.invoke('vx:dl-sunnify'),
   dlSetSunnify: (url) => ipcRenderer.invoke('vx:dl-set-sunnify', url),
   onDownload: (callback) => {

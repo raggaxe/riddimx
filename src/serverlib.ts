@@ -37,6 +37,7 @@ class ServerLib extends Store<ServerState> {
   private timer = 0
   private looked = 0
   private byId = new Map<string, ServerTrack>()
+  private lists: { name: string; ids: string[] }[] = []
   /** The deck a track asked for goes on when it arrives. */
   private wanted = new Map<string, { deck: Deck; before?: string; playing: boolean; answer?: LoadAnswer }>()
   private address: string | null = null // null: not known yet
@@ -80,6 +81,7 @@ class ServerLib extends Store<ServerState> {
     const { tracks, lists, jobs, prepares } = r.data
     const music = tracks.filter((t) => (t.dur > 0 ? t.dur >= SAMPLE_SEC : t.size >= SAMPLE_BYTES))
     this.byId = new Map(music.map((t) => [t.id, t]))
+    this.lists = lists
     library.setServerOn(true)
     library.mergeServer(music, lists)
     this.set({
@@ -90,6 +92,21 @@ class ServerLib extends Store<ServerState> {
       prepares: !!prepares,
       jobs: jobs ?? [],
     })
+  }
+
+  /** The server's tracks with these file names, by name; and the list most of them are in. */
+  find(names: string[]): { ids: Map<string, string>; list: string | null } {
+    const want = new Set(names)
+    const ids = new Map<string, string>()
+    for (const t of this.byId.values()) if (want.has(t.name)) ids.set(t.name, t.id)
+    const mine = new Set(ids.values())
+    let list: string | null = null
+    let most = 0
+    for (const l of this.lists) {
+      const n = l.ids.reduce((s, id) => s + (mine.has(id) ? 1 : 0), 0)
+      if (n > most) [list, most] = [l.name, n]
+    }
+    return { ids, list }
   }
 
   private url(id: string): string {

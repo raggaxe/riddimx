@@ -4,6 +4,7 @@ import { spotify } from './engine/spotify'
 import './midi' // MIDI, gamepad and keyboard shortcuts start with the app
 import './remote' // the phone controller's server comes back on if it was left on
 import './phoneRelay' // …and its link from anywhere, through the RiddimX server
+import { downloads, shareOf } from './downloads'
 import { useStore } from './store'
 import { DeckView } from './components/DeckView'
 import { MixerView } from './components/MixerView'
@@ -32,6 +33,14 @@ import { Tag, type IconName } from './components/icons'
 startToastWatch()
 // Tracks count as played once they have been on air (the ✓ in the library).
 startPlayedWatch()
+
+/** How far everything that is downloading has come, on its tab. */
+function DownloadLive() {
+  const { list } = useStore(downloads)
+  const now = list.filter((d) => d.status === 'downloading')
+  if (!now.length) return null
+  return <i className="ui-badge">{Math.round((now.reduce((s, d) => s + shareOf(d), 0) / now.length) * 100)}%</i>
+}
 
 /** A small light on a bottom tab while something on that page is working (as on the deck's pad tabs). */
 function LiveDot({ on }: { on: boolean }) {
@@ -70,6 +79,8 @@ function Desk() {
   const DownloadPanel = extensions.page('download')
   const JamEditor = extensions.page('roll')
   const VoiceTab = extensions.page('voice')
+  const PlaylistPanel = extensions.page('playlist')
+  const PlaylistLive = extensions.badge('playlist')
   // Simple mode shows the hot cue pads only.
   useEffect(() => {
     if (!simple) return
@@ -130,6 +141,7 @@ function Desk() {
       <section className="bottom">
         <nav className="tabs">
           {tabButton('library', 'library', 'Library')}
+          {tabButton('playlist', 'list', 'Playlist', undefined, PlaylistLive && <PlaylistLive />)}
           {tabButton('sampler', 'pads', 'Sampler')}
           {tabButton('dubbox', 'siren', 'Dub Box', undefined, <DubBoxLive />)}
           {tabButton('echo', 'echo', 'Dub FX', undefined, <DubFxLive />)}
@@ -137,7 +149,7 @@ function Desk() {
           {tabButton('plugin', 'layers', 'Stems', undefined, <StemsLive />)}
           {tabButton('master', 'gauge', 'Master')}
           {tabButton('spotify', 'disc', 'Spotify', sp.loggedIn)}
-          {tabButton('download', 'download', 'Download')}
+          {tabButton('download', 'download', 'Download', undefined, <DownloadLive />)}
           {/* The JAM's editors (drum grid and piano roll), in PRO. */}
           {!simple && tabButton('roll', 'keys', 'Jam')}
           {/* The open tab's own tools (search, add files…) sit here, on the tab row, not on a row of their own. */}
@@ -145,6 +157,7 @@ function Desk() {
         </nav>
         <div className="panel">
           {tab === 'library' && <LibraryPanel />}
+          {tab === 'playlist' && PlaylistPanel && <PlaylistPanel />}
           {tab === 'sampler' && <SamplerPanel />}
           {tab === 'dubbox' && <DubBoxPanel />}
           {tab === 'echo' && <DubFxPanel />}

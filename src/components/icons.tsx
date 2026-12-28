@@ -102,6 +102,8 @@ const ICONS = {
   ),
   dropIn: <path d="M8 1.800v7.400M5 6.400l3 3 3-3M2.5 9.500v4h11v-4" />,
   // keys
+  next: <path d="M3.5 3.5v9L10 8zM11 3.5h2v9h-2z" fill="currentColor" stroke="none" />,
+  prev: <path d="M12.5 3.5v9L6 8zM3 3.5h2v9H3z" fill="currentColor" stroke="none" />,
   pause: <path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor" stroke="none" />,
   panic: (
     <>

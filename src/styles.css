@@ -20888,20 +20888,6 @@ button.lv-chip {
 .dl-empty .empty {
   margin: 0 0 8px;
 }
-.dl-hints {
-  margin: 0;
-  padding: 0 0 0 16px;
-  color: var(--dim);
-  font-size: 11px;
-  line-height: 1.7;
-}
-.dl-hints b {
-  color: var(--text);
-  font-weight: 700;
-}
-.dl-list {
-  flex: 1;
-}
 .dl-server {
   display: flex;
   flex-direction: column;
@@ -20946,82 +20932,6 @@ button.lv-chip {
 .dl-server p.err {
   color: var(--err);
 }
-.dl-list thead th {
-  padding: 0 8px;
-  color: var(--dim);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-align: left;
-}
-.dl-list td {
-  height: 30px;
-  padding: 0 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dl-list .dl-state {
-  width: 34%;
-}
-.dl-list .c-num {
-  width: 70px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.dl-list .c-act {
-  width: 96px;
-  text-align: right;
-}
-.dl-state small {
-  font-size: 11px;
-  color: var(--dim);
-}
-.dl-state small.ok {
-  color: #7fc98a;
-}
-.dl-state small.err {
-  color: var(--err);
-}
-.dl-progress {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 14px;
-  background: #0a0907;
-  border: 1px solid var(--line);
-}
-.dl-progress i {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: linear-gradient(var(--fam), #d9a91c);
-  transition: width 150ms linear;
-}
-.dl-progress {
-  margin-right: 40px;
-}
-.dl-progress small {
-  position: absolute;
-  right: -36px;
-  color: var(--text);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-.dl-row.error td.c-title,
-.dl-row.cancelled td.c-title {
-  color: var(--dim);
-}
-.dl-clear {
-  align-self: flex-start;
-  margin: 8px 2px 2px;
-}
-
-/* Downloads: the row actions are always there (not only on hover, as in the library). */
-.dl-list .row-btn {
-  opacity: 1;
-}
-
 /* ── Bottom tabs on short windows: the tab keeps its natural height and the panel scrolls, instead of
    squeezing its columns on top of each other. Tall enough, it still fills the panel as before. ── */
 .app .bottom .plg2 {
@@ -34205,8 +34115,8 @@ body {
 }
 
 /* ═════════ Download tab ═════════
-   Empty: three steps and a card per kind of link. List: one row per download, its source, host,
-   progress in the family colour (MIX cyan), and what to do next (LOAD A / B, RETRY). */
+   Empty: three steps and a card per kind of link. Then what is under way and the history,
+   each with its progress in the family colour and what to do next (A / B, TRY AGAIN, TRACKS). */
 .app .bottom .dl {
   gap: 12px;
   padding: 4px 2px 0;
@@ -34359,174 +34269,256 @@ body {
   font-size: 10px;
 }
 
-/* List */
-.app .bottom .dl-list {
+/* What is under way, and the history (dlq-*). One bar per download: arrived in the family colour, already
+   there neutral, not found in red. */
+.app .bottom .dlq,
+.app .bottom .dlq section {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 6px;
-  min-height: 0;
+  min-width: 0;
 }
-.app .bottom .dl-head {
+.app .bottom .dlq {
+  flex: 1;
+  gap: var(--sp-5);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.app .bottom .dlq > section {
+  flex: none;
+}
+.app .bottom .dlq section {
+  gap: var(--sp-2);
+}
+.app .bottom .dlq header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 26px;
+  gap: var(--sp-5);
+  min-height: 28px;
 }
-.app .bottom .dl-sum {
-  display: flex;
-  gap: 16px;
+.app .bottom .dlq header > .ui-key {
+  margin-left: auto;
 }
-.app .bottom .dl-sum b {
+.app .bottom .dlq h4,
+.app .bottom .dlq-day {
+  margin: 0;
   color: var(--dim);
-  font-size: 10px;
+  font-size: var(--fs-2);
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.app .bottom .dl-sum b.now {
-  color: var(--fam);
+.app .bottom .dlq-day {
+  padding: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-1);
 }
-.app .bottom .dl-sum b.err {
-  color: var(--err);
-}
-.app .bottom .dl-rows {
+.app .bottom .dlq ul {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 0;
+  gap: var(--sp-2);
   margin: 0;
   padding: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
   list-style: none;
 }
-.app .bottom .dl-row {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) minmax(160px, 30%) 64px auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  padding: 4px 8px 4px 6px;
-  border-radius: 6px;
-  background: #1d1b17;
-}
-.app .bottom .dl-src {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 6px;
-  background: #24211c;
-  color: var(--dim);
-}
-.app .bottom .dl-row.done .dl-src,
-.app .bottom .dl-row.downloading .dl-src {
-  color: var(--fam);
-}
-.app .bottom .dl-name {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.app .bottom .dl-name b,
-.app .bottom .dl-name small {
+.app .bottom .dlq small {
   overflow: hidden;
+  color: var(--dim);
+  font-size: var(--fs-2);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.app .bottom .dl-name b {
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-}
-.app .bottom .dl-name small {
-  color: var(--dim);
-  font-size: 10px;
-}
-.app .bottom .dl-row.error .dl-name b,
-.app .bottom .dl-row.cancelled .dl-name b {
-  color: var(--dim);
-}
-.app .bottom .dl-state {
-  display: flex;
-  min-width: 0;
-}
-.app .bottom .dl-state small {
-  overflow: hidden;
-  color: var(--dim);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app .bottom .dl-state small.err {
+.app .bottom .dlq small.err {
   color: var(--err);
 }
-.app .bottom .dl-progress:not(#x) {
-  position: static;
-  display: flex;
-  flex: 1;
+.app .bottom .dlq-now,
+.app .bottom .dlq-past {
+  border-radius: 6px;
+  background: var(--ui-surface-2);
+}
+.app .bottom .dlq-line {
+  display: grid;
+  grid-template-columns: 44px minmax(140px, 1fr) minmax(160px, 1.6fr) 100px 108px;
   align-items: center;
-  gap: 8px;
-  height: auto;
-  margin: 0;
-  border: 0;
-  background: none;
+  gap: var(--sp-5);
+  min-height: 56px;
+  padding: var(--sp-3) var(--sp-4) var(--sp-3) var(--sp-3);
 }
-.app .bottom .dl-track {
-  position: relative;
-  flex: 1;
-  height: 6px;
+.app .bottom .dlq-past .dlq-line {
+  grid-template-columns: 32px minmax(140px, 1fr) minmax(120px, auto) auto;
+  min-height: 40px;
+  padding-block: var(--sp-2);
+}
+.app .bottom .dlq-cover {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   overflow: hidden;
-  border-radius: 3px;
-  background: #0b0a08;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
-}
-.app .bottom .dl-track i:not(#x) {
-  position: absolute;
-  inset: 0;
-  width: auto;
-  background: var(--fam);
-  transform-origin: left center;
-  transition: transform 200ms linear;
-}
-.app .bottom .dl-progress small:not(#x) {
-  position: static;
-  width: 32px;
-  color: var(--text);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.app .bottom .dl-size {
+  border-radius: 6px;
+  background: var(--ui-line);
   color: var(--dim);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
-.app .bottom .dl-act {
+.app .bottom .dlq-past .dlq-cover {
+  width: 32px;
+  height: 32px;
+}
+.app .bottom .dlq-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.app .bottom .dlq-name,
+.app .bottom .dlq-mid,
+.app .bottom .dlq-count {
   display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: 98px;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .app .bottom .dl-track i:not(#x) {
-    transition: none;
+.app .bottom .dlq-name b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-4);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .bottom .dlq-past .dlq-name {
+  gap: var(--sp-1);
+}
+.app .bottom .dlq-past .dlq-name b {
+  font-size: var(--fs-3);
+}
+.app .bottom .dlq-past:is(.error, .cancelled) .dlq-name b {
+  color: var(--dim);
+}
+.app .bottom .dlq-mid {
+  gap: var(--sp-3);
+}
+.app .bottom .dlq-step {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sp-5);
+}
+.app .bottom .dlq-step small:first-child:not(.err) {
+  color: var(--text);
+}
+.app .bottom .dlq-step small:last-child {
+  flex: none;
+}
+.app .bottom .dlq-bar {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-well);
+}
+.app .bottom .dlq-bar i {
+  flex: none;
+  background: var(--fam);
+  transition: width 200ms linear;
+}
+.app .bottom .dlq-bar i.had {
+  background: var(--ui-dim);
+}
+.app .bottom .dlq-bar i.lost {
+  background: var(--err);
+}
+/* Its size is not known: something moves, so it does not look stuck. */
+.app .bottom .dlq-bar.wait i {
+  width: 30% !important;
+  animation: dlq-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes dlq-wait {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(233%);
   }
 }
-.app .bottom .dl-list .dl-state:not(#x) {
-  width: auto;
+.app .bottom .dlq-count {
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+.app .bottom .dlq-count b {
+  color: var(--text);
+  font-size: var(--fs-5);
+  font-weight: 800;
+  line-height: 1;
+}
+.app .bottom .dlq-act {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+.app .bottom .dlq-sum {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+.app .bottom .dlq-sum em {
+  color: var(--dim);
+  font-size: var(--fs-2);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.app .bottom .dlq-sum em.new {
+  color: var(--text);
+}
+.app .bottom .dlq-sum em.lost {
+  color: var(--err);
 }
 /* An error says what went wrong in full: two lines at most, not cut. */
-.app .bottom .dl-state small.err:not(#x) {
+.app .bottom .dlq-sum small.err {
   display: -webkit-box;
-  overflow: hidden;
+  max-width: 420px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-height: 1.35;
   white-space: normal;
+}
+/* The tracks of a list */
+.app .bottom .dlq-in {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--sp-6);
+  padding: 0 var(--sp-5) var(--sp-4);
+}
+.app .bottom .dlq-in ul {
+  gap: 0;
+  max-height: 208px;
+  overflow-y: auto;
+}
+.app .bottom .dlq-in li {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 26px;
+  color: var(--text);
+  font-size: var(--fs-3);
+}
+.app .bottom .dlq-in li span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab .ui-badge {
+  margin-left: var(--sp-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .app .bottom .dlq-bar i {
+    transition: none;
+    animation: none;
+  }
 }
 
 /* INSTR: a narrow column of instruments, so the piano roll gets the room. */
@@ -36905,4 +36897,235 @@ html .app .kk-bg {
   .kk {
     transition: none;
   }
+}
+
+/* ═════════ Playlist tab (extension) ═════════
+   The library on the left, the list that plays by itself on the right; the player's keys on the tab row. */
+.app .bottom .apl {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-6);
+  height: 100%;
+  min-height: 0;
+}
+.app .bottom .apl section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  min-height: 0;
+}
+.app .bottom .apl header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  height: 28px;
+}
+.app .bottom .apl select,
+.app .bottom .apl-naming {
+  flex: 0 1 180px;
+  width: 180px;
+  min-width: 80px;
+  height: 24px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  background: var(--ui-well);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-3);
+  font-weight: 700;
+}
+.app .bottom .apl .lib-search {
+  flex: 1;
+  min-width: 80px;
+  max-width: none;
+  height: 24px;
+}
+.app .bottom .apl ul {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+.app .bottom .apl li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  height: 28px;
+  padding: 0 var(--sp-2) 0 var(--sp-4);
+  border-radius: 6px;
+}
+.app .bottom .apl li:nth-child(even) {
+  background: var(--ui-surface);
+}
+.app .bottom .apl li.now {
+  background: var(--ui-line);
+}
+.app .bottom .apl li:is(.before, .after)::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--fam);
+  content: '';
+}
+.app .bottom .apl li.before::after {
+  top: -1px;
+}
+.app .bottom .apl li.after::after {
+  bottom: 0;
+}
+.apl-name {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.apl-name b,
+.apl-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apl-name b {
+  flex: 0 1 auto;
+  color: var(--text);
+  font-size: var(--fs-3);
+  font-weight: 600;
+}
+.apl-name small {
+  flex: 1 1 0;
+  color: var(--dim);
+  font-size: var(--fs-2);
+}
+.apl li.wrong .apl-name b {
+  color: var(--dim);
+}
+.apl li small.err {
+  flex: none;
+  color: var(--err);
+  font-size: var(--fs-2);
+}
+.apl li em {
+  flex: none;
+  color: var(--text);
+  font-size: var(--fs-1);
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.apl-num,
+.apl-time {
+  flex: none;
+  min-width: 32px;
+  color: var(--dim);
+  font-size: var(--fs-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.apl-place {
+  flex: none;
+  min-width: 20px;
+  color: var(--dim);
+  font-size: var(--fs-2);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.apl-place:is(.of-a, .of-b) {
+  font-size: var(--fs-4);
+  font-weight: 800;
+}
+.apl-place.of-a {
+  color: var(--a);
+}
+.apl-place.of-b {
+  color: var(--b);
+}
+.app .bottom .apl li.apl-more {
+  background: none;
+  color: var(--dim);
+  font-size: var(--fs-2);
+}
+.app .bottom .apl li.apl-empty {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: 100%;
+  min-height: 64px;
+  background: var(--ui-surface);
+  color: var(--text);
+  font-size: var(--fs-4);
+}
+.app .bottom .apl li.apl-empty.over {
+  box-shadow: inset 0 0 0 2px var(--fam);
+}
+.apl-empty small,
+.apl-sum {
+  color: var(--dim);
+  font-size: var(--fs-2);
+  white-space: nowrap;
+}
+.apl-how {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: auto;
+}
+.apl-fade {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-left: var(--sp-3);
+}
+.apl-fade small {
+  color: var(--dim);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.apl-now {
+  flex: 0 1 auto;
+  min-width: 40px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.apl-now b {
+  color: var(--text);
+  font-size: var(--fs-3);
+  font-weight: 700;
+}
+.app .bottom .apl-bar {
+  position: relative;
+  flex: 1 1 60px;
+  min-width: 40px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.app .bottom .apl-bar::before,
+.app .bottom .apl-bar i {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  left: 0;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ui-line);
+  content: '';
+}
+.app .bottom .apl-bar i {
+  background: var(--fam);
+  transform-origin: left center;
 }

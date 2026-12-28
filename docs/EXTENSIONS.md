@@ -48,7 +48,27 @@ O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. 
 4. [x] Drops: a aba onde se fazem os drops. O banco de drops, a tecla DROP e os pads são do núcleo: o que já foi feito toca sem ela.
 5. [x] Go Live e convidado (LIVE e JOIN na barra de cima). `src/relay.ts` é do núcleo: o Phone também usa.
 6. [x] Karaoke (Performance): letra sincronizada em janela ou tela cheia.
-7. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
-8. [ ] Terceiros, primeiro só conteúdo (sons, skins, mapeamentos). Código de terceiros exige assinatura e permissões.
+7. [x] Playlist (Performance): lista que toca sozinha, ver abaixo.
+8. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
+9. [ ] Terceiros, primeiro só conteúdo (sons, skins, mapeamentos). Código de terceiros exige assinatura e permissões.
 
 O Server fica no núcleo: é parte da biblioteca. `src/downloads.ts` também, porque a música do servidor chega por ele.
+
+## Downloads
+
+- Em andamento em cima, histórico embaixo (200 itens, guardado no app em `vx_downloads`; limpar não apaga arquivos).
+- Playlist do Spotify baixa no servidor Sunnify. O progresso vem do registro de cada fila (`GET /api/tasks`, lido em `electron/sunnifyjobs.cjs`), nunca da contagem de arquivos novos na pasta: com duas filas juntas, a contagem (`/api/riddimx/tasks`) dá a cada uma as faixas da outra.
+- As filas seguem no servidor com o app fechado, e as enviadas de outro computador também aparecem.
+- Nome e capa vêm do oEmbed do Spotify / YouTube.
+
+## Playlist
+
+Lista que toca sozinha, uma música atrás da outra. Motor em `src/playlist.ts`, tela em `src/components/PlaylistPanel.tsx`, registro em `src/ext/playlist.ts`.
+
+- Usa os dois decks em revezamento: enquanto um toca, a próxima já espera pronta no outro. FADE (Cut, 4, 8, 12 s) é quanto uma entra por cima da outra; o silêncio no começo e no fim do arquivo é pulado. Não acerta BPM.
+- Começar com um deck tocando: a primeira da lista entra por cima dele. Com os dois tocando, pede para parar um.
+- A pessoa manda sempre: carregar outra música em um dos decks encerra a playlist e o som continua; mexer no crossfader durante a passagem deixa o crossfader com ela; dar play à mão na próxima vale como passagem. Deck em LOOP não passa para a próxima até sair do loop.
+- Música que falta, não abre ou não chega do servidor é pulada, com o motivo na linha.
+- Listas em `localStorage` (`vx_playlists`), guardando o id da música na biblioteca, não o arquivo.
+- "ADD TO …" no menu da linha da biblioteca vem de `hooks.trackMenu`; o indicador na aba (`2/14`), de `badges`. Os dois servem para outras extensões.
+- Não funciona como convidado no set de outra pessoa.
