@@ -54,6 +54,23 @@ interface MixerChannel {
 }
 
 const LS = 'vx_audio'
+
+/** Missing outputs the DJ was already told about: said once each time one goes, not at every opening. */
+const LS_TOLD = 'vx_out_told'
+export function missingTold(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(LS_TOLD) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+export function tellMissing(names: string[]): void {
+  try {
+    localStorage.setItem(LS_TOLD, JSON.stringify(names))
+  } catch {
+    /* told again next time */
+  }
+}
 type Saved = Pick<MixerState, 'cueMix' | 'hpVolume' | 'masterDevice' | 'hpDevice' | 'hpChannels' | 'inputDevice' | 'xfCurve' | 'dynamics' | 'loudMatch'> & {
   masterLabel?: string
   masterDelay?: number
@@ -218,13 +235,28 @@ class Mixer extends Store<MixerState> {
     await this.refreshDevices()
     const master = this.locate(this.wantMaster)
     const hp = this.locate(this.wantHp)
-    const missing = [master === null && this.wantMaster, hp === null && this.wantHp]
-      .filter((w): w is Wanted => !!w)
-      .map((w) => w.label || 'the chosen output')
-    this.set({ missing })
+    this.findMissing()
     if (force || (master ?? '') !== this.state.masterDevice) await this.useMaster(master ?? '')
     if (force || (hp ?? '') !== this.state.hpDevice) await this.useHeadphones(hp ?? '')
     await this.syncExtras(force)
+    this.persist()
+  }
+
+  /** Which chosen outputs are not here. One that is back may be told about again the next time it goes. */
+  private findMissing(): void {
+    const missing = [this.wantMaster, this.wantHp].filter((w) => this.locate(w) === null).map((w) => w.label || 'the chosen output')
+    if (missing.join() !== this.state.missing.join()) this.set({ missing })
+    const told = missingTold()
+    const still = told.filter((m) => missing.includes(m))
+    if (still.length < told.length) tellMissing(still)
+  }
+
+  /** A missing output is not coming back (a borrowed speaker): no longer waited for. Without a name, all of them. */
+  forgetMissing(name?: string): void {
+    const gone = (w: Wanted) => this.locate(w) === null && (!name || name === (w.label || 'the chosen output'))
+    if (gone(this.wantMaster)) this.wantMaster = { id: '', label: '' }
+    if (gone(this.wantHp)) this.wantHp = { id: '', label: '' }
+    this.findMissing()
     this.persist()
   }
 
@@ -517,10 +549,8 @@ class Mixer extends Store<MixerState> {
   /** Speakers, picked by the DJ: '' = whatever the system uses by default. Remembered even while unplugged. */
   async setMasterDevice(id: string): Promise<void> {
     const ok = await this.useMaster(id)
-    if (ok) {
-      this.wantMaster = { id, label: this.label(id) }
-      this.set({ missing: this.state.missing.filter((m) => m !== this.wantMaster.label) })
-    }
+    if (ok) this.wantMaster = { id, label: this.label(id) }
+    this.findMissing()
     await this.syncExtras()
     this.persist()
   }
@@ -529,6 +559,7 @@ class Mixer extends Store<MixerState> {
   async setHeadphoneDevice(id: string): Promise<void> {
     const ok = await this.useHeadphones(id)
     if (ok) this.wantHp = { id, label: id === 'split' ? '' : this.label(id) }
+    this.findMissing()
     await this.syncExtras()
     this.persist()
   }

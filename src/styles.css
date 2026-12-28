@@ -36349,10 +36349,6 @@ html[data-theme='light'] .air-guest {
 html[data-theme='light'] .air {
   filter: invert(1) hue-rotate(180deg);
 }
-/* The keys of the top bar clear the line. */
-.app:has(> .air) .topbar:not(#x) {
-  top: 2px;
-}
 button.lv-chip.air-host:not(.held):not(#x) {
   --fam: #ff5a4d; /* a real key: its lit face takes the colour from here */
 }
@@ -36368,13 +36364,13 @@ button.lv-chip.air-host:not(.held):not(#x) {
   inset: 0;
 }
 .air-line {
-  border: 4px solid var(--air);
+  border: 1.5px solid var(--air);
 }
 .air-glow {
   opacity: 0.3;
   box-shadow:
-    inset 0 0 14px 4px var(--air),
-    inset 0 0 56px 6px color-mix(in srgb, var(--air) 55%, transparent);
+    inset 0 0 8px 1px var(--air),
+    inset 0 0 36px 2px color-mix(in srgb, var(--air) 45%, transparent);
   will-change: opacity;
 }
 /* Nothing goes out while the set is held. */
