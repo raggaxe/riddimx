@@ -60,6 +60,17 @@ export function AudioPanel() {
             </div>
           )}
         </div>
+        {m.missing.map((name) => (
+          <div className="ap2-body" key={name}>
+            <span className="ap2-out">
+              <b title={name}>{name}</b>
+              <i>{STATUS.gone}</i>
+            </span>
+            <button className="ap2-btn" onClick={() => mixer.forgetMissing(name)} aria-label={'Forget ' + name} title="Stop waiting for this output">
+              FORGET
+            </button>
+          </div>
+        ))}
         {m.extras.map((e) => (
           <div className="ap2-body" key={e.id} role="group" aria-label={'Extra speaker ' + e.label}>
             <span className="ap2-out">
@@ -198,7 +209,7 @@ export function AudioPanel() {
         </div>
       </section>
 
-      {/* A missing interface and output errors are shown as toasts. */}
+      {/* Output errors are shown as toasts. */}
       <p className="ap2-hint">
         <b>Audio interface:</b> plug it into USB, click REFRESH, pick the interface as Master output and press TEST. 4-channel interface (or a controller with a headphone out): pick “Channels 3-4” for the headphones. Master on other speakers (Bluetooth, the Mac's): pick the controller as Headphone, on OUT 3-4. More speakers: add them under Output master; if they echo, press the master's TEST and turn up DELAY on the one that sounds first. No interface: master on the speakers and headphones on the Mac's headphone jack. Each channel's headphone button in the mixer sends that deck to the cue, even with the fader down.
       </p>

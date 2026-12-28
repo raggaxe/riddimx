@@ -1,6 +1,7 @@
 import type { Deck } from './engine/deck'
 import { lyrics } from './engine/lyrics'
 import { mic } from './engine/mic'
+import { missingTold, tellMissing } from './engine/mixer'
 import { deckA, deckB, mixer, library } from './desk'
 import { spotify } from './engine/spotify'
 import { midi } from './midi'
@@ -142,6 +143,20 @@ function watchUpdates(): void {
 
 let started = false
 
+/** A chosen output is not here: said once, not at every opening. Settings → Audio always shows it. */
+function missingToast(): void {
+  const { missing } = mixer.get()
+  if (!missing.length) return toasts.dismissKey('audio-missing')
+  const told = missingTold()
+  if (missing.every((m) => told.includes(m))) return
+  tellMissing(missing)
+  const it = missing.length > 1 ? 'them' : 'it'
+  toast.warn('Audio output not connected', missing.join(' and ') + ': the sound is on the system default. It goes back to ' + it + ' by itself once connected.', {
+    key: 'audio-missing',
+    actions: [{ label: 'FORGET ' + it.toUpperCase(), run: () => mixer.forgetMissing() }],
+  })
+}
+
 /** Starts sending the app's messages to the toasts (once, from the app's root). */
 export function startToastWatch(): void {
   if (started) return
@@ -151,17 +166,8 @@ export function startToastWatch(): void {
   watchSyncHold(deckA, deckB)
   watchSyncHold(deckB, deckA)
   watch(mixer, (s) => s.audioError, (e) => errorToast('audio', 'Audio output', e))
-  watch(
-    mixer,
-    (s) => s.missing.join(' and '),
-    (names) =>
-      names
-        ? toast.warn('Audio interface not connected', names + ': playing on the system default for now. It goes back to it by itself when it is plugged in.', { key: 'audio-missing' })
-        : toasts.dismissKey('audio-missing'),
-  )
-  if (mixer.get().missing.length) {
-    toast.warn('Audio interface not connected', mixer.get().missing.join(' and ') + ': playing on the system default for now. It goes back to it by itself when it is plugged in.', { key: 'audio-missing' })
-  }
+  watch(mixer, (s) => s.missing.join(' and '), missingToast)
+  missingToast()
   watch(
     mic,
     (s) => s.error,
