@@ -1,4 +1,5 @@
-import { PAD_GAIN, sampler } from '../engine/sampler'
+import { sampler } from '../desk'
+import { PAD_GAIN } from '../engine/sampler'
 import { DragField, typedNumber } from './DragField'
 
 /** -2.5 → "−2.5 dB", 0 → "0 dB" */

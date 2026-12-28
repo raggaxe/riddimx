@@ -1,5 +1,6 @@
+import { sampler } from '../desk'
 import { useCallback, useState } from 'react'
-import { PAD_COLORS, PAD_NAME_MAX, PLAY_MODES, padName, sampler, type Pad } from '../engine/sampler'
+import { PAD_COLORS, PAD_NAME_MAX, PLAY_MODES, padName, type Pad } from '../engine/sampler'
 import { useStore } from '../store'
 import { PadGain } from './PadGain'
 import { PadToDub } from './PadToDub'

@@ -1,4 +1,5 @@
 import { Store, clamp } from '../store'
+import { guest } from '../face'
 import { mixer } from './mixer'
 import { desktop } from './ytremote'
 import { discard, flatFilter } from './echoloop'
@@ -458,6 +459,7 @@ class Mic extends Store<MicState> {
   }
 
   setTalk(talk: boolean): void {
+    if (talk && guest.on) return guest.refused('Your voice does not reach the set yet: TALK stays with the host')
     if (talk && !this.state.on) {
       // Only on air once the microphone really opened.
       void this.open().then((ok) => {

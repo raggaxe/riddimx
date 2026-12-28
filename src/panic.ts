@@ -12,6 +12,7 @@ import { moves } from './engine/moves'
 import { hooks } from './extensions'
 import { library } from './library'
 import { Store } from './store'
+import { guest } from './face'
 
 /**
  * PANIC: when the sound goes wrong mid-set (an interface that changed sample rate, a stuck echo
@@ -51,6 +52,8 @@ class Panic extends Store<PanicState> {
   }
 
   async run(): Promise<void> {
+    // It restarts the sound card: in someone's set that is the host's, and theirs to press.
+    if (guest.on) return guest.refused('PANIC is on the host’s app')
     // The effects are cut on every press, even while the sound card from the last one is still reopening.
     this.silence()
     if (this.state.busy) return

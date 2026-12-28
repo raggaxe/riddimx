@@ -1,5 +1,5 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
-import { sampler } from '../engine/sampler'
+import { sampler } from '../desk'
 
 const activates = (e: KeyboardEvent) => e.key === 'Enter' || e.key === ' '
 

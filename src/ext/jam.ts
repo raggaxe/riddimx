@@ -6,6 +6,7 @@ import { instrument } from '../engine/instrument'
 import { jam } from '../engine/jam'
 import { looper } from '../engine/looper'
 import { metronome } from '../engine/metronome'
+import { sink } from '../deskJam'
 import { JamEditor } from '../components/JamEditor'
 import { JamPage } from '../components/JamPage'
 
@@ -28,7 +29,7 @@ export const code: ExtensionCode = {
   pages: { jam: JamPage, roll: JamEditor },
   start() {
     hooks.panic.add(panic)
-    hooks.sink = instrument.sink
+    hooks.sink = sink
     jam.routeVoice(true)
   },
   stop() {

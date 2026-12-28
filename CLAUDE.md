@@ -30,6 +30,7 @@ Não há testes automáticos nem lint. Antes de abrir um pull request: `npm run 
 ```
 src/engine/       áudio: decks, mixer, efeitos, dub box, transições, IA
 src/components/   interface (React)
+src/desk.ts       o que as telas e controladoras importam do motor (JAM: src/deskJam.ts), nunca direto de engine/: é o que deixa o convidado do GO LIVE usar as telas originais; método novo do motor entra na regra dele ali. Ver docs/LIVE-CODJ.md
 src/ext/          extensões (JAM, AI Stems, Drops, Go Live, Downloads): só carregam se instaladas; registro em src/extensions.ts, ver docs/EXTENSIONS.md
 src/styles.css    todo o CSS, em um arquivo só
 electron/         janela, servidor local, stems e letras no lado do Mac
@@ -76,6 +77,7 @@ Desligados no código, ver `docs/ROADMAP.md`: letras (`LYRICS_ON`) e auto dub no
 - Knobs: arco com trilho visível e ponteiro branco; label sempre 6px abaixo; nunca menor que 24px; no centro do mixer 34px (30px em janela estreita).
 - Barra de cima em zonas: SHOW (REC, PANIC, MIC, nível), contador de compasso, SET (relógio, notas), APP (modo, ajustes).
 - Vermelho: FIRE, o KILL do isolador ligado (pulsando) e o mic no ar (TALK = ON AIR, degradê vermelho). Fechado, o TALK é uma tecla creme (branca).
+- No ar, o app inteiro ganha moldura (`LiveFrame.tsx`, `.air`): host vermelha, convidado verde (só aqui o verde é cor de estado), com brilho que segue a música do set. O selo LIVE / GUEST da barra de cima usa a mesma cor. Nada mais usa moldura na janela toda.
 - Exceção de cor: os 4 AUX do STEMS são grupos e têm cor própria (`--aux1…4`: creme, ciano, verde, laranja, as cores da paleta), a mesma em cada envio, retorno e número.
 - Labels de no mínimo 9px.
 - Nada encostando de lado; as páginas cabem sem scroll (testar em 1440×900, 1280×800 e 1280×690, que é o que sobra numa tela de 13" com a barra de menu e o Dock; com todas as extensões instaladas, músicas na biblioteca e nos decks).

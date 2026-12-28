@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { deckA, deckB } from '../engine/deck'
-import { mixer } from '../engine/mixer'
-import { MOVES, moves, route, type Direction, type Move } from '../engine/moves'
+import { deckA, deckB, mixer, moves, route } from '../desk'
+import { MOVES, type Direction, type Move } from '../engine/moves'
 import { useStore } from '../store'
 import { Tag, type IconName } from './icons'
 

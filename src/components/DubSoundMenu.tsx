@@ -1,5 +1,6 @@
+import { dubBox } from '../desk'
 import { useEffect, useRef, useState } from 'react'
-import { FACTORY, SURPRISE_PRESET, dubBox } from '../engine/dubbox'
+import { FACTORY, SURPRISE_PRESET } from '../engine/dubbox'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
 import { Tag, namedIcon } from './icons'

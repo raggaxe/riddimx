@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { decks } from '../engine/deck'
-import { liveDeck } from '../engine/outboard'
-import { library } from '../library'
+import { decks, liveDeck, library } from '../desk'
 import { linePlayed, notes, playedTitles } from '../notes'
 import { formatSet, setTimer } from '../setTimer'
 import { useStore } from '../store'

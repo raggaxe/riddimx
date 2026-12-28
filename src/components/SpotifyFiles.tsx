@@ -1,5 +1,5 @@
-import { deckA, deckB } from '../engine/deck'
-import { library, type Entry } from '../library'
+import { deckA, deckB, library } from '../desk'
+import type { Entry } from '../library'
 import { musicFolder } from '../musicFolder'
 import { useStore } from '../store'
 import { Tag } from './icons'

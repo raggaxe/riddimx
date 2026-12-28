@@ -1,5 +1,6 @@
+import { instrument } from '../deskJam'
 import { Store, clamp } from '../store'
-import { instrument, type Note } from '../engine/instrument'
+import type { Note } from '../engine/instrument'
 import { toast } from '../toasts'
 
 /** What the JAM editors share: the tool in hand, what is marked, and how the roll is zoomed. */

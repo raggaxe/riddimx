@@ -1,11 +1,9 @@
 import { useEffect } from 'react'
-import { mixer } from './engine/mixer'
-import { deckA, deckB } from './engine/deck'
+import { mixer, deckA, deckB, library, plugin, dubAi, outboard, dubBox, shelf } from './desk'
 import { spotify } from './engine/spotify'
 import './midi' // MIDI, gamepad and keyboard shortcuts start with the app
 import './remote' // the phone controller's server comes back on if it was left on
 import './phoneRelay' // …and its link from anywhere, through the RiddimX server
-import { library } from './library'
 import { useStore } from './store'
 import { DeckView } from './components/DeckView'
 import { MixerView } from './components/MixerView'
@@ -29,10 +27,6 @@ import { startPlayedWatch } from './playedWatch'
 import { SIMPLE_TABS, shownTab, ui, type Tab } from './ui'
 import { padModes } from './padmode'
 import { Tag, type IconName } from './components/icons'
-import { plugin } from './engine/plugin'
-import { dubAi } from './engine/dubai'
-import { outboard } from './engine/outboard'
-import { dubBox } from './engine/dubbox'
 
 // Errors, warnings and new versions reach the DJ as toasts.
 startToastWatch()
@@ -64,7 +58,12 @@ function DubBoxLive() {
   return <LiveDot on={useStore(dubBox).throwing} />
 }
 
+/** Another engine behind the screens (a guest in someone's set, or back): they all start afresh on it. */
 export function App() {
+  return <Desk key={String(useStore(shelf).on)} />
+}
+
+function Desk() {
   const { tab, layout, mode } = useStore(ui)
   const simple = mode === 'simple'
   useStore(extensions) // some tabs come with an extension

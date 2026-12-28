@@ -1,4 +1,5 @@
-import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, dubSettings, type DubSettings } from '../engine/dub'
+import { dubSettings } from '../desk'
+import { DUB_BEATS, DUB_LIMITS, DUB_PRESETS, type DubSettings } from '../engine/dub'
 import { DECAY_BARS, decayBars } from '../engine/echoloop'
 import { useStore } from '../store'
 import { Tag, namedIcon } from './icons'

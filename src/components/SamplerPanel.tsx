@@ -1,5 +1,6 @@
+import { sampler } from '../desk'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { PAD_COLORS, PAD_PAGE, PLAY_MODES, anyPlaying, padLength, padName, sampler, type PlayMode } from '../engine/sampler'
+import { PAD_COLORS, PAD_PAGE, PLAY_MODES, anyPlaying, padLength, padName, type PlayMode } from '../engine/sampler'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { CuePair } from './CueKeys'

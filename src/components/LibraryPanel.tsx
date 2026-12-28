@@ -1,7 +1,9 @@
+import { deckA, deckB, library, shelf } from '../desk'
+import { Segment } from '../ui/kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { deckA, deckB, type Deck } from '../engine/deck'
-import { ENTRY_DRAG, RIDDIMS_ON, library, type Entry } from '../library'
+import type { Deck } from '../engine/deck'
+import { ENTRY_DRAG, RIDDIMS_ON, type Entry } from '../library'
 import { useStore } from '../store'
 import { FEATURES } from '../ui'
 import { BrowseGrid, GroupHeader, artistsOf, albumKeyOf, inGroup, type BrowseMode, type Group } from './LibraryBrowse'
@@ -142,6 +144,7 @@ export function LibraryPanel() {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
   const { entries, lists, error, analyzing, onDeck, played, playedAt, riddims, riddimView, checking, missing } = useStore(library)
+  const source = useStore(shelf) // a guest in someone's set: whose music is on show
   const riddim = riddims.find((r) => r.key === riddimView) ?? null
   const [renaming, setRenaming] = useState<string | null>(null)
   const bpm = useStore(bpmStore)
@@ -405,6 +408,17 @@ export function LibraryPanel() {
   const bar = (
     <div className="lib-bar lib-top">
       <i className="lib-sep" aria-hidden="true" />
+      {source.on && (
+        <Segment
+          label="Whose music"
+          value={source.whose}
+          onChange={(w) => shelf.show(w)}
+          items={[
+            { id: 'host', label: 'HOST' },
+            { id: 'mine', label: 'MINE' },
+          ]}
+        />
+      )}
       {entries.length > 0 && (
         <button className="btn lib-add" onClick={browseFiles} title="Add audio files from this computer (or drag them onto the window)">
           {plus}

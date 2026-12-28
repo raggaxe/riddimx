@@ -1,5 +1,6 @@
-import { DUB_SCENES, plugin } from '../engine/plugin'
-import { DUB_PADS, dubAi } from '../engine/dubai'
+import { plugin, dubAi } from '../desk'
+import { DUB_SCENES } from '../engine/plugin'
+import { DUB_PADS } from '../engine/dubai'
 import { useStore } from '../store'
 import { StemDesk } from './StemDesk'
 import { Tag, namedIcon, type IconName } from './icons'

@@ -1,6 +1,7 @@
+import { instrument } from '../deskJam'
 import { useState } from 'react'
 import { useStore } from '../store'
-import { TRACKS, instrument } from '../engine/instrument'
+import { TRACKS } from '../engine/instrument'
 import { findStyle } from '../engine/grooves'
 import { patch } from '../engine/synth'
 import { midi } from '../midi'

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { decks } from '../engine/deck'
+import { decks } from '../desk'
 
 /**
  * Beat counter, one row of four boxes per deck: the box of the beat playing lights up in the deck's

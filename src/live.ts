@@ -4,7 +4,12 @@ import { decks } from './engine/deck'
 import { mixer } from './engine/mixer'
 import { midi } from './midi'
 import { toast, toasts } from './toasts'
-import { controlMessage, snapshot } from './remote'
+import { snapshot } from './remote'
+import type { Entry } from './library'
+import type { LoadAnswer } from './loadguard'
+import { answer, flushCalls, guest, setGuest, takePatches, takeReadings, takeState, type Patch } from './face'
+import { forgetShapes, shelf, takeHead, takeShape, waves, type HostLibrary } from './desk'
+import { FileInbox, guestCall, guestMessage, IN_LINE, MAX_FILE, MirrorFeed, Parts, PIECE, sendBig, unpack, type May } from './guest'
 import { MUSIC_PUBLISH, endRelaySet, keepRelaySet, openRelaySet, relayConfig, relayGuestToken, rememberSet, rememberedSet, type RelayConfig, type RelaySet } from './relay'
 import type { Room } from 'livekit-client'
 
@@ -20,8 +25,8 @@ const dec = new TextDecoder()
  * the listener: no media server, ~130 kbps of upload per listener, under a second of delay.
  *
  * Guest: another RiddimX joins with the invite link. It gets the same master as a call, plus a data
- * channel that carries the phone controller's messages (remote.ts controlMessage), kept to the
- * deck the host gives it. The host's engine plays everything; the guest only steers.
+ * channel that carries what it does (guest.ts guestCall), kept to what the host lets it touch, and a second one for tracks of its own. The host's engine plays everything;
+ * the guest's app shows it on its own screens and steers it, with its controllers too (face.ts).
  *
  * YouTube and Spotify decks are never broadcast (their terms forbid restreaming): while one of them
  * is audible in the master, the listeners get silence and a note, and the DJ sees why.
@@ -66,17 +71,6 @@ export interface LiveSignal {
   open?: boolean // 'stream': a plan B listener asked for the stream (true) or left it (false)
 }
 
-type Snap = ReturnType<typeof snapshot>
-export interface LibItem {
-  id: string
-  title: string
-  artist: string
-  bpm: number | null
-  dur: number | null
-  ready: boolean
-  on: ('A' | 'B')[]
-}
-
 export interface LiveState {
   available: boolean // the desktop app serves the link
   busy: boolean
@@ -87,7 +81,7 @@ export interface LiveState {
   congested: boolean // the upload is full: lower rate for everyone, newcomers turned away
   turnedAway: number // listeners refused because of it, this set
   guest: { id: number; connected: boolean } | null
-  guestDeck: 'A' | 'B'
+  guestDeck: May // what the guest may touch
   error: string | null
   /** 'direct': from this Mac (home network reachable); 'relay': through the DJ's own server. */
   via: 'direct' | 'relay'
@@ -97,11 +91,13 @@ export interface LiveState {
   // ── this app as a guest in someone else's set ──
   joined: 'off' | 'connecting' | 'on' | 'error'
   joinError: string | null
-  hostDeck: 'A' | 'B' // the deck the host gave us
-  snap: Snap | null
-  lib: LibItem[]
-  libMsg: string
+  hostDeck: May // what the host lets us touch
+  mirror: boolean // the host's whole app is on this screen (0.10 or newer; an older host is only heard)
+  sending: { title: string; done: number } | null // a file of ours on its way to the host, 0..1
 }
+
+/** No host: nothing of the last one stays on the screen. */
+const NO_HOST = { hostDeck: 'B' as May, mirror: false, sending: null }
 
 /** All the network candidates are in, or `ms` has passed. */
 function gathered(pc: RTCPeerConnection, ms: number): Promise<void> {
@@ -139,7 +135,7 @@ const reply = (id: number, o: object) => desktop?.liveSend?.(id, JSON.stringify(
 class Live extends Store<LiveState> {
   private tap: MediaStreamAudioDestinationNode | null = null
   private gate: GainNode | null = null
-  private calls = new Map<number, { pc: RTCPeerConnection; role: 'listen' | 'guest'; dc?: RTCDataChannel }>()
+  private calls = new Map<number, { pc: RTCPeerConnection; role: 'listen' | 'guest'; dc?: RTCDataChannel; feed?: MirrorFeed; full?: boolean }>()
   private timer = 0
   private lastNow = ''
   /** The last internet link this set had: another one means the DJ must send it again. */
@@ -154,6 +150,7 @@ class Live extends Store<LiveState> {
   private pc: RTCPeerConnection | null = null
   private dc: RTCDataChannel | null = null
   private out: HTMLAudioElement | null = null
+  private volume: (() => void) | null = null
   // the relay (both sides)
   private room: Room | null = null
   private relaySet: { cfg: RelayConfig; set: RelaySet } | null = null
@@ -174,7 +171,7 @@ class Live extends Store<LiveState> {
       congested: false,
       turnedAway: 0,
       guest: null,
-      guestDeck: 'B',
+      guestDeck: 'ALL',
       error: null,
       via: 'direct',
       relay: null,
@@ -183,9 +180,8 @@ class Live extends Store<LiveState> {
       joined: 'off',
       joinError: null,
       hostDeck: 'B',
-      snap: null,
-      lib: [],
-      libMsg: '',
+      mirror: false,
+      sending: null,
     })
     const off = desktop?.onLive?.((ev) => void this.signal(ev))
     // The window started again mid-set (PANIC restart): stay on air. The pages reconnect by themselves.
@@ -289,7 +285,7 @@ class Live extends Store<LiveState> {
           return
         }
         if (m && typeof m === 'object')
-          controlMessage(m as Record<string, unknown>, (text) => this.relaySendText(text, ['guest']), 'Guest', this.state.guestDeck)
+          guestMessage(m as Record<string, unknown>, (text) => this.relaySendText(text, ['guest']), this.state.guestDeck)
       })
       room.on(LK.RoomEvent.Disconnected, () => {
         if (this.room !== room) return
@@ -460,7 +456,7 @@ class Live extends Store<LiveState> {
     return i.reach === 'open' ? i.public[which] : ''
   }
 
-  setGuestDeck(d: 'A' | 'B'): void {
+  setGuestDeck(d: May): void {
     this.set({ guestDeck: d })
     if (this.state.guest?.id === -1) return this.relaySend({ t: 'role', deck: d }, ['guest'])
     const g = this.state.guest && this.calls.get(this.state.guest.id)
@@ -493,6 +489,7 @@ class Live extends Store<LiveState> {
       return
     }
     if (ev.t === 'leave') {
+      this.calls.get(ev.id)?.feed?.close()
       this.calls.get(ev.id)?.pc.close()
       this.calls.delete(ev.id)
       if (this.state.guest?.id === ev.id) {
@@ -528,14 +525,15 @@ class Live extends Store<LiveState> {
   /** A listener or the guest said hello: call it with the master (and, for the guest, the control channel). */
   private async call(id: number, role: 'listen' | 'guest'): Promise<void> {
     if (!this.tap) return
+    this.calls.get(id)?.feed?.close()
     this.calls.get(id)?.pc.close()
     const pc = new RTCPeerConnection({ iceServers: ICE })
-    const entry: { pc: RTCPeerConnection; role: 'listen' | 'guest'; dc?: RTCDataChannel } = { pc, role }
+    const entry: { pc: RTCPeerConnection; role: 'listen' | 'guest'; dc?: RTCDataChannel; feed?: MirrorFeed; full?: boolean } = { pc, role }
     this.calls.set(id, entry)
     const track = this.tap.stream.getAudioTracks()[0]
     const sender = pc.addTrack(track, this.tap.stream)
     if (role === 'guest') {
-      const dc = pc.createDataChannel('ctl', { ordered: true })
+      const dc = pc.createDataChannel('ctl', { ordered: true, priority: 'high' } as RTCDataChannelInit)
       entry.dc = dc
       dc.onopen = () => {
         this.lastSnap = ''
@@ -544,15 +542,37 @@ class Live extends Store<LiveState> {
         midi.say('Guest joined · deck ' + this.state.guestDeck)
       }
       dc.onmessage = (e) => {
-        if (typeof e.data !== 'string' || e.data.length > 4000) return
+        if (typeof e.data !== 'string' || e.data.length > 200000) return
         let m: unknown
         try {
           m = JSON.parse(e.data)
         } catch {
           return
         }
-        if (m && typeof m === 'object' && dc.readyState === 'open')
-          controlMessage(m as Record<string, unknown>, (text) => dc.readyState === 'open' && dc.send(text), 'Guest', this.state.guestDeck)
+        if (!m || typeof m !== 'object' || dc.readyState !== 'open') return
+        const msg = m as Record<string, unknown>
+        const back = (text: string) => dc.readyState === 'open' && dc.send(text)
+        if (msg.t === 'hello' && msg.v === 2 && !entry.full) {
+          // A guest's app with the full desk: it gets only what changes, and a channel of its own for tracks.
+          entry.full = true
+          back(JSON.stringify({ t: 'role', deck: this.state.guestDeck, v: 2 }))
+          const files = pc.createDataChannel('file', { ordered: true, priority: 'low' } as RTCDataChannelInit)
+          files.binaryType = 'arraybuffer'
+          const inbox = new FileInbox((text) => void back(text), () => this.state.guestDeck)
+          files.onmessage = (ev) => inbox.take(ev.data)
+          files.onopen = () => {
+            entry.feed?.close()
+            entry.feed = new MirrorFeed(dc, (o) => files.readyState === 'open' && sendBig((text) => files.send(text), o))
+          }
+          return
+        }
+        if (msg.t === 'in') {
+          if (entry.feed) entry.feed.shown = true
+          return
+        }
+        if (msg.t === 'shape') return entry.feed?.shape(msg)
+        if (msg.t === 'c') return void guestCall(msg, [], (o) => back(JSON.stringify(o)), this.state.guestDeck)
+        guestMessage(msg, back, this.state.guestDeck)
       }
     }
     pc.onconnectionstatechange = () => {
@@ -665,7 +685,7 @@ class Live extends Store<LiveState> {
       }
     }
     const g = this.state.guest && this.calls.get(this.state.guest.id)
-    if (g?.dc?.readyState === 'open') {
+    if (g?.dc?.readyState === 'open' && !g.full) {
       const text = JSON.stringify(snapshot())
       if (text !== this.lastSnap) {
         this.lastSnap = text
@@ -692,7 +712,7 @@ class Live extends Store<LiveState> {
       this.set({ joined: 'error', joinError: 'Paste the INVITE link (the listen link only plays the mix).' })
       return
     }
-    this.set({ joined: 'connecting', joinError: null, snap: null, lib: [], libMsg: '' })
+    this.set({ joined: 'connecting', joinError: null, ...NO_HOST })
     void this.joinAny(url, code)
   }
 
@@ -784,7 +804,6 @@ class Live extends Store<LiveState> {
       if (this.guestRoom !== room) return
       this.sendChain = Promise.resolve()
       this.send({ t: 'hello' })
-      this.send({ t: 'lib', q: '' })
       await this.sendChain // the data channel to the host is up once this is through
       if (this.guestRoom !== room) return
       this.set({ joined: 'on' })
@@ -799,17 +818,67 @@ class Live extends Store<LiveState> {
   private playHost(stream: MediaStream): void {
     const out = (this.out ??= new Audio())
     out.srcObject = stream
+    out.volume = mixer.get().master // MASTER here is how loud the set is here
+    this.volume ??= mixer.subscribe(() => this.out && (this.out.volume = mixer.get().master))
+    guest.master = new MediaStreamAudioSourceNode(mixer.ctx, { mediaStream: stream })
     const sink = mixer.get().masterDevice
     if (sink && sink !== 'split') void (out as HTMLAudioElement & { setSinkId?(id: string): Promise<void> }).setSinkId?.(sink).catch(() => undefined)
     void out.play().catch(() => undefined)
   }
 
-  /** What the host sends the guest: the decks, its deck, the library, load results. */
+  /** What the host sends the guest: its whole app, piece by piece (guest.ts MirrorFeed). */
   private hostMessage(m: Record<string, unknown>): void {
-    if (m.t === 's') this.set({ snap: m as unknown as Snap })
-    else if (m.t === 'role' && (m.deck === 'A' || m.deck === 'B')) this.set({ hostDeck: m.deck })
-    else if (m.t === 'lib' && Array.isArray(m.items)) this.set({ lib: (m.items as LibItem[]).slice(0, 200) })
-    else if (m.t === 'load') this.set({ libMsg: m.ok ? '' : String(m.error ?? 'Could not load.') })
+    const d = m.d === 'A' || m.d === 'B' ? m.d : null
+    switch (m.t) {
+      case 'x':
+        return takePatches(m.p as Patch[])
+      case 'r':
+        if (m.r) takeReadings(m.r as Record<string, unknown>)
+        for (const n of ['A', 'B'] as const) if (Array.isArray(m[n])) takeHead(n, Number(m[n][0]), Number(m[n][1]))
+        return
+      case 'v':
+        return answer(Number(m.n), m.v)
+      case 'state':
+        return takeState(String(m.s), m.v as Record<string, unknown>)
+      case 'ready':
+        return this.enter()
+      case 'role':
+        if (m.deck === 'A' || m.deck === 'B' || m.deck === 'ALL') {
+          guest.may = m.deck
+          document.documentElement.dataset.guest = m.deck
+          this.set({ hostDeck: m.deck })
+        }
+        return
+      case 'wave':
+        if (!d) return
+        waves[d].detail = m.fine ? { data: unpack(String(m.fine)), rate: Number(m.rate), top: 1 } : null
+        return takePatches([['deck' + d, ['peaks'], m.over ? unpack(String(m.over)) : null]] as Patch[])
+      case 'shape':
+        return takeShape(String(m.id), Number(m.rate), Int8Array.from(atob(String(m.x)), (c) => c.charCodeAt(0)))
+      case 'cover':
+        return d ? takePatches([['deck' + d, ['cover'], m.cover]]) : undefined
+      case 'library':
+        return shelf.take(m.v as Partial<HostLibrary>)
+      case 'got':
+        return void toast.info('Sent to the host', '"' + String(m.title) + '" is in their library.', { key: 'guest-sent' })
+      case 'load':
+        return void (!m.ok && toast.error('Track not loaded', String(m.error ?? 'Could not load.'), { key: 'guest-load' }))
+    }
+  }
+
+  /** The host's app is here: every screen and controller of this one works it from now on. */
+  private enter(): void {
+    // What this app was playing stops: only the set is heard.
+    decks.forEach((d) => d.get().playing && d.pause())
+    guest.send = (o) => this.send(o)
+    guest.sendFiles = (o, files) => void this.sendCall(o, files)
+    guest.refused = (what) => void toast.info('Guest', what, { key: 'guest-no' })
+    shelf.sendTrack = (entry, d, sure) => void this.sendEntry(entry, d, sure)
+    shelf.loadHost = (entry, d, sure) => this.send({ t: 'load', v: 2, d, id: entry.id, sure: sure ?? null })
+    shelf.open(true)
+    setGuest(true)
+    this.set({ mirror: true })
+    this.send({ t: 'in' })
   }
 
   private async answer(sdp: string): Promise<void> {
@@ -827,11 +896,23 @@ class Live extends Store<LiveState> {
       this.playHost(ev.streams[0] ?? new MediaStream([ev.track]))
     }
     pc.ondatachannel = (ev) => {
+      if (ev.channel.label === 'file') {
+        const files = (this.files = ev.channel)
+        const parts = new Parts()
+        files.onmessage = (e) => {
+          const m = parts.take(JSON.parse(String(e.data)))
+          if (m && this.files === files) this.hostMessage(m)
+        }
+        return
+      }
       const dc = (this.dc = ev.channel)
       dc.onopen = () => {
         this.set({ joined: 'on' })
-        this.send({ t: 'hello' })
-        this.send({ t: 'lib', q: '' })
+        this.send({ t: 'hello', v: 2 })
+        // An older host answers without a version: we hear it, and say why nothing can be touched.
+        window.setTimeout(() => {
+          if (this.dc === dc && this.state.joined === 'on' && !this.state.mirror) toast.warn('The host has an older RiddimX', 'You hear the set. To play in it from here, the host needs to update.', { key: 'guest-old' })
+        }, 5000)
       }
       dc.onmessage = (e) => {
         let m: Record<string, unknown>
@@ -874,12 +955,74 @@ class Live extends Store<LiveState> {
     if (this.dc?.readyState === 'open') this.dc.send(JSON.stringify(o))
   }
 
-  /** An action on the deck the host gave us ('play', 'cue', 'volume'…). */
-  act(name: string, v = 1): void {
-    this.send({ t: 'a', id: 'deck' + this.state.hostDeck + '.' + name, v })
+  // ── our own tracks, sent to the host ──
+  private files: RTCDataChannel | null = null
+
+  private lined: Promise<void> = Promise.resolve()
+
+  /** A track of our library on the host's deck: the file is sent (a YouTube link goes as a link). */
+  private async sendEntry(entry: Entry, d: 'A' | 'B', sure?: LoadAnswer): Promise<void> {
+    if (entry.kind === 'youtube' && entry.ref) return this.send({ t: 'link', url: 'https://www.youtube.com/watch?v=' + entry.ref, d, sure: sure ?? null })
+    let file = entry.file
+    if (!file && entry.kind === 'local' && entry.path) {
+      const bytes = await desktop?.readAudio(entry.path)
+      if (bytes) file = new File([bytes.slice()], entry.path.split(/[\\/]/).pop()!)
+    }
+    if (!file) return void toast.warn('Track not sent', 'Only audio files on this computer and YouTube links can go to the host.', { key: 'guest-load' })
+    this.sendFile(file, entry.title, { d, sure: sure ?? null })
+  }
+
+  /** A call with files among its arguments (a sound for a pad): the files first, then the call, on the same channel. */
+  private sendCall(o: object, files: File[]): void {
+    for (const f of files) this.sendFile(f, f.name, { arg: true })
+    this.lined = this.lined.then(() => this.files?.readyState === 'open' && this.files.send(JSON.stringify(o))) as Promise<void>
+  }
+
+  /** One file after the other. */
+  private sendFile(file: File, title: string, more: object): void {
+    this.lined = this.lined.then(() => this.push(file, title, more))
+  }
+
+  private async push(file: File, title: string, more: object): Promise<void> {
+    const ch = this.files
+    if (ch?.readyState !== 'open') return
+    if (file.size > MAX_FILE) return void toast.warn('Track not sent', 'It is too big (200 MB at most).', { key: 'guest-load' })
+    this.set({ sending: { title, done: 0 } })
+    try {
+      const bytes = await file.arrayBuffer()
+      ch.bufferedAmountLowThreshold = IN_LINE / 2
+      ch.send(JSON.stringify({ t: 'file', name: file.name, size: bytes.byteLength, type: file.type, ...more }))
+      let shown = 0
+      for (let at = 0; at < bytes.byteLength; at += PIECE) {
+        if (ch.bufferedAmount > IN_LINE)
+          await new Promise<void>((ok, fail) => {
+            ch.onbufferedamountlow = () => ok()
+            ch.onclose = () => fail(new Error('closed'))
+          })
+        if (ch.readyState !== 'open') throw new Error('closed')
+        ch.send(bytes.slice(at, at + PIECE))
+        const done = Math.min(1, (at + PIECE) / bytes.byteLength)
+        if (done - shown >= 0.01 || done === 1) this.set({ sending: { title, done: (shown = done) } })
+      }
+    } catch {
+      if (this.state.joined === 'on') toast.error('Track not sent', '"' + title + '" did not get through. Try again.', { key: 'guest-load' })
+    }
+    this.set({ sending: null })
   }
 
   leave(): void {
+    if (guest.on) flushCalls()
+    if (guest.on) setGuest(false)
+    shelf.open(false)
+    forgetShapes()
+    delete document.documentElement.dataset.guest
+    // The screens let go of it as they start afresh: only then is it cut.
+    const master = guest.master
+    guest.master = null
+    window.setTimeout(() => master?.disconnect(), 1000)
+    this.volume?.()
+    this.volume = null
+    this.files = null
     const room = this.guestRoom
     this.guestRoom = null
     void room?.disconnect()
@@ -894,7 +1037,7 @@ class Live extends Store<LiveState> {
       this.out.pause()
       this.out.srcObject = null
     }
-    if (this.state.joined !== 'off') this.set({ joined: 'off', joinError: null, snap: null, lib: [], libMsg: '' })
+    if (this.state.joined !== 'off') this.set({ joined: 'off', joinError: null, ...NO_HOST })
   }
 
   clearJoinError(): void {

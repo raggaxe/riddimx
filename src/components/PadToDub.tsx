@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { toWav } from '../engine/wavfile'
-import { SOUND_PADS, dubBox } from '../engine/dubbox'
-import { sampler } from '../engine/sampler'
+import { SOUND_PADS } from '../engine/dubbox'
+import { dubBox } from '../desk'
 import { useStore } from '../store'
 import { Pop, under, type At } from './DubPage'
 
@@ -29,8 +28,7 @@ export function PadToDub({ index, name }: { index: number; name: string }) {
     if (slots[to]?.name === name) return
     if (slots[to] && ask !== to) return setAsk(to)
     setAsk(null)
-    const sound = sampler.render(index)
-    if (sound) void dubBox.setSlotFile(to, new File([toWav(sound)], name + '.wav', { type: 'audio/wav' }))
+    void dubBox.setSlotPad(to, index, name)
   }
   const hint = (to: number) => {
     const there = slots[to]?.name

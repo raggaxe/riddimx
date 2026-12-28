@@ -150,8 +150,9 @@ export class LiveLoudness {
 }
 
 let master: LiveLoudness | null = null
-/** The master output's live loudness meter (one for the whole app). */
+let of: AudioNode | null = null
+/** The master output's live loudness meter (one for the whole app; another master, as a guest in a set, starts another). */
 export function masterLoudness(ctx: AudioContext, source: AudioNode): LiveLoudness {
-  master ??= new LiveLoudness(ctx, source)
+  if (!master || of !== source) master = new LiveLoudness(ctx, (of = source))
   return master
 }

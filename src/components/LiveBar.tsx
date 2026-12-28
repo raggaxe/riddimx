@@ -47,8 +47,9 @@ export function LiveBar() {
   if (s.joined === 'connecting' || s.joined === 'on') {
     return (
       <div className="lv-bar">
-        <span className={'lv-chip' + (s.joined === 'on' ? ' on' : '')} title="You steer this deck of the host's set; their app plays the sound">
-          {s.joined === 'on' ? 'GUEST · DECK ' + s.hostDeck : 'JOINING…'}
+        <span className={'lv-chip' + (s.joined === 'on' ? ' on' : '') + (s.mirror ? ' air-guest' : '')} title={s.mirror ? "You are in the host's set: this app shows and works theirs" : 'You hear the host. Their app has not opened to yours yet'}>
+          {s.mirror && <i aria-hidden="true" />}
+          {s.joined !== 'on' ? 'JOINING…' : s.sending ? 'SENDING ' + Math.round(s.sending.done * 100) + '%' : !s.mirror ? 'LISTENING' : s.hostDeck === 'ALL' ? 'GUEST' : 'GUEST · DECK ' + s.hostDeck}
         </span>
         <button className="lv-btn" onClick={() => live.leave()}>
           <Tag icon="close">LEAVE</Tag>
@@ -121,7 +122,7 @@ export function LiveBar() {
   return (
     <div className="lv-bar">
       <button
-        className={'lv-chip on' + (s.held || s.congested ? ' held' : '')}
+        className={'lv-chip on air-host' + (s.held || s.congested ? ' held' : '')}
         aria-expanded={info}
         onClick={() => setInfo(!info)}
         title={(s.held ? s.held + '. ' : '') + (s.congested ? 'Upload full: lower quality, new listeners wait. ' : '') + s.listeners + ' listening · ' + where}
@@ -139,17 +140,17 @@ export function LiveBar() {
       {s.guest ? (
         <button
           className={'lv-btn' + (s.guest.connected ? ' on' : '')}
-          onClick={() => live.setGuestDeck(s.guestDeck === 'A' ? 'B' : 'A')}
+          onClick={() => live.setGuestDeck(s.guestDeck === 'ALL' ? 'A' : s.guestDeck === 'A' ? 'B' : 'ALL')}
           onContextMenu={(e) => {
             e.preventDefault()
             live.kickGuest()
           }}
-          title="The guest steers this deck: click to give them the other deck, right-click to send them away"
+          title={(s.guestDeck === 'ALL' ? 'The guest steers both decks, the mixer, the effects and the pads' : 'The guest steers deck ' + s.guestDeck + ' only') + '. Click to change (ALL, A, B), right-click to send them away'}
         >
           <Tag icon="person">GUEST {s.guestDeck}</Tag>
         </button>
       ) : (
-        <CopyButton label="INVITE" text={live.shareLink('guest')} title={'Invite a guest DJ to steer deck ' + s.guestDeck + ' (they paste it in JOIN) · ' + where} />
+        <CopyButton label="INVITE" text={live.shareLink('guest')} title={'Invite a guest DJ to play with you (they paste it in JOIN). They steer ' + (s.guestDeck === 'ALL' ? 'everything but your headphones, mic, recording and master' : 'deck ' + s.guestDeck) + ' · ' + where} />
       )}
       <button className="lv-stop lv-short" aria-label="Stop the live set" onClick={() => live.stop()} title="End the live set: listeners and guest are disconnected">
         <Tag icon="stop">STOP</Tag>
