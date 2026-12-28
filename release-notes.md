@@ -1,12 +1,10 @@
-RiddimX 0.9.1: links that open, for listeners and for your phone
+RiddimX 0.9.2: copy the live link, and more networks work
 
 Go Live
-- The internet link is tested before you get it. If it can't open, the app says why and shows TRY AGAIN.
-- COPY LINK only copies a link that works outside your network.
-- If the link drops during a set, another one opens and the app tells you to send it again.
+- COPY LINK, INVITE and the other copy buttons copy again. If a copy fails, the app tells you.
+- On networks that refuse to open the live link from inside, the app now gives you the link anyway and asks you to try it on 4G first.
+- If the network blocks the link, the panel says so instead of guessing.
+- If ngrok is installed but not signed in, the panel says how to sign in.
 
 Phone
-- New ANYWHERE in Settings → Phone: control the app from a phone on 4G or on another Wi-Fi. It opens only when you ask, and CLOSE LINK ends it.
-- The Wi-Fi QR code now opens on more phones.
-- In the WHITE skin, the QR code is black on white again, so any camera can read it.
-- The phone as a MIC still needs the same Wi-Fi as the computer.
+- ANYWHERE gets the same improvements.
