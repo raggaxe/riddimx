@@ -7,7 +7,7 @@ import { canSplit, openClipEntry, splitClipStems, type ClipTrack } from '../engi
 import type { AiPart } from '../engine/deck'
 import { cachedVox, canSplitVox, splitVox, type VoxPart } from '../engine/ai/vocalsplit'
 import { aiModels, Cancelled } from '../engine/ai/models'
-import { mixer } from '../engine/mixer'
+import { mixer } from '../desk'
 import { desktop } from '../engine/ytremote'
 import type { Entry } from '../library'
 import { useStore } from '../store'

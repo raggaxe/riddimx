@@ -4,8 +4,8 @@ import { ui } from '../ui'
 import { SoundChoices, type FireKey } from './DubSoundMenu'
 import { EchoUnit } from './Rack'
 import { VoicePanel } from './VoicePanel'
-import { DUB_PRESET_DRAG, dubBox, FACTORY } from '../engine/dubbox'
-import { aiFire } from '../engine/aifire'
+import { DUB_PRESET_DRAG, FACTORY } from '../engine/dubbox'
+import { dubBox, aiFire } from '../desk'
 import { Tag } from './icons'
 
 /** What kind of sound a Dub Box preset is, for the colour of its pad. */

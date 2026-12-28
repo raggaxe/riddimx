@@ -1,6 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { mixer } from '../engine/mixer'
-import { isolator } from '../engine/isolator'
+import { mixer, isolator } from '../desk'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
@@ -183,7 +182,8 @@ export function VuPair() {
   useEffect(() => {
     const ctx = mixer.ctx
     const split = ctx.createChannelSplitter(2)
-    mixer.masterOut.connect(split)
+    const master = mixer.masterOut // the same node on the way out, whoever's it is by then
+    master.connect(split)
     const an = [0, 1].map((i) => {
       const a = ctx.createAnalyser()
       a.fftSize = 2048
@@ -214,7 +214,7 @@ export function VuPair() {
     raf = requestAnimationFrame(draw)
     return () => {
       cancelAnimationFrame(raf)
-      mixer.masterOut.disconnect(split)
+      master.disconnect(split)
       split.disconnect()
     }
   }, [])

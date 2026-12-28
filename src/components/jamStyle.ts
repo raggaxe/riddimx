@@ -1,7 +1,8 @@
-import { drums, type PatternId } from '../engine/drums'
+import { drums, instrument } from '../deskJam'
+import type { PatternId } from '../engine/drums'
 import { findKit } from '../engine/drumkit'
 import { findStyle } from '../engine/grooves'
-import { TRACKS, instrument, type TrackId } from '../engine/instrument'
+import { TRACKS, type TrackId } from '../engine/instrument'
 import { soundsOf } from '../engine/stylesounds'
 import { PATCHES } from '../engine/synth'
 

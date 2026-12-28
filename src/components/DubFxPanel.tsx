@@ -1,4 +1,5 @@
-import { deckA, deckB, type Deck } from '../engine/deck'
+import { deckA, deckB } from '../desk'
+import type { Deck } from '../engine/deck'
 import { useStore } from '../store'
 import { DubChoice, DubDecay, DubKnobs, DubPresets, DubReset } from './DubControls'
 import { EchoUnit } from './Rack'

@@ -1,7 +1,6 @@
 import { Store } from './store'
 import { desktop } from './engine/ytremote'
-import { mixer } from './engine/mixer'
-import { sampler } from './engine/sampler'
+import { mixer, sampler } from './desk'
 import { toast } from './toasts'
 
 /**

@@ -1,9 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
-import { clock } from '../engine/clock'
+import { clock, session, song } from '../deskJam'
 import { PATTERNS } from '../engine/drums'
-import { session } from '../engine/session'
-import { MAX_BARS, SONG_INST, song, type SongInst } from '../engine/song'
+import { MAX_BARS, SONG_INST, type SongInst } from '../engine/song'
 import { EnginePanel } from './EnginePanel'
 import { Icon, Tag } from './icons'
 

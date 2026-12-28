@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { myDrops } from '../engine/mydrops'
-import { sampler } from '../engine/sampler'
+import { sampler } from '../desk'
 import { SFX, sfx } from '../engine/soundsystem'
 import { MY_SOUND_DRAG, folderName, mySounds } from '../mySounds'
 import { useStore } from '../store'

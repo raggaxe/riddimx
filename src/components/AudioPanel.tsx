@@ -1,5 +1,6 @@
+import { mixer } from '../desk'
 import { useEffect } from 'react'
-import { MAX_OUT_DELAY, mixer, type ExtraOutput } from '../engine/mixer'
+import { MAX_OUT_DELAY, type ExtraOutput } from '../engine/mixer'
 import { mic } from '../engine/mic'
 import { useStore } from '../store'
 import { Knob } from './Knob'

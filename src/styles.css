@@ -19984,8 +19984,7 @@ textarea {
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
-.lv-pop input,
-.gp-search {
+.lv-pop input {
   min-width: 0;
   height: 24px;
   padding: 0 8px;
@@ -20010,162 +20009,11 @@ textarea {
   font-size: 11px;
 }
 
-.guest-panel {
-  --accent: var(--b);
-  position: fixed;
-  top: 40px;
-  right: 12px;
-  z-index: 50;
-  display: grid;
-  gap: 8px;
-  width: 340px;
-  max-height: calc(100vh - 56px);
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-top: 2px solid var(--accent);
-  background: var(--panel);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
-  font-size: 11px;
-}
-
-.guest-panel.deck-a {
-  --accent: var(--a);
-}
-
-.guest-panel header {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.guest-panel header b {
-  color: var(--accent);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-}
-
-.guest-panel header span {
-  overflow: hidden;
-  color: var(--text);
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.gp-info {
-  display: flex;
-  gap: 12px;
-  color: var(--dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.gp-row {
-  display: grid;
-  grid-auto-columns: 1fr;
-  grid-auto-flow: column;
-  gap: 4px;
-}
-
-.gp-key {
-  height: 26px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: #1e1b15;
-  color: var(--text);
-  font: inherit;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  cursor: pointer;
-  transition: transform 120ms var(--ease-out);
-}
-
-.gp-key:not(:disabled):active {
-  transform: scale(0.96);
-}
-
-.gp-key:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-.gp-key.on {
-  background: var(--fam);
-  border-color: var(--fam);
-  color: #1a1608;
-}
-
-.gp-sliders {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px 12px;
-}
-
-.gp-slider {
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  align-items: center;
-  gap: 6px;
-  color: var(--dim);
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.gp-slider input {
-  min-width: 0;
-  accent-color: var(--accent);
-}
-
-.gp-other {
-  margin: 0;
-  overflow: hidden;
-  color: var(--dim);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.gp-lib {
-  display: grid;
-  gap: 2px;
-  min-height: 0;
-  max-height: 220px;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.gp-lib li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.gp-lib li span {
-  overflow: hidden;
-  color: var(--dim);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.gp-lib li b {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.gp-lib em {
-  color: var(--dim);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-}
-
-.gp-lib .gp-key {
-  height: 20px;
-  padding: 0 8px;
+/* As a guest: what the host kept is dimmed (face.ts says so when it is touched). */
+html[data-guest='A'] .stage .deck-b,
+html[data-guest='B'] .stage .deck-a,
+html:is([data-guest='A'], [data-guest='B']) .stage .mixer {
+  opacity: 0.5;
 }
 
 button.lv-chip {
@@ -23675,7 +23523,6 @@ body {
 .set-widget button.on:not(#x),
 .lv-btn.on:not(#x),
 .lv-chip.on:not(#x),
-.gp-key.on:not(#x),
 .ph-where button.on:not(#x),
 .app .btn.on:not(.deck *):not(#x),
 .cp-dub .cp-engine-key.on:not(#x),
@@ -36480,5 +36327,123 @@ html[data-theme='light'] .app :is(img, video, .sx-swatch, .ph-qr) {
     display: inline-block;
     width: 12px;
     height: 12px;
+  }
+}
+
+/* On air: the whole app wears a frame, red for the host of the set and green for the guest (LiveFrame.tsx).
+   It sits in the app's own margins, takes no space and no clicks; only the glow's opacity moves. */
+.air-host {
+  --air: #ff2d20;
+  --air-ink: #fff;
+  --air-face: #cf2015;
+}
+.air-guest {
+  --air: #19e06f;
+  --air-ink: #04180b;
+  --air-face: #19e06f;
+}
+html[data-theme='light'] .air-guest {
+  --air: #0a9c48;
+}
+/* WHITE turns the whole app over with a filter: turned back here, as pictures are. */
+html[data-theme='light'] .air {
+  filter: invert(1) hue-rotate(180deg);
+}
+/* The keys of the top bar clear the line. */
+.app:has(> .air) .topbar:not(#x) {
+  top: 2px;
+}
+button.lv-chip.air-host:not(.held):not(#x) {
+  --fam: #ff5a4d; /* a real key: its lit face takes the colour from here */
+}
+.air {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  pointer-events: none;
+}
+.air-line,
+.air-glow {
+  position: absolute;
+  inset: 0;
+}
+.air-line {
+  border: 4px solid var(--air);
+}
+.air-glow {
+  opacity: 0.3;
+  box-shadow:
+    inset 0 0 14px 4px var(--air),
+    inset 0 0 56px 6px color-mix(in srgb, var(--air) 55%, transparent);
+  will-change: opacity;
+}
+/* Nothing goes out while the set is held. */
+.air.held .air-line {
+  border-style: dashed;
+}
+.air.held .air-glow {
+  display: none;
+}
+.air-say {
+  position: absolute;
+  bottom: 12%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 16px 48px;
+  border-radius: 6px;
+  background: var(--air-face);
+  color: var(--air-ink);
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: air-say 2.4s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.air-say strong {
+  font-size: 44px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.air-say span {
+  font-size: 13px;
+  font-weight: 600;
+}
+@keyframes air-say {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  12%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.lv-chip.on:is(.air-host, .air-guest):not(.held):not(#x):not(#y) {
+  border-color: var(--air-face);
+  background: var(--air-face);
+  color: var(--air-ink);
+}
+.lv-chip.on:is(.air-host, .air-guest):not(.held) i {
+  background: var(--air-ink);
+  animation: air-dot 1.6s ease-in-out infinite;
+}
+@keyframes air-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .air-glow {
+    opacity: 0.6;
+  }
+  .air-say,
+  .lv-chip.on:is(.air-host, .air-guest):not(.held) i {
+    animation: none;
   }
 }

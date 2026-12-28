@@ -1,4 +1,5 @@
-import { REWIND_LIMITS, REWIND_PRESETS, rewindSettings, type RewindSettings } from '../engine/rewind'
+import { rewindSettings } from '../desk'
+import { REWIND_LIMITS, REWIND_PRESETS, type RewindSettings } from '../engine/rewind'
 import { SFX } from '../engine/soundsystem'
 import { useStore } from '../store'
 import { Tag } from './icons'

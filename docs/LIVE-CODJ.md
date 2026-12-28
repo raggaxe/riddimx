@@ -27,14 +27,14 @@ Status (2026-11-26): the listen link works, and so does the first version of co-
 - **Plain HTTP** is fine for listeners: `RTCPeerConnection` does not require a secure context. Tested on `http://192.168.68.114:7380` in Chromium.
 - `src/live.ts` runs on both sides.
   - **Host:** audio flows `mixer.masterOut` → `gate` → `MediaStreamDestination` → one `RTCPeerConnection` per listener. Each offer carries its full set of ICE candidates (no trickle). STUN comes from Google and Cloudflare. The answer is munged to `stereo=1` with `maxaveragebitrate=160000`.
-  - **Guest:** the guest gets the same master, plus an `RTCDataChannel` called `ctl`. That channel carries the phone controller's protocol (`controlMessage` in `src/remote.ts`).
+  - **Guest:** the guest gets the same master, plus an `RTCDataChannel` called `ctl` (and `file`, for what is heavy). See "The guest's app is the host's app" below.
   - **Deck lock:** with `only='A'|'B'`, the host accepts only `deckX.*`, `touch`/`turn`/`load` for that deck, and `lib`. It ignores the crossfader, the other deck, and the panels.
 - **YouTube and Spotify are never broadcast.** While one of those decks is audible (playing, volume above 0, and its crossfader side open), the `gate` goes to 0. Listeners then see "Back in a moment", and the top bar shows `HELD`.
 - **PANIC restart or window reload:** the server stays up. On reload, `live.ts` takes the set back (`liveReset`), and listener pages reconnect on their own.
 - **UI:**
   - Clicking `LIVE n` opens a panel with the reach status, what to do (port forwarding, bridge mode, CGNAT), and the INTERNET and THIS NETWORK links.
   - The top bar has `LiveBar` with `GO LIVE` / `JOIN`, and once live it shows `LIVE n` / `COPY LINK` / `INVITE` or `GUEST A|B` / `STOP`. Clicking `GUEST X` gives the guest the other deck, and right-clicking it removes the guest.
-  - The guest sees `GuestPanel` in the top-right corner. It has transport, hot cues 1–4, loops, VOL/PITCH/EQ/FILTER sliders, and the host's library with LOAD.
+  - The guest works the host's set on the app's own screens.
 
 ## Tested (2026-11-26, two Electron instances plus a browser)
 
@@ -105,12 +105,20 @@ GO LIVE first tries the direct path. If the verdict is anything but `open` (doub
   - the internet link from outside, which this house's double NAT prevents;
   - iPhone Safari;
   - the upload cap under real congestion.
-- **Guest view:** the guest's own app keeps showing its (empty) local decks under the panel.
+
+## The guest's app is the host's app (2026-12-28)
+
+While joined, the guest's own screens (decks, mixer, sampler, DUB, FX, STEMS, JAM, library) show the host's app and work it. There is no separate guest screen.
+
+- **Faces (`src/face.ts`):** screens and controllers import `deckA`, `mixer`, `sampler`… from `src/desk.ts` (the JAM's from `src/deskJam.ts`), never from `src/engine/`. A face passes everything to this app's engine; as a guest it shows the host's state and sends the calls to the host. The guest's own engine and settings are left alone and come back on LEAVE. **A new engine method that a screen calls must be named in its rule there (`calls`, or `later` when it answers with a promise); one that is not named is refused to guests.**
+- **Host side (`src/guest.ts`):** every store once, whole, then only what changes; playheads and levels 25 times a second. Waveforms, covers, the library's titles and the shape of pads go on a second channel (`file`). File paths are never sent.
+- **What a guest may touch** is the host's choice, on the GUEST key: ALL (the default), A or B, checked on the host. Never: headphones, TALK, recording, outputs, PANIC, JAM sessions. MASTER on the guest's app is how loud the set is there.
+- **Tracks:** HOST / MINE in the library. A track of the guest's own is sent (200 MB at most) and stays in the host's library until the app closes; YouTube goes as a link. Over a playing deck the warning shows on the guest's screen.
+- **On air you can see it:** a frame around the whole app (`LiveFrame.tsx`), red for the host and green for the guest, with a glow that follows the set's music; dashed while the set is held. Going live, a guest arriving and coming in as a guest are each announced once, large, over the bottom panel.
+- **Versions:** a 0.9.2 guest still gets the old snapshots. With a 0.9.2 host the set is only heard, and the app says the host needs to update. Not over the relay.
+- **Not there yet:** what needs the host's audio on the guest's computer: cutting a clip or reading drums and notes from a deck, exporting stems of the host's tracks, hearing the host's decks in headphones.
 
 ## Next steps for co-DJ
 
 1. **Guest audio:** add a sendrecv transceiver to the guest call. The guest's microphone (`getUserMedia`) goes to the host, which feeds it into the voice channel the way `phoneMic.ts` does (`mic.usePhone`), as a separate input.
-2. **Guest tracks:** let the guest send a file from their own library over the data channel, in 16 KB chunks. The host saves it into its own library, then loads it on the guest's deck. That removes the need for both libraries to have the same tracks.
-3. **Guest view:** in guest mode, replace the screen's deck for that side with the host's deck: waveform from the snapshot, and the jog sending `touch`/`turn`. Hide the guest's local decks.
-4. **Shared FX and transitions:** let the host allow it per category (`moves.*`, `dubbox.*`, `rack.*`), with a "guest may use" checklist.
-5. **Latency:** the guest's commands go out immediately, but the sound the guest hears comes back ~150–400 ms later. Show the guest a local position estimate (pos + rate × elapsed) between snapshots.
+2. **Latency:** the guest's commands go out immediately, but the sound the guest hears comes back ~150–400 ms later.

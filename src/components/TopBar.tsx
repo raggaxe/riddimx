@@ -3,11 +3,8 @@ import { BeatCounter } from './BeatCounter'
 import { settings } from '../settings'
 import { ui } from '../ui'
 import { updateText, updates } from '../updates'
-import { mixer } from '../engine/mixer'
-import { deckA, deckB } from '../engine/deck'
-import { dubBox } from '../engine/dubbox'
+import { mixer, deckA, deckB, dubBox, library } from '../desk'
 import { bpmStore } from '../engine/bpm'
-import { library } from '../library'
 import { lyrics } from '../engine/lyrics'
 import logo from '../assets/riddimx-x.svg'
 import { useStore } from '../store'
@@ -47,7 +44,8 @@ function MasterMeter() {
   useEffect(() => {
     const ctx = mixer.ctx
     const split = ctx.createChannelSplitter(2)
-    mixer.masterOut.connect(split)
+    const master = mixer.masterOut // the same node on the way out, whoever's it is by then
+    master.connect(split)
     const analysers = [0, 1].map((i) => {
       const a = ctx.createAnalyser()
       a.fftSize = 1024
@@ -77,7 +75,7 @@ function MasterMeter() {
     raf = requestAnimationFrame(draw)
     return () => {
       cancelAnimationFrame(raf)
-      mixer.masterOut.disconnect(split)
+      master.disconnect(split)
       split.disconnect()
     }
   }, [])
@@ -113,7 +111,8 @@ function HotSource() {
     })
     const out = ctx.createAnalyser()
     out.fftSize = 1024
-    mixer.masterOut.connect(out)
+    const master = mixer.masterOut // the same node on the way out, whoever's it is by then
+    master.connect(out)
     const buf = new Float32Array(1024)
     const peak = (a: AnalyserNode) => {
       a.getFloatTimeDomainData(buf)
@@ -138,7 +137,7 @@ function HotSource() {
     return () => {
       cancelAnimationFrame(raf)
       for (const s of sources) s.node.disconnect(s.a)
-      mixer.masterOut.disconnect(out)
+      master.disconnect(out)
     }
   }, [])
   return (

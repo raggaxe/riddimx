@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { mixer } from '../engine/mixer'
+import { mixer } from '../desk'
 
 /** -48 dB … 0 dB mapped to 0…1 of the meter height. */
 const toHeight = (peak: number): number => (peak > 0 ? Math.min(1, Math.max(0, (20 * Math.log10(peak) + 48) / 48)) : 0)

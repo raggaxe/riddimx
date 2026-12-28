@@ -1,11 +1,11 @@
-import { deckA, deckB, type Deck } from './engine/deck'
+import type { Deck } from './engine/deck'
 import { lyrics } from './engine/lyrics'
 import { mic } from './engine/mic'
-import { mixer } from './engine/mixer'
+import { deckA, deckB, mixer, library } from './desk'
 import { spotify } from './engine/spotify'
-import { library } from './library'
 import { midi } from './midi'
 import type { Store } from './store'
+import { guest } from './face'
 import { toast, toasts } from './toasts'
 import { updates } from './updates'
 import { confirmBlocked } from './engine/ytprobe'
@@ -38,7 +38,7 @@ function watchDeck(deck: Deck): void {
       // Blocked outside youtube.com: never again, and out of the library (one message says both).
       const id = library.get().onDeck[deck.name]
       const entry = id ? library.byId(id) : undefined
-      if (error && s.blocked && entry?.kind === 'youtube' && entry.ref) {
+      if (error && s.blocked && !guest.on && entry?.kind === 'youtube' && entry.ref) {
         const ref = entry.ref
         void confirmBlocked(ref).then((sure) => {
           if (!sure || library.get().onDeck[deck.name] !== entry.id) return

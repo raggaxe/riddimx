@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { mixer } from '../engine/mixer'
+import { mixer, deckA, deckB, isolator, outboard } from '../desk'
 import { COMP_PRESETS, LIMITS } from '../engine/dynamics'
-import { deckA, deckB } from '../engine/deck'
 import { LUFS_TARGET, masterLoudness } from '../engine/loudness'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'
 import { DB_MARKS, Meter, Scale } from './Meter'
 import { Fader } from './StemDesk'
-import { isolator } from '../engine/isolator'
-import { outboard } from '../engine/outboard'
 import { Tag, namedIcon } from './icons'
 
 /** Value ↔ 0..1 on a log scale, for times and ratios (fine control where it matters). */

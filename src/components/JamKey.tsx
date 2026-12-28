@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store'
-import { instrument } from '../engine/instrument'
+import { instrument } from '../deskJam'
 import { camelot, parseKey } from '../engine/key'
 import { EnginePanel } from './EnginePanel'
 import { toast } from '../toasts'

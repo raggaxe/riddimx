@@ -5,21 +5,8 @@ import { Meter } from './Meter'
 import { RowMenu, type RowMenuItem } from './RowMenu'
 import { DecayKeys } from './DecayKeys'
 import { Fader } from './StemDesk'
-import {
-  DUB_PRESET_DRAG,
-  ECHO_BEATS,
-  FACTORY,
-  PATCH_LIMITS,
-  SURPRISE_PRESET,
-  dubBox,
-  type LfoShape,
-  type NoiseColor,
-  type Patch,
-  type Voice,
-  SOUND_PADS,
-  padLit,
-} from '../engine/dubbox'
-import { mixer } from '../engine/mixer'
+import { DUB_PRESET_DRAG, ECHO_BEATS, FACTORY, PATCH_LIMITS, SURPRISE_PRESET, type LfoShape, type NoiseColor, type Patch, type Voice, SOUND_PADS, padLit } from '../engine/dubbox'
+import { dubBox, mixer } from '../desk'
 import { SFX } from '../engine/soundsystem'
 import { clamp, useStore } from '../store'
 import { Knob } from './Knob'

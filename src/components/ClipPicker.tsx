@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { canSplit, openClipEntry, openClipFile, splitClipStems, type ClipTrack } from '../engine/cliptrack'
-import { deckA, deckB, type ClipPart, type Deck } from '../engine/deck'
+import type { ClipPart, Deck } from '../engine/deck'
 import { LYRICS_ON, lyrics } from '../engine/lyrics'
 import { aiModels } from '../engine/ai/models'
-import { library } from '../library'
+import { deckA, deckB, library } from '../desk'
 import { useStore } from '../store'
 import { Tag } from './icons'
 

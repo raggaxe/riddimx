@@ -1,7 +1,7 @@
 import { LYRICS_LANGS, LYRICS_ON, lyrics, type LyricsLang } from '../engine/lyrics'
 import { MODEL } from '../engine/ai/demucs'
 import { aiModels } from '../engine/ai/models'
-import { library } from '../library'
+import { library } from '../desk'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Key } from '../ui/kit'

@@ -1,6 +1,7 @@
+import { library } from '../desk'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Deck } from '../engine/deck'
-import { library, type Entry } from '../library'
+import type { Entry } from '../library'
 import { useStore } from '../store'
 
 const MAX_ROWS = 60

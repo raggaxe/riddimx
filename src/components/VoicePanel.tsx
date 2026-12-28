@@ -1,5 +1,5 @@
 import { mic, VOICE_PRESETS, VOICE_TIMES, type VoiceTime } from '../engine/mic'
-import { mixer } from '../engine/mixer'
+import { mixer } from '../desk'
 import { useStore } from '../store'
 import { ui } from '../ui'
 import { Knob } from './Knob'

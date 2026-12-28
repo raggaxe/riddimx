@@ -1,4 +1,4 @@
-import { dubBox } from './dubbox'
+import { dubBox } from '../desk'
 import { PATCH_LIMITS } from './dubbox'
 import { clamp } from '../store'
 

@@ -4,6 +4,7 @@ import { gate, needPhones, onPhonesLost, type CueMode } from './cue'
 import { toast } from '../toasts'
 import { decks } from './deck'
 import { padName, sampler } from './sampler'
+import { toWav } from './wavfile'
 import { discard, loopCeiling, decayBars, decaySeconds, letGoFeedback, type DecayBars } from './echoloop'
 import { sfx, sfxLabel } from './soundsystem'
 import { Nap, jump } from './nap'
@@ -1286,6 +1287,12 @@ class DubBox extends Store<DubBoxState> {
     const kept = await this.keepFile(file)
     if (kept) this.assignSlot(index, { name: kept.name, patch: { ...base, ...DubBox.withSample(base, kept.key, kept.name) } })
     return !!kept
+  }
+
+  /** The sound of a Sampler pad, as that pad plays it, kept on a slot of its own. */
+  async setSlotPad(index: number, pad: number, name: string): Promise<boolean> {
+    const sound = sampler.render(pad)
+    return !!sound && this.setSlotFile(index, new File([toWav(sound)], name + '.wav', { type: 'audio/wav' }))
   }
 
   private sampleOnFire2(key: string, name: string): void {
