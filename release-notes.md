@@ -1,10 +1,9 @@
-RiddimX 0.11.0: Karaoke
+RiddimX 0.11.1: Karaoke finds the voice
 
-Karaoke (new extension: Settings, Extensions)
-- The lyrics of the track on a deck, big and in time, word by word when the catalogue has it.
-- Click a line to jump there, loop it in whole bars, or sync the lyrics to what is being sung.
-- Voice level, key, lyrics timing, text size, mic and full screen in the same window.
-- No lyrics, or the wrong ones? Search other versions, or time them yourself by tapping.
-- The voice goes out clean when the track has AI Stems.
+Karaoke
+- AI SYNC: lyrics that come early or late are put on the voice of your track, by themselves, once AI Stems is ready.
+- It tries other versions of the lyrics and keeps the one that fits. A click on AI SYNC goes back to the original times.
+- When it is not sure it leaves the lyrics alone and tells you: press SYNC and click the line being sung.
+- Finds more songs: titles with "Remaster" or "Live" at the end no longer confuse the search.
 
-It is off until you install it: then KARAOKE shows in the top bar.
+New in 0.11: Karaoke, in Settings, Extensions.
