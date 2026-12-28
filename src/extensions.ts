@@ -12,7 +12,7 @@ import type { IconName } from './components/icons'
  * To make one: an entry in EXTENSIONS, and a module in src/ext/ that exports `code: ExtensionCode`. The core
  * must not import what only an extension uses: it reaches it through `extensions.page()` and the hooks below.
  */
-export type ExtensionId = 'jam' | 'stems' | 'drops' | 'live' | 'downloads'
+export type ExtensionId = 'jam' | 'stems' | 'drops' | 'live' | 'downloads' | 'karaoke'
 /** Places in the app an extension can fill: a tab at the bottom or a page in the centre. */
 export type ExtensionPage = 'download' | 'roll' | 'jam' | 'voice'
 
@@ -45,6 +45,8 @@ export interface Extension {
   mb?: number
   /** Said on REMOVE. */
   removal?: string
+  /** Never was a part of the app: nobody gets it without asking. */
+  fresh?: boolean
   /** Works in the desktop app only, not in the browser. */
   desktop?: boolean
   load: () => Promise<{ code: ExtensionCode }>
@@ -89,6 +91,19 @@ export const EXTENSIONS: Extension[] = [
     load: () => import('./ext/drops'),
   },
   {
+    id: 'karaoke',
+    name: 'Karaoke',
+    supplier: 'RiddimX',
+    sector: 'Performance',
+    icon: 'karaoke',
+    about: 'The lyrics of the track on a deck, big and in time. Click a line to jump, loop or sync it, and take the voice out.',
+    adds: 'KARAOKE in the top bar',
+    pages: [],
+    fresh: true,
+    removal: 'Takes KARAOKE off the top bar. Lyrics found and their timing stay for when it comes back',
+    load: () => import('./ext/karaoke'),
+  },
+  {
     id: 'live',
     name: 'Go Live',
     supplier: 'RiddimX',
@@ -125,6 +140,8 @@ export const hooks: {
 
 const LS = 'vx_extensions'
 const ALL = EXTENSIONS.map((e) => e.id)
+/** What was a part of the app before it became an extension. */
+const OLD = EXTENSIONS.filter((e) => !e.fresh).map((e) => e.id)
 
 /** Whether it can work in this copy of the app. */
 export const available = (e: Extension): boolean => !e.desktop || 'vxDesktop' in window
@@ -140,14 +157,14 @@ function restore(): Saved {
     const text = localStorage.getItem(LS)
     // Used before there were extensions: what was in the app stays in it. A new install starts light.
     // (Read before anything else of the app writes: main.tsx imports this file first.)
-    if (!text) return Object.keys(localStorage).some((k) => k.startsWith('vx_')) ? { on: ALL, seen: ALL } : { on: [], seen: ALL }
+    if (!text) return Object.keys(localStorage).some((k) => k.startsWith('vx_')) ? { on: OLD, seen: ALL } : { on: [], seen: ALL }
     const saved = JSON.parse(text)
     // The first version of the list held only the installed ones, of these two.
     const { on, seen }: Saved = Array.isArray(saved) ? { on: saved, seen: ['jam', 'downloads'] } : saved
-    // One not seen before was part of the app until now: it stays.
-    return { on: ALL.filter((id) => on.includes(id) || !seen.includes(id)), seen: ALL }
+    // One not seen before was part of the app until now: it stays (a fresh one never was).
+    return { on: ALL.filter((id) => on.includes(id) || (OLD.includes(id) && !seen.includes(id))), seen: ALL }
   } catch {
-    return { on: ALL, seen: ALL }
+    return { on: OLD, seen: ALL }
   }
 }
 

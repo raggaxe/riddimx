@@ -10,6 +10,7 @@ import { desktop } from './ytremote'
 /**
  * Lyrics are switched off for now: the timing was not reliable enough on real tracks. Everything is
  * kept (catalogue lookup, transcription, alignment) so turning this back on is one change. Roadmap.
+ * The Karaoke extension has its own lines (src/karaoke.ts); it takes from here only the model and its language.
  */
 export const LYRICS_ON = false
 
@@ -454,7 +455,7 @@ export function fitLines(act: Float32Array, starts: number[]): number[] | null {
 }
 
 /** What whisper reads: one channel at 16 kHz. */
-async function to16kMono(buffer: AudioBuffer): Promise<Float32Array> {
+export async function to16kMono(buffer: AudioBuffer): Promise<Float32Array> {
   const ctx = new OfflineAudioContext(1, Math.ceil(buffer.duration * 16000), 16000)
   const src = ctx.createBufferSource()
   src.buffer = buffer

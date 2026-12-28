@@ -36,6 +36,12 @@ const ICONS = {
     </>
   ),
   keys: <path d="M2 3.500h12v9H2zM6 3.500v5M10 3.500v5M6 8.500v4M10 8.500v4" />,
+  karaoke: (
+    <>
+      <circle cx="10.6" cy="5.4" r="3.1" />
+      <path d="M8.3 7.5L3 13.2M8.6 3.2l4.2 4.2M2.2 3.5h2.6M2.2 6.5h2" />
+    </>
+  ),
   mic: (
     <>
       <rect x="5.8" y="1.5" width="4.4" height="7.8" rx="2.2" />

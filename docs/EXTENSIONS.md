@@ -2,11 +2,11 @@
 
 Settings → EXTENSIONS. Parte do app que o DJ instala ou remove. O código de uma extensão que não está instalada não carrega.
 
-O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. Instalação nova começa sem nenhuma; quem atualiza de uma versão anterior fica com todas.
+O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. Instalação nova começa sem nenhuma; quem atualiza de uma versão anterior fica com o que já fazia parte do app. Extensão nova leva `fresh: true` e só entra quando o DJ instala.
 
 ## Como funciona
 
-- `src/extensions.ts`: a lista (`EXTENSIONS`: nome, fornecedor, setor, páginas que ocupa), o que está instalado (`vx_extensions` no localStorage: `on` e `seen`; uma extensão que não está em `seen` era parte do app até então e fica ligada) e os ganchos que o núcleo chama (`hooks`: PANIC, teclado MIDI).
+- `src/extensions.ts`: a lista (`EXTENSIONS`: nome, fornecedor, setor, páginas que ocupa), o que está instalado (`vx_extensions` no localStorage: `on` e `seen`; uma extensão que não está em `seen` era parte do app até então e fica ligada, a não ser que seja `fresh`) e os ganchos que o núcleo chama (`hooks`: PANIC, teclado MIDI).
 - `src/ext/<nome>.ts`: o código da extensão. Exporta `code` com `pages` (abas e páginas), `parts` (peças sempre na tela, como LIVE na barra de cima), `install` (o que precisa baixar), `start`, `stop` e `busy` (o motivo para não poder sair agora, por exemplo a JAM tocando).
 - O núcleo nunca importa direto o que é só de uma extensão. Um `import` esquecido (por exemplo de `engine/drums`) traz tudo de volta para o início: conferir no `npm run build` se o arquivo `jam-*.js` continua separado do `main-*.js`.
 - Remover desliga na hora; a memória volta na próxima abertura. Os ajustes ficam guardados.
@@ -22,6 +22,17 @@ O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. 
 - `UVR_MDXNET_KARA_2.onnx` vem da release do próprio projeto UVR.
 - Modelo novo: release nova (`models-2`), e trocar endereço, tamanho e SHA-256 em `electron/models.cjs`. `npm run release` para se algum modelo estiver fora do ar.
 
+## Karaoke
+
+- `src/karaoke.ts` (busca, tempos, o que fica guardado) e `src/components/KaraokeStage.tsx` (janela). Nada disso é importado pelo núcleo.
+- Letras do LRCLIB: só título e artista são enviados. Muitas vêm com o tempo de cada palavra (campo `lyricsfile`, com `hasWordSync`); as outras acendem linha por linha. Entre as versões, ganha a que tem a duração da música.
+- Clique na linha: JUMP, LOOP (compassos inteiros, `deck.loopRange`) ou SYNC (a letra inteira anda até a linha clicada; volta para JUMP depois de um clique).
+- Letra sem tempo: TIME IT BY TAPPING, um toque por linha.
+- Sem letra no catálogo: transcrição no Mac com o modelo do whisper (547 MB, baixado só se o DJ pedir). Ainda não testada nesta tela.
+- Letras e ajustes ficam no IndexedDB `vx-karaoke`, não no localStorage (o espaço de lá é da biblioteca).
+- `LYRICS_ON` (letra na waveform) continua desligado e é outra coisa.
+- Ideia para depois: a letra em uma segunda tela, com o app livre na primeira.
+
 ## Partes que dormem
 
 `src/engine/nap.ts`: efeitos, AUX, echo, Dub Box e canais da JAM saem do grafo de áudio enquanto ninguém usa e acordam na hora. Parte nova do áudio que fica ligada sem uso deve usar um `Nap`.
@@ -33,7 +44,8 @@ O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. 
 3. [x] AI Stems: os modelos (217 MB) baixados à parte, da release `models-1` (publicada em 26/12/2026).
 4. [x] Drops: a aba onde se fazem os drops. O banco de drops, a tecla DROP e os pads são do núcleo: o que já foi feito toca sem ela.
 5. [x] Go Live e convidado (LIVE e JOIN na barra de cima). `src/relay.ts` é do núcleo: o Phone também usa.
-6. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
-7. [ ] Terceiros, primeiro só conteúdo (sons, skins, mapeamentos). Código de terceiros exige assinatura e permissões.
+6. [x] Karaoke (Performance): letra sincronizada em janela ou tela cheia.
+7. [ ] Phone, Export Stems, Dub Pro (AUX do STEMS e DUB AI).
+8. [ ] Terceiros, primeiro só conteúdo (sons, skins, mapeamentos). Código de terceiros exige assinatura e permissões.
 
 O Server fica no núcleo: é parte da biblioteca. `src/downloads.ts` também, porque a música do servidor chega por ele.

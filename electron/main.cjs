@@ -302,9 +302,9 @@ app.whenReady().then(async () => {
   if (components) await components.whenReady().catch((e) => console.error('Widevine:', e))
   const ses = session.defaultSession
 
-  // Our own pages may use MIDI and capture, and copy (not read) the clipboard; nothing else may ask for anything.
+  // Our own pages may use MIDI, capture and the whole screen, and copy (not read) the clipboard; nothing else may ask for anything.
   const ours = (url) => typeof url === 'string' && url.startsWith(ORIGIN + '/')
-  const allowed = new Set(['midi', 'midiSysex', 'media', 'display-capture', 'speaker-selection', 'clipboard-sanitized-write'])
+  const allowed = new Set(['midi', 'midiSysex', 'media', 'display-capture', 'speaker-selection', 'clipboard-sanitized-write', 'fullscreen'])
   // Spotify's player lives in its own frame and needs one thing only: protected playback.
   const drm = (permission, url) =>
     permission === 'mediaKeySystem' && (url === ORIGIN || ours(url) || String(url).startsWith('https://sdk.scdn.co'))
