@@ -45,10 +45,21 @@ export interface DownloadState {
   path?: string
   error?: string
   onServer?: boolean // a Spotify playlist / album: it goes to the Sunnify server, nothing comes to this Mac
-  list?: string // onServer: the list its tracks are in, on that server
-  fresh?: number // onServer: tracks that arrived
-  had?: number // onServer: tracks the server already had
-  partial?: boolean // onServer: some of its tracks could not be found
+  job?: string // onServer: its job there
+}
+
+/** A job of the DJ's Sunnify server, from its own log (electron/sunnifyjobs.cjs). */
+export interface SunnifyJob {
+  id: string
+  url: string
+  state: 'running' | 'done' | 'error'
+  at: number // when it began (ms), by the server's clock
+  total: number // tracks in the list; 0 = not known yet
+  got: string[] // files that arrived, in order
+  missing: string[] // titles it could not find
+  had: number // tracks the server already had
+  reading: { at: number; of: number } | null // still reading the list
+  error: string
 }
 
 /** The music on the DJ's own server (server/library/riddimx_library.py). */
@@ -104,6 +115,7 @@ interface DesktopBridge {
   dlSetServer?(url: string): Promise<{ ok: boolean; server?: string; error?: string } | null>
   stemsFetch?(id: string): Promise<boolean> // the stems the DJ's server made of this file, stored here; false when it has none
   dlLibrary?(): Promise<{ data?: ServerLibrary; error?: 'old' | 'away' } | null>
+  dlJobs?(): Promise<SunnifyJob[] | null>
   dlSunnify?(): Promise<string | null> // the Sunnify (Spotify) server's address, '' when none
   dlSetSunnify?(url: string): Promise<{ ok: boolean; server?: string; error?: string } | null>
   onDownload?(callback: (state: DownloadState) => void): () => void

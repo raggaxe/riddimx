@@ -9,6 +9,7 @@
  */
 const fs = require('node:fs')
 const path = require('node:path')
+const { readJob } = require('./sunnifyjobs.cjs')
 
 const AUDIO = /\.(mp3|wav|flac|m4a|aac|ogg|oga|opus|aiff?)$/i
 const MAX_BYTES = 1024 * 1024 * 1024 // 1 GB
@@ -229,30 +230,6 @@ async function sunnifyFire({ net, base, link, signal }) {
   return started.id
 }
 
-/**
- * Follows a playlist job on the server until it ends: how many tracks arrived and in which list. Null when
- * the server does not have the library part (server/library), or `signal` stops the watching; the server
- * carries on by itself.
- */
-async function watchSunnify({ net, base, id, signal, progress }) {
-  let misses = 0
-  while (!signal.aborted) {
-    try {
-      const res = await net.fetch(base + 'api/riddimx/tasks', { signal })
-      if (res.status === 404) return null
-      const job = (await res.json()).find((j) => j.id === id)
-      if (!job) return null
-      misses = 0
-      if (job.state !== 'running') return job
-      progress(job)
-    } catch {
-      if (++misses > 20) return null // out of reach for a minute
-    }
-    await new Promise((r) => setTimeout(r, 3000))
-  }
-  return null
-}
-
 /** Share links that point at a page about the file, turned into the link of the file itself. */
 function direct(raw) {
   let url
@@ -377,20 +354,9 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
             progress: (title) => tell({ ...base, status: 'downloading', stage: 'server', name: title, received: 0, total: 0 }),
           })
         } else {
-          // A playlist / album / artist: it downloads on the server and stays there (too many files for one row).
+          // A playlist / album / artist: it downloads on the server and stays there. The page follows its job (vx:dl-jobs).
           const job = await sunnifyFire({ net, base: sunnify, link: link.trim(), signal: abort.signal })
-          const row = { ...base, name: '', received: 0, total: 0, onServer: true }
-          tell({ ...row, status: 'downloading', stage: 'server' })
-          const end = await watchSunnify({
-            net,
-            base: sunnify,
-            id: job,
-            signal: abort.signal,
-            progress: (j) => tell({ ...row, status: 'downloading', stage: 'server', name: j.list || '', list: j.list, fresh: j.new, had: j.had }),
-          })
-          // Some tracks of a list may fail and the others still arrive: that is not a failed download.
-          if (end?.state === 'error' && !end.new && !end.had) throw new Refused('Your Sunnify server could not get it' + (end.note ? ': ' + end.note : '.'))
-          tell({ ...row, status: 'done', name: end?.list || '', list: end?.list, fresh: end?.new, had: end?.had, partial: end?.state === 'error' })
+          tell({ ...base, status: 'downloading', stage: 'server', name: '', onServer: true, job })
           return
         }
       } else {
@@ -411,6 +377,7 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
       await fs.promises.mkdir(folder(), { recursive: true })
       const final = freePath(folder(), name)
       part = final + '.part'
+      fs.writeFileSync(part, '') // the name is taken at once: two files of the same name can arrive together
       out = fs.createWriteStream(part)
       const reader = res.body.getReader()
       let received = 0
@@ -483,6 +450,17 @@ function setupDownloads({ app, ipcMain, net, shell, win }) {
     server = addr
     await saveServers()
     return { ok: true, server }
+  })
+  // The jobs of that server, newest first, each from its own log. Null: none set, or out of reach.
+  ipcMain.handle('vx:dl-jobs', async (event) => {
+    if (!ours(event) || !sunnify) return null
+    try {
+      const res = await net.fetch(sunnify + 'api/tasks', { signal: AbortSignal.timeout(10000) })
+      const list = await res.json()
+      return res.ok && Array.isArray(list) ? list.filter((t) => t && t.id).map(readJob) : null
+    } catch {
+      return null
+    }
   })
   // The music on that server, for the library's MY SERVER page (server/library). 'old': it needs that part.
   ipcMain.handle('vx:dl-library', async (event) => {

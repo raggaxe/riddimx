@@ -3,7 +3,7 @@ import { settings } from './settings'
 import { extensions } from './extensions'
 import { desktop } from './engine/ytremote'
 
-export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download' | 'roll'
+export type Tab = 'library' | 'sampler' | 'dubbox' | 'echo' | 'voice' | 'plugin' | 'master' | 'spotify' | 'download' | 'roll' | 'playlist'
 
 /** Pages of the Ajustes window (a modal over the app). */
 export type SettingsPage = 'geral' | 'skins' | 'ext' | 'decks' | 'audio' | 'midi' | 'contas' | 'celular' | 'ia' | 'kit'
@@ -127,11 +127,11 @@ export const FEATURES = {
   dubFx: false, // the Dub Box's FX key (throw into its echo): a second effect over FIRE that is not wanted
 }
 /** Tabs that exist now: some come with an extension. */
-export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' || t === 'roll' || t === 'voice' ? extensions.has(t) : true)
+export const shownTab = (t: Tab): boolean => (t === 'spotify' ? FEATURES.spotify : t === 'download' || t === 'roll' || t === 'voice' || t === 'playlist' ? extensions.has(t) : true)
 /** Centre pages that exist now. */
 export const shownCentre = (c: Centre): boolean => c !== 'jam' || extensions.has('jam')
 /** Tabs shown in Simple mode (those that exist: see shownTab). */
-export const SIMPLE_TABS: Tab[] = ['library', 'sampler', 'spotify', 'download']
+export const SIMPLE_TABS: Tab[] = ['library', 'playlist', 'sampler', 'spotify', 'download']
 
 function savedMode(): UiMode {
   try {
@@ -162,7 +162,7 @@ class Ui extends Store<{ tab: Tab; layout: Layout; settings: SettingsPage | null
   constructor() {
     // ?tab=plugin opens that tab at start (handy for links and screenshots).
     const asked = new URLSearchParams(location.search).get('tab') as Tab | null
-    const TABS: Tab[] = ['library', 'sampler', 'dubbox', 'echo', 'voice', 'plugin', 'master', 'spotify', 'download', 'roll']
+    const TABS: Tab[] = ['library', 'sampler', 'dubbox', 'echo', 'voice', 'plugin', 'master', 'spotify', 'download', 'roll', 'playlist']
     const mode = new URLSearchParams(location.search).get('mode') === 'pro' ? 'pro' : savedMode()
     const tab = asked && TABS.includes(asked) && shownTab(asked) && (mode === 'pro' || SIMPLE_TABS.includes(asked)) ? asked : 'library'
     applyScale()

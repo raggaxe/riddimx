@@ -3,6 +3,8 @@ import { Store } from './store'
 import { toast } from './toasts'
 import type { MidiSink } from './engine/instrument'
 import type { IconName } from './components/icons'
+import type { RowMenuItem } from './components/RowMenu'
+import type { Entry } from './library'
 
 /**
  * Extensions: parts of the app a DJ adds or takes off. The code of one that is not installed is never
@@ -12,9 +14,9 @@ import type { IconName } from './components/icons'
  * To make one: an entry in EXTENSIONS, and a module in src/ext/ that exports `code: ExtensionCode`. The core
  * must not import what only an extension uses: it reaches it through `extensions.page()` and the hooks below.
  */
-export type ExtensionId = 'jam' | 'stems' | 'drops' | 'live' | 'downloads' | 'karaoke'
+export type ExtensionId = 'jam' | 'stems' | 'drops' | 'live' | 'downloads' | 'karaoke' | 'playlist'
 /** Places in the app an extension can fill: a tab at the bottom or a page in the centre. */
-export type ExtensionPage = 'download' | 'roll' | 'jam' | 'voice'
+export type ExtensionPage = 'download' | 'roll' | 'jam' | 'voice' | 'playlist'
 
 /** Places always on screen: beside MIC in the top bar, and over the app. */
 export type ExtensionPart = 'topbar' | 'overlay'
@@ -22,6 +24,8 @@ export type ExtensionPart = 'topbar' | 'overlay'
 export interface ExtensionCode {
   pages: Partial<Record<ExtensionPage, ComponentType>>
   parts?: Partial<Record<ExtensionPart, ComponentType>>
+  /** Beside the name of a tab it fills: that it is at work, how far it is. */
+  badges?: Partial<Record<ExtensionPage, ComponentType>>
   /** What it needs on this computer, downloaded if it is not here. Runs before start, every time. */
   install?: (progress: (p: number) => void) => Promise<void>
   /** Installed (at every start, and when it comes back in the same session). */
@@ -104,6 +108,19 @@ export const EXTENSIONS: Extension[] = [
     load: () => import('./ext/karaoke'),
   },
   {
+    id: 'playlist',
+    name: 'Playlist',
+    supplier: 'RiddimX',
+    sector: 'Performance',
+    icon: 'list',
+    about: 'Make a list and let it play by itself, one track after the other, with a crossfade between them.',
+    adds: 'Playlist tab',
+    pages: ['playlist'],
+    fresh: true,
+    removal: 'Takes the Playlist tab off. Your playlists stay for when it comes back',
+    load: () => import('./ext/playlist'),
+  },
+  {
     id: 'live',
     name: 'Go Live',
     supplier: 'RiddimX',
@@ -136,7 +153,9 @@ export const hooks: {
   panic: Set<() => void>
   /** A MIDI keyboard given to instruments: its notes go there and trigger nothing else. */
   sink: MidiSink | null
-} = { panic: new Set(), sink: null }
+  /** More for the menu of a track in the library. */
+  trackMenu: Set<(entry: Entry) => RowMenuItem>
+} = { panic: new Set(), sink: null, trackMenu: new Set() }
 
 const LS = 'vx_extensions'
 const ALL = EXTENSIONS.map((e) => e.id)
@@ -202,6 +221,12 @@ class Extensions extends Store<ExtensionsState> {
   page(page: ExtensionPage): ComponentType | null {
     const ext = EXTENSIONS.find((e) => e.pages.includes(page))
     return (ext && this.state.status[ext.id] === 'on' && this.code.get(ext.id)?.pages[page]) || null
+  }
+
+  /** What goes beside the name of its tab. */
+  badge(page: ExtensionPage): ComponentType | null {
+    const ext = EXTENSIONS.find((e) => e.pages.includes(page))
+    return (ext && this.state.status[ext.id] === 'on' && this.code.get(ext.id)?.badges?.[page]) || null
   }
 
   /** What the installed extensions show in a place that is always on screen. */

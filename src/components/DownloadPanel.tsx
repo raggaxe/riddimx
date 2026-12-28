@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Deck } from '../engine/deck'
-import { downloads, type Download } from '../downloads'
+import { doneOf, downloads, fromServer, shareOf, titleOf, type Download } from '../downloads'
+import { serverLib } from '../serverlib'
+import { Key, Segment } from '../ui/kit'
 import { deckA, deckB, library } from '../desk'
 import { showList } from '../browse'
 import { ui } from '../ui'
@@ -35,27 +37,80 @@ function hostOf(url: string): string {
   }
 }
 
-/** What a playlist brought: "12 NEW · 48 ALREADY THERE". */
-const serverSum = (d: Download) =>
-  [d.fresh ? d.fresh + ' NEW' : '', d.had ? d.had + ' ALREADY THERE' : '', d.partial ? 'SOME NOT FOUND' : ''].filter(Boolean).join(' · ') || 'ALL ALREADY THERE'
-
 const mb = (n?: number) => (n ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB' : '')
+const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+const bare = (file: string) => file.replace(/\.\w{2,5}$/, '').replace(/ \[\w{22}\]$/, '')
+function dayOf(t: number): string {
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86_400_000)
+  return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
 
-/** Download tab: paste a direct link to an audio file; it downloads and goes into the library. */
+/** Time left, from how fast it has gone since it was first seen here. '' until that says something. */
+const pace = new Map<number, { t: number; n: number }>()
+function left(d: Download): string {
+  const [n, of] = d.onServer ? [doneOf(d), d.tracks ?? 0] : [d.received ?? 0, d.total ?? 0]
+  if (!n || !of || d.reading) return ''
+  const from = pace.get(d.id)
+  if (!from) {
+    pace.set(d.id, { t: Date.now(), n })
+    return ''
+  }
+  const sec = (Date.now() - from.t) / 1000
+  if (n - from.n < (d.onServer ? 3 : 1) || sec < (d.onServer ? 15 : 2)) return ''
+  const more = ((of - n) * sec) / (n - from.n)
+  return more < 60 ? 'under a minute left' : 'about ' + (more < 5400 ? Math.round(more / 60) + ' min' : (more / 3600).toFixed(1) + ' h') + ' left'
+}
+
+const linksIn = (text: string) => [...new Set(text.match(/https?:\/\/\S+/g) ?? [])]
+
+type Show = 'all' | 'lists' | 'tracks' | 'problems'
+const problem = (d: Download) => d.status === 'error' || !!d.missing?.length
+const SHOWS: { id: Show; label: string; has: (d: Download) => boolean }[] = [
+  { id: 'all', label: 'All', has: () => true },
+  { id: 'lists', label: 'Lists', has: (d) => !!d.onServer },
+  { id: 'tracks', label: 'Tracks', has: (d) => !d.onServer },
+  { id: 'problems', label: 'Not found', has: problem },
+]
+
+/** Download tab: paste links; what is under way on top, each one on its own, and everything that came before under it. */
 export function DownloadPanel() {
-  const { list, folder, server, sunnify } = useStore(downloads)
-  const busy = list.filter((d) => d.status === 'downloading').length
-  const done = list.filter((d) => d.status === 'done' && !d.onServer).length
-  const failed = list.filter((d) => d.status === 'error').length
+  const { list, folder, server, sunnify, away } = useStore(downloads)
+  useStore(serverLib)
+  const now = list.filter((d) => d.status === 'downloading')
+  const past = list.filter((d) => d.status !== 'downloading' && !(fromServer(d) && d.status !== 'error'))
   const [url, setUrl] = useState('')
   const [setup, setSetup] = useState(false)
+  const [show, setShow] = useState<Show>('all')
+  const [sure, setSure] = useState(false)
+  const [open, setOpen] = useState<number | null>(null)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
   // The link field lives on the tab row, like the library's search.
   useEffect(() => setSlot(document.getElementById('tab-tools')), [])
+  useEffect(() => downloads.watch(), [])
+  useEffect(() => {
+    if (!sure) return
+    const t = window.setTimeout(() => setSure(false), 3000)
+    return () => window.clearTimeout(t)
+  }, [sure])
+  // Links pasted anywhere on this page go straight in.
+  useEffect(() => {
+    const paste = (e: ClipboardEvent) => {
+      const links = linksIn(e.clipboardData?.getData('text') ?? '')
+      const field = e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')
+      if (!links.length || (field && !(field.id === 'dl-link' && links.length > 1))) return
+      e.preventDefault()
+      links.forEach((l) => void downloads.start(l))
+    }
+    window.addEventListener('paste', paste)
+    return () => window.removeEventListener('paste', paste)
+  }, [])
 
   const go = async () => {
     if (await downloads.start(url)) setUrl('')
   }
+  const toggle = (d: Download) => setOpen(open === d.id ? null : d.id)
+  const shows = SHOWS.filter((s) => s.id === 'all' || past.some(s.has))
+  const seen = past.filter((shows.find((s) => s.id === show) ?? SHOWS[0]).has)
 
   const bar = (
     <div className="lib-bar dl-bar">
@@ -66,13 +121,12 @@ export function DownloadPanel() {
           void go()
         }}
       >
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <Icon name="link" size={13} />
         <input
+          id="dl-link"
           type="url"
           value={url}
-          placeholder="Paste a link: Dropbox, Drive, YouTube, Spotify or a .mp3 / .wav / .flac"
+          placeholder="Paste one link or several: Dropbox, Drive, YouTube, Spotify or a .mp3 / .wav / .flac"
           aria-label="Link to an audio file"
           spellCheck={false}
           disabled={!downloads.available}
@@ -107,32 +161,41 @@ export function DownloadPanel() {
       {setup && downloads.available && <ServerBox onClose={() => setSetup(false)} />}
       {!downloads.available ? (
         <p className="empty">Downloading files needs the RiddimX desktop app.</p>
-      ) : list.length === 0 ? (
+      ) : !now.length && !past.length ? (
         <Empty server={!!server} sunnify={!!sunnify} onServer={() => setSetup(true)} />
       ) : (
-        <div className="dl-list">
-          <header className="dl-head">
-            <span className="dl-sum">
-              {busy > 0 && <b className="now">{busy} downloading</b>}
-              {done > 0 && <b>{done} in the library</b>}
-              {failed > 0 && <b className="err">{failed} failed</b>}
-            </span>
-            {list.some((d) => d.status !== 'downloading') && (
-              <button className="dl-key" onClick={() => downloads.clear()} title="Take finished, failed and cancelled downloads off the list (the files stay)">
-                <Tag icon="trash">CLEAR</Tag>
-              </button>
-            )}
-          </header>
-          <ul className="dl-rows">
-            {list.map((d) => (
-              <Row key={d.id} d={d} />
-            ))}
-          </ul>
+        <div className="dlq">
+          {now.length > 0 && (
+            <section aria-label="Downloading now">
+              <ul>
+                {now.map((d) => (
+                  <Now key={d.id} d={d} away={away} open={open === d.id} toggle={() => toggle(d)} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {past.length > 0 && (
+            <section aria-label="History">
+              <header>
+                <h4>History</h4>
+                {shows.length > 1 && <Segment<Show> items={shows} value={shows.some((s) => s.id === show) ? show : 'all'} onChange={setShow} label="Show" />}
+                <Key size="s" icon="trash" title="Empties this list. The files stay" onClick={() => (sure ? (downloads.clear(), setSure(false)) : setSure(true))}>
+                  {sure ? 'SURE?' : 'CLEAR'}
+                </Key>
+              </header>
+              <ul>
+                {seen.map((d, i) => (
+                  <Past key={d.id} d={d} day={i === 0 || dayOf(seen[i - 1].at) !== dayOf(d.at) ? dayOf(d.at) : ''} open={open === d.id} toggle={() => toggle(d)} />
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
       )}
     </div>
   )
 }
+
 
 /** Before the first download: what can be pasted, and where it goes. */
 function Empty({ server, sunnify, onServer }: { server: boolean; sunnify: boolean; onServer: () => void }) {
@@ -181,96 +244,228 @@ function Empty({ server, sunnify, onServer }: { server: boolean; sunnify: boolea
   )
 }
 
-function Row({ d }: { d: Download }) {
-  const entry = d.entryId ? library.byId(d.entryId) : undefined
-  const load = (deck: Deck) => entry && library.load(entry, deck)
-  const share = d.total ? Math.min(1, (d.received ?? 0) / d.total) : 0
-  const title = d.name || (d.onServer ? 'Spotify list' : d.url)
-  const src = sourceOf(d.url)
-  const pct = Math.round(share * 100)
+/** Its cover from Spotify or YouTube, or the sign of where the link is from. */
+function Cover({ d }: { d: Download }) {
+  const [bad, setBad] = useState(false)
+  const src = SOURCE[sourceOf(d.url)]
   return (
-    <li className={'dl-row ' + d.status}>
-      <span className="dl-src" title={SOURCE[src].name}>
-        <Icon name={SOURCE[src].icon} size={14} />
-      </span>
-      <span className="dl-name" title={d.url}>
-        <b>{title}</b>
-        <small>{sourceOf(d.url) === 'server' ? 'My server' : hostOf(d.url)}</small>
-      </span>
-      <span className="dl-state">
-        {d.onServer && d.status === 'downloading' ? (
-          <small role="status">{d.fresh ? d.fresh + ' new on your server so far…' : 'Your server is getting it…'}</small>
-        ) : d.status === 'downloading' && d.stage === 'server' ? (
-          <small role="status">{share ? 'On your server · ' + pct + '%' : 'Your server is getting it…'}</small>
-        ) : d.status === 'downloading' ? (
-          d.total ? (
-            <span className="dl-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-              <span className="dl-track">
-                <i style={{ transform: 'scaleX(' + share + ')' }} />
-              </span>
-              <small>{pct}%</small>
-            </span>
-          ) : (
-            <small>{d.received ? 'Downloading…' : 'Starting…'}</small>
-          )
-        ) : d.status === 'done' ? (
-          <em className="dl-chip ok">
-            <Icon name="check" size={10} /> {!d.onServer ? 'IN THE LIBRARY' : d.list || d.fresh || d.had ? serverSum(d) : 'SENT TO SERVER'}
-          </em>
-        ) : d.status === 'cancelled' ? (
-          <em className="dl-chip">CANCELLED</em>
-        ) : (
-          <small className="err" title={d.error}>
-            {d.error}
-          </small>
-        )}
-      </span>
-      <span className="dl-size">{mb(d.status === 'done' ? d.total : d.received)}</span>
-      <span className="dl-act">
-        {d.status === 'downloading' && (
-          <button className="dl-key icon" onClick={() => downloads.cancel(d.id)} aria-label={(d.onServer ? 'Stop following ' : 'Cancel ') + title} title={d.onServer ? 'Stop following it here (your server carries on)' : 'Cancel'}>
-            <Icon name="close" />
-          </button>
-        )}
-        {d.status === 'done' && entry && (
-          <>
-            <button className="dl-key deck a" onClick={() => load(deckA)} aria-label={'Load on deck A: ' + title} title="Load on deck A">
-              A
-            </button>
-            <button className="dl-key deck b" onClick={() => load(deckB)} aria-label={'Load on deck B: ' + title} title="Load on deck B">
-              B
-            </button>
-          </>
-        )}
-        {d.onServer && (
-          <button
-            className="dl-key"
-            onClick={() => {
-              showList(d.list && library.get().lists.includes(d.list) ? d.list : null)
-              ui.open('library')
-            }}
-            title="Its tracks, in the library"
+    <span className="dlq-cover" title={src.name}>
+      {d.cover && !bad ? <img src={d.cover} alt="" loading="lazy" onError={() => setBad(true)} /> : <Icon name={src.icon} size={16} />}
+    </span>
+  )
+}
+
+const siteOf = (d: Download) => (sourceOf(d.url) === 'link' ? hostOf(d.url) : SOURCE[sourceOf(d.url)].name)
+
+/** One thing under way: how much of it there is, how far it has come and what is happening right now. */
+function Now({ d, away, open, toggle }: { d: Download; away: boolean; open: boolean; toggle: () => void }) {
+  const title = titleOf(d)
+  const share = shareOf(d)
+  const lost = d.missing?.length ?? 0
+  const last = d.got?.[d.got.length - 1]
+  const step = d.onServer
+    ? d.reading
+      ? 'Reading the list, ' + d.reading.at + ' of ' + d.reading.of
+      : last
+        ? 'Just in: ' + bare(last)
+        : 'Your server is starting on it…'
+    : d.stage === 'server'
+      ? 'Your server is getting it…'
+      : d.received
+        ? 'Coming to this computer'
+        : 'Starting…'
+  const of = d.tracks || 1
+  return (
+    <li className={'dlq-now' + (open ? ' open' : '')}>
+      <div className="dlq-line">
+        <Cover d={d} />
+        <span className="dlq-name">
+          <b title={title}>{title}</b>
+          <small>{[siteOf(d), 'since ' + clock(d.at)].join(' · ')}</small>
+        </span>
+        <span className="dlq-mid">
+          <span className="dlq-step">
+            {away && d.onServer ? <small className="err">Your server does not answer. Trying again…</small> : <small role="status">{step}</small>}
+            <small>{left(d)}</small>
+          </span>
+          <span
+            className={'dlq-bar' + (share || d.onServer ? '' : ' wait')}
+            role="progressbar"
+            aria-label={title}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(share * 100)}
           >
-            <Tag icon="list">SEE TRACKS</Tag>
-          </button>
-        )}
-        {d.status === 'done' && d.path && (
-          <button className="dl-key icon" onClick={() => downloads.reveal(d.path)} aria-label={'Show ' + title + ' in its folder'} title="Show in folder">
-            <Icon name="folder" />
-          </button>
-        )}
-        {(d.status === 'error' || d.status === 'cancelled') && (
-          <>
-            <button className="dl-key" onClick={() => void downloads.start(d.url)} title="Try this link again">
-              <Tag icon="reset">RETRY</Tag>
-            </button>
-            <button className="dl-key icon" onClick={() => downloads.remove(d.id)} aria-label={'Remove ' + title + ' from the list'} title="Remove from the list">
-              <Icon name="close" />
-            </button>
-          </>
-        )}
-      </span>
+            {d.onServer ? (
+              <>
+                <i className="had" style={{ width: ((d.had ?? 0) / of) * 100 + '%' }} title={d.had + ' already there'} />
+                <i style={{ width: ((d.fresh ?? 0) / of) * 100 + '%' }} title={d.fresh + ' new'} />
+                <i className="lost" style={{ width: (lost / of) * 100 + '%' }} title={lost + ' not found'} />
+              </>
+            ) : (
+              <i style={{ width: share * 100 + '%' }} />
+            )}
+          </span>
+        </span>
+        <span className="dlq-count">
+          <b>{share || d.onServer ? Math.round(share * 100) + '%' : ''}</b>
+          <small>{d.onServer ? (d.tracks ? doneOf(d) + ' of ' + d.tracks : '') : d.stage === 'server' ? '' : d.total ? mb(d.received) + ' of ' + mb(d.total) : mb(d.received)}</small>
+        </span>
+        <span className="dlq-act">
+          {d.onServer && <More d={d} open={open} toggle={toggle} />}
+          <Key
+            size="s"
+            icon="close"
+            onClick={() => downloads.cancel(d.id)}
+            aria-label={(d.onServer ? 'Stop following ' : 'Cancel ') + title}
+            title={d.onServer ? 'Stop following it here (your server carries on)' : 'Cancel'}
+          />
+        </span>
+      </div>
+      {open && <Inside d={d} />}
     </li>
+  )
+}
+
+/** One thing that ended: what came of it, and what to do with it. */
+function Past({ d, day, open, toggle }: { d: Download; day: string; open: boolean; toggle: () => void }) {
+  const title = titleOf(d)
+  const lost = d.missing?.length ?? 0
+  const failed = d.status === 'error' || d.status === 'cancelled'
+  return (
+    <>
+      {day && <li className="dlq-day">{day}</li>}
+      <li className={'dlq-past ' + d.status + (open ? ' open' : '')}>
+        <div className="dlq-line">
+          <Cover d={d} />
+          <span className="dlq-name">
+            <b title={title}>{title}</b>
+            <small>{[siteOf(d), clock(d.at), d.onServer ? '' : mb(d.total)].filter(Boolean).join(' · ')}</small>
+          </span>
+          <span className="dlq-sum">
+            {d.status === 'error' ? (
+              <small className="err" title={d.error}>
+                {d.error}
+              </small>
+            ) : d.status === 'cancelled' ? (
+              <em>CANCELLED</em>
+            ) : d.onServer ? (
+              <>
+                {!!d.fresh && <em className="new">{d.fresh} NEW</em>}
+                {!!d.had && <em>{d.had} ALREADY THERE</em>}
+                {lost > 0 && <em className="lost">{lost} NOT FOUND</em>}
+              </>
+            ) : (
+              <em className="new">IN THE LIBRARY</em>
+            )}
+          </span>
+          <span className="dlq-act">
+            {d.entryId && <Load id={d.entryId} title={title} />}
+            {d.path && <Key size="s" icon="folder" onClick={() => downloads.reveal(d.path)} aria-label={'Show ' + title + ' in its folder'} title="Show in folder" />}
+            {(failed || lost > 0) && (
+              <Key size="s" icon="reset" onClick={() => void downloads.again(d)} title={lost && !failed ? 'Looks again for the ones not found; the others are not fetched twice' : 'Try this link again'}>
+                TRY AGAIN
+              </Key>
+            )}
+            {d.onServer && <More d={d} open={open} toggle={toggle} />}
+            <Key size="s" icon="close" onClick={() => downloads.remove(d.id)} aria-label={'Take ' + title + ' off the history'} title="Take off the history (the files stay)" />
+          </span>
+        </div>
+        {open && <Inside d={d} />}
+      </li>
+    </>
+  )
+}
+
+function More({ d, open, toggle }: { d: Download; open: boolean; toggle: () => void }) {
+  return (
+    <Key size="s" icon="list" on={open} disabled={!d.got?.length && !d.missing?.length} onClick={toggle} title={'What came and what did not: ' + titleOf(d)}>
+      TRACKS
+    </Key>
+  )
+}
+
+function Load({ id, title }: { id: string; title: string }) {
+  const entry = library.byId(id)
+  if (!entry) return null
+  const on = (deck: Deck) => () => library.load(entry, deck)
+  return (
+    <>
+      <Key size="s" deck="a" onClick={on(deckA)} aria-label={'Load on deck A: ' + title} title="Load on deck A">
+        A
+      </Key>
+      <Key size="s" deck="b" onClick={on(deckB)} aria-label={'Load on deck B: ' + title} title="Load on deck B">
+        B
+      </Key>
+    </>
+  )
+}
+
+/** The tracks of one list: the ones that came, newest first, ready for a deck; and the ones that were not found. */
+function Inside({ d }: { d: Download }) {
+  const { entries, lists } = useStore(library)
+  const { tracks } = useStore(serverLib)
+  const got = d.got ?? []
+  const lost = d.missing ?? []
+  const found = useMemo(() => serverLib.find(got), [got.length, tracks])
+  const byServer = useMemo(() => new Map(entries.flatMap((e) => (e.srv ? [[e.srv, e.id] as const] : []))), [entries])
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="dlq-in">
+      {got.length > 0 && (
+        <section>
+          <header>
+            <h4>Arrived</h4>
+            {found.list && lists.includes(found.list) && (
+              <Key
+                size="s"
+                icon="library"
+                onClick={() => {
+                  showList(found.list)
+                  ui.open('library')
+                }}
+                title={'Opens "' + found.list + '" in the library'}
+              >
+                OPEN LIST
+              </Key>
+            )}
+          </header>
+          <ul>
+            {[...got].reverse().map((name) => {
+              const id = byServer.get(found.ids.get(name) ?? '')
+              return (
+                <li key={name}>
+                  <span title={bare(name)}>{bare(name)}</span>
+                  {id && <Load id={id} title={bare(name)} />}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+      {lost.length > 0 && (
+        <section>
+          <header>
+            <h4>Not found</h4>
+            <Key
+              size="s"
+              icon={copied ? 'check' : 'copy'}
+              onClick={() => void navigator.clipboard.writeText(lost.join('\n')).then(() => setCopied(true))}
+              title="Copies these names, to look for them elsewhere"
+            >
+              {copied ? 'COPIED' : 'COPY NAMES'}
+            </Key>
+          </header>
+          <ul>
+            {lost.map((name) => (
+              <li key={name}>
+                <span title={name}>{name}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
   )
 }
 
