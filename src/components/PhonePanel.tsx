@@ -152,6 +152,7 @@ function TunnelBody() {
           <path d={qr.d} fill="#000" />
         </svg>
         <ol className="ph-steps">
+          {r.linkTested === false && <li>The link is connected, but this network could not open it to test it. Use the phone on 4G, not on this Wi-Fi.</li>}
           <li>Point the phone's camera at the QR code and tap the link. It works on 4G and on any Wi-Fi.</li>
           {/ngrok/.test(r.linkUrl ?? '') && (
             <li>

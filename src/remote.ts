@@ -47,7 +47,7 @@ class Remote extends Store<RemoteState> {
       this.pump()
     })
     const off3 = desktop.onRemoteLink?.((info) => {
-      this.set({ link: info.link, linkUrl: info.linkUrl, linkError: info.linkError })
+      this.set({ link: info.link, linkUrl: info.linkUrl, linkTested: info.linkTested, linkError: info.linkError })
       if (info.link !== 'ready' || !info.linkUrl) return
       if (this.linked && this.linked !== info.linkUrl) toast.warn('The phone link changed', 'The old one stopped working. Scan the new QR code in Settings → Phone.', { key: 'phone-link' })
       else toasts.dismissKey('phone-link')

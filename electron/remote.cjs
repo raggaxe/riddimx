@@ -207,6 +207,7 @@ function createRemote({ dataDir, onMessage, onClients, onLink = () => undefined,
       securePort,
       link,
       linkUrl: link === 'ready' ? tunnel.url + '/?k=' + code : '',
+      linkTested: link === 'ready' && tunnel.tested !== false,
       linkError: link === 'failed' ? tunnel.error : '',
     }
   }

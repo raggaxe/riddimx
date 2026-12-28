@@ -28,6 +28,7 @@ export interface RemoteInfo {
   urls: string[] // one per address of this Mac on the network (Wi-Fi first), then its name
   link?: 'off' | 'opening' | 'ready' | 'failed' // ANYWHERE: the link through a tunnel
   linkUrl?: string
+  linkTested?: boolean // false: connected, but this network could not open it to test it
   linkError?: string
   error?: string
 }

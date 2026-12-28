@@ -45,7 +45,7 @@ export interface LiveInfo {
   local: LiveLinks
   reach: 'off' | 'checking' | 'open' | 'double' | 'cgnat' | 'unknown' | 'closed'
   link: 'off' | 'opening' | 'ready' | 'failed' // the internet link
-  tested: boolean // it answered from the internet
+  tested: boolean // it answered from the internet (false on an open link: this network could not test it)
   nat: string
   method: string // 'UPnP' | 'NAT-PMP' | 'ngrok' | 'Cloudflare' | ''
   tunnel?: string // the ngrok / Cloudflare address, when GO LIVE opened one
