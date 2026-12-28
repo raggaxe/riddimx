@@ -1241,6 +1241,21 @@ export class Deck extends Store<DeckState> implements SpotifyOwner {
     this.set({ loop: { in: start, out: end, beats }, loopIn: null, error: null })
   }
 
+  /** Loops a stretch of the track (a line of the lyrics) and goes to its start when the music is outside it. */
+  loopRange(start: number, end: number): void {
+    const s = this.state
+    if (s.kind === 'none') return
+    const beats = s.bpm ? Math.round((((end - start) * s.bpm) / 60) * 100) / 100 : 0
+    this.setLoop(start, end, beats)
+    const at = this.getPosition()
+    if (this.state.loop?.in === start && (at < start || at >= end)) this.seek(start)
+  }
+
+  /** Lets go of the running loop. */
+  loopOff(): void {
+    if (this.state.loop) this.exitLoop()
+  }
+
   /** Manual loop, first press: mark where it begins. */
   loopIn(): void {
     if (this.state.kind === 'none') return

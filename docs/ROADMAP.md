@@ -6,7 +6,7 @@ Features parked for later. Each one is kept in the code, switched off, so it can
 
 Switch: `LYRICS_ON` in `src/engine/lyrics.ts`.
 
-Lines come from the LRCLIB catalogue, or are transcribed on the Mac by whisper.cpp from the vocal stem, then lined up with the singing (global shift and speed, then line by line). Parked in November 2026: on real tracks the timing was still too far off to be useful live.
+Lines come from the LRCLIB catalogue, or are transcribed on the Mac by whisper.cpp from the vocal stem, then lined up with the singing (global shift and speed, then line by line). Parked in November 2026: on real tracks the timing was still too far off to be useful live. The Karaoke extension (see `EXTENSIONS.md`) shows lyrics without this alignment: LRCLIB now has word-level times for many songs, and those could feed the waveform too.
 
 To bring it back: better alignment (word-level timing from the transcription, forced alignment against the vocal stem), then turn the switch on. The settings section (language, model) and the waveform's earlier / later buttons come back with it.
 

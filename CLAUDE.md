@@ -31,7 +31,7 @@ Não há testes automáticos nem lint. Antes de abrir um pull request: `npm run 
 src/engine/       áudio: decks, mixer, efeitos, dub box, transições, IA
 src/components/   interface (React)
 src/desk.ts       o que as telas e controladoras importam do motor (JAM: src/deskJam.ts), nunca direto de engine/: é o que deixa o convidado do GO LIVE usar as telas originais; método novo do motor entra na regra dele ali. Ver docs/LIVE-CODJ.md
-src/ext/          extensões (JAM, AI Stems, Drops, Go Live, Downloads): só carregam se instaladas; registro em src/extensions.ts, ver docs/EXTENSIONS.md
+src/ext/          extensões (JAM, AI Stems, Drops, Karaoke, Go Live, Downloads): só carregam se instaladas; registro em src/extensions.ts, ver docs/EXTENSIONS.md
 src/styles.css    todo o CSS, em um arquivo só
 electron/         janela, servidor local, stems e letras no lado do Mac
 server/           servidor de retransmissão do GO LIVE (ver server/README.md)

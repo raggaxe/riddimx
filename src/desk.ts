@@ -71,7 +71,7 @@ const deckRule = (d: DeckName): Rule<Deck> => ({
   deck: d,
   heavy: ['peaks', 'cover'],
   calls: [
-    'cue', 'cueAt', 'cueDown', 'cueUp', 'clearHotcue', 'dub', 'dubPress', 'eject', 'hotcue', 'jog', 'jogTouch', 'scratch', 'loopIn', 'loopOut', 'loopScale',
+    'cue', 'cueAt', 'cueDown', 'cueUp', 'clearHotcue', 'dub', 'dubPress', 'eject', 'hotcue', 'jog', 'jogTouch', 'scratch', 'loopIn', 'loopOff', 'loopOut', 'loopRange', 'loopScale',
     'markBar', 'play', 'pause', 'toggle', 'resetBpm', 'resizeLoop', 'rewind', 'scaleBpm', 'seek', 'setBend', 'setEq', 'setFilter', 'setFx', 'setFxAmount',
     'setGain', 'setGrid', 'setRate', 'setStemVol', 'setStems', 'setTranspose', 'setVolume', 'setVoxShift', 'shiftGrid', 'soloStem', 'splitNow', 'stepRate',
     'sync', 'tap', 'toggleFx', 'toggleKeyLock', 'toggleLoop', 'toggleStem',

@@ -36443,3 +36443,466 @@ button.lv-chip.air-host:not(.held):not(#x) {
     animation: none;
   }
 }
+
+/* ═════════ Karaoke (extension) ═════════
+   The stage: the lyrics of one deck, big, over the app or on the whole screen. The lyric sizes are the only
+   ones off the type scale: they are read from across the room. */
+.kk-backdrop {
+  z-index: 900; /* under Settings and "Load anyway?" */
+}
+.kk {
+  --fam: var(--fam-mix);
+  --ink: #fffaf0;
+  --deck: var(--ui-deck-a);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1240px, 100%);
+  height: min(860px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--deck) 14%, transparent), transparent 70%),
+    #100e0b;
+  color: var(--ui-text);
+  outline: none;
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+  @starting-style {
+    transform: scale(0.97);
+    opacity: 0;
+  }
+}
+.kk.of-b {
+  --deck: var(--ui-deck-b);
+}
+.kk:fullscreen {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.kk-bg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0.26;
+}
+.kk-bg img {
+  position: absolute;
+  inset: -80px;
+  width: calc(100% + 160px);
+  height: calc(100% + 160px);
+  object-fit: cover;
+}
+html .app .kk-bg {
+  filter: blur(48px) saturate(1.3);
+}
+.kk > :not(.kk-bg) {
+  position: relative;
+}
+.kk-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6);
+}
+.kk-cover {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+.kk-track {
+  flex: 1;
+  min-width: 0;
+}
+.kk-track h2 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--fs-5);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kk-track small {
+  display: flex;
+  gap: var(--sp-5);
+  min-height: 14px;
+  overflow: hidden;
+  color: var(--ui-text-2);
+  font-size: var(--fs-3);
+  white-space: nowrap;
+}
+.kk-body {
+  display: flex;
+  min-height: 0;
+}
+.kk-view {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The lines. */
+.kk-lines {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent);
+}
+.kk-lines::-webkit-scrollbar {
+  display: none;
+}
+.kk-roll {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35em;
+  padding: 26vh var(--sp-7) 40vh;
+  font-size: 40px;
+}
+.kk-s .kk-roll {
+  font-size: 28px;
+}
+.kk-l .kk-roll {
+  font-size: 58px;
+}
+.kk:fullscreen .kk-roll {
+  padding-inline: 8vw;
+  font-size: clamp(40px, 4.6vw, 96px);
+}
+.kk:fullscreen .kk-s .kk-roll {
+  font-size: clamp(28px, 3.2vw, 68px);
+}
+.kk:fullscreen .kk-l .kk-roll {
+  font-size: clamp(56px, 6.6vw, 140px);
+}
+.kk-line:not(#x) {
+  max-width: 100%;
+  height: auto;
+  padding: 0.08em 0;
+  border: 0;
+  border-radius: var(--r-key);
+  background: none;
+  box-shadow: none;
+  color: rgb(255 250 240 / 0.42);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  text-align: left;
+  text-transform: none;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  opacity: 1;
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+.kk-line.past:not(#x) {
+  color: rgb(255 250 240 / 0.26);
+}
+.kk-line.now:not(#x) {
+  color: var(--ink);
+}
+.kk-line:focus-visible:not(#x) {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .kk-line:not(:disabled, .now):hover:not(#x) {
+    color: rgb(255 250 240 / 0.78);
+  }
+  .click-sync .kk-line:not(:disabled):hover:not(#x),
+  .click-loop .kk-line:not(:disabled):hover:not(#x) {
+    text-decoration: underline;
+    text-decoration-color: var(--fam-mix);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.16em;
+  }
+}
+.kk-lines.plain .kk-line:not(.now, #x) {
+  color: rgb(255 250 240 / 0.7);
+  cursor: default;
+}
+.kk-line i {
+  font-style: normal;
+}
+/* Word by word: each one fills as it is sung. */
+.kk-line.now.words i {
+  --p: 0;
+  background: linear-gradient(90deg, var(--ink) calc(var(--p) * 112% - 12%), rgb(255 250 240 / 0.42) calc(var(--p) * 112%));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.kk-line.looped:not(#x) {
+  box-shadow: -14px 0 0 -10px var(--fam-mix);
+}
+/* No singing: three dots that fill, and the seconds left. */
+.kk-gap {
+  --p: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  height: 1.1em;
+  opacity: 0.35;
+}
+.kk-gap.now {
+  opacity: 1;
+}
+.kk-gap span {
+  --i: 0;
+  width: 0.3em;
+  height: 0.3em;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: clamp(0.25, calc((var(--p) * 3 - var(--i)) * 0.75 + 0.25), 1);
+}
+.kk-gap span:nth-child(2) {
+  --i: 1;
+}
+.kk-gap span:nth-child(3) {
+  --i: 2;
+}
+.kk-gap b {
+  margin-left: 0.3em;
+  color: rgb(255 250 240 / 0.6);
+  font-size: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+.kk-gap:not(.now) b {
+  visibility: hidden;
+}
+.kk-back {
+  position: absolute;
+  right: var(--sp-7);
+  bottom: var(--sp-6);
+}
+.kk-none {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--sp-5);
+  color: var(--ui-text-2);
+  font-size: var(--fs-6);
+  text-align: center;
+}
+.kk-none p {
+  margin: 0;
+}
+.kk-tap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  color: var(--ui-text-2);
+  font-size: var(--fs-3);
+}
+.app .kk .kk-tapkey {
+  display: grid;
+  place-content: center;
+  width: 180px;
+  height: 56px;
+  font-size: var(--fs-5);
+  font-weight: 800;
+}
+.kk-tapkey small {
+  font-size: var(--fs-2);
+  font-weight: 500;
+}
+
+/* Another version. */
+.kk-find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  width: 300px;
+  padding: 0 var(--sp-6) var(--sp-5);
+  border-left: 1px solid var(--ui-line);
+}
+.kk-find header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.kk-find :is(h3, h4) {
+  margin: 0;
+  color: var(--ui-text-2);
+  font-size: var(--fs-2);
+  font-weight: 700;
+  letter-spacing: var(--ui-track);
+}
+.kk-find form {
+  display: grid;
+  gap: var(--sp-4);
+}
+.kk-find small {
+  color: var(--ui-dim);
+  font-size: var(--fs-2);
+}
+.kk-found {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.kk-found p {
+  margin: 0;
+  color: var(--ui-text-2);
+  font-size: var(--fs-3);
+}
+.kk-version:not(#x) {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  height: auto;
+  padding: var(--sp-3) var(--sp-4);
+  border: 0;
+  border-radius: var(--r-key);
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--fs-3);
+  text-align: left;
+  text-transform: none;
+}
+.kk-version :is(b, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kk-version.on:not(#x) {
+  background: var(--ui-on-bg);
+  color: var(--ui-on-ink);
+}
+@media (hover: hover) {
+  .kk-version:not(.on):hover:not(#x) {
+    background: var(--ui-surface-2);
+  }
+}
+.kk-listen {
+  display: grid;
+  gap: var(--sp-3);
+}
+.kk-listen > div {
+  display: flex;
+  gap: var(--sp-4);
+}
+.kk-listen select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The controls. */
+.kk-foot {
+  display: grid;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-6) var(--sp-6);
+}
+.kk-time {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-5);
+  color: var(--ui-text-2);
+  font-size: var(--fs-3);
+  font-variant-numeric: tabular-nums;
+}
+.kk-time .kk-range {
+  flex: 1;
+}
+.kk-range {
+  --at: 0;
+  height: 16px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+}
+.kk-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: var(--r-round);
+  background: linear-gradient(90deg, var(--ui-text-2) calc(var(--at) * 100%), var(--ui-line-hi) 0);
+}
+.kk-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+  appearance: none;
+}
+.kk-range:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.kk-tools .ui-key:is(.deck-a, .deck-b) {
+  --fam: var(--deck);
+  --cap-lit-ink: var(--cap-red-ink);
+}
+.kk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sp-4) var(--sp-6);
+}
+.kk-tool {
+  display: grid;
+  gap: var(--sp-3);
+}
+.kk-tool > span {
+  color: var(--ui-dim);
+  font-size: var(--fs-1);
+  font-weight: 700;
+  letter-spacing: var(--ui-track);
+  white-space: nowrap;
+}
+.kk-tool > div:not(.ui-seg),
+.kk-end {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.kk-voice .kk-range {
+  width: 96px;
+}
+.kk-end {
+  margin-left: auto;
+}
+.kk-value:not(#x) {
+  min-width: 26px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font-size: var(--fs-4);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  opacity: 1;
+}
+.kk-value.wide {
+  min-width: 48px;
+}
+/* Nobody at the mouse on the whole screen: only the lyrics. */
+.kk :is(.kk-head, .kk-foot) {
+  transition: opacity 300ms ease;
+}
+.kk.idle {
+  cursor: none;
+}
+.kk.idle :is(.kk-head, .kk-foot) {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kk {
+    transition: none;
+  }
+}
