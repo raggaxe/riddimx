@@ -1,10 +1,10 @@
-RiddimX 0.10.1: a quieter start, a finer frame
+RiddimX 0.11.0: Karaoke
 
-Audio
-- The message about an output that is not connected no longer comes back every time you open the app.
-- FORGET, in the message and in Settings, Audio, drops outputs you no longer use.
+Karaoke (new extension: Settings, Extensions)
+- The lyrics of the track on a deck, big and in time, word by word when the catalogue has it.
+- Click a line to jump there, loop it in whole bars, or sync the lyrics to what is being sung.
+- Voice level, key, lyrics timing, text size, mic and full screen in the same window.
+- No lyrics, or the wrong ones? Search other versions, or time them yourself by tapping.
+- The voice goes out clean when the track has AI Stems.
 
-Go Live
-- The frame around the app on air is thinner and softer.
-
-New in 0.10: join someone's set and play it from your own full app. Both DJs need 0.10 or newer.
+It is off until you install it: then KARAOKE shows in the top bar.
