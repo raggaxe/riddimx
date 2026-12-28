@@ -256,7 +256,7 @@ function createLive({ onSignal, tunnel: open = openTunnel, router = openPort }) 
     const [t] = await Promise.all([open(port, word, over).catch((e) => ({ url: '', error: String(e.message || e), stop: () => undefined, kind: '' })), openRouter(mine)])
     if (over()) return t.stop()
     tunnel = t
-    tested = !!t.url
+    tested = !!t.url && t.tested !== false
     if (!t.url && reach === 'open') {
       tested = await probe('http://' + mapping.publicIp + ':' + (mapping.port || port), word, 0, over)
       if (over()) return

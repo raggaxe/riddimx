@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { live } from '../live'
+import { copyText } from '../clipboard'
 import { liveFeatures, relayConfig, relayEditable, setRelayConfig } from '../relay'
 import { Tag } from './icons'
 
@@ -18,7 +19,7 @@ function CopyButton({ label, text, title }: { label: string; text: string; title
       aria-label={done ? 'Copied' : label}
       disabled={!text}
       title={title + (text ? '\n' + text : '')}
-      onClick={() => void navigator.clipboard.writeText(text).then(() => setDone(true), () => undefined)}
+      onClick={() => void copyText(text).then(setDone)}
     >
       <Tag icon={done ? 'check' : 'copy'}>{done ? 'COPIED' : label}</Tag>
     </button>
@@ -116,7 +117,7 @@ export function LiveBar() {
   const relay = s.via === 'relay'
   const open = i?.reach === 'open' || relay
   const opening = !open && (i?.link === 'opening' || s.relayState === 'connecting')
-  const where = relay ? 'Works from anywhere, via RiddimX server' : open ? 'Works from anywhere on the internet' : opening ? 'The internet link is opening' : 'No internet link (click LIVE for why)'
+  const where = relay ? 'Works from anywhere, via RiddimX server' : open ? (i?.tested ? 'Works from anywhere on the internet' : 'Connected, but not tested from this network') : opening ? 'The internet link is opening' : 'No internet link (click LIVE for why)'
   return (
     <div className="lv-bar">
       <button
@@ -166,7 +167,9 @@ function ReachPanel() {
   const text: Record<string, string> = {
     checking: 'Opening the internet link and testing it… (it can take a minute)',
     open: i.tunnel
-      ? 'Internet link through ' + i.method + ': nothing to set up on the router. Works from anywhere.'
+      ? i.tested
+        ? 'Internet link through ' + i.method + ': nothing to set up on the router. Works from anywhere.'
+        : 'Internet link through ' + i.method + ', connected. This network could not open it to test it (it may refuse these addresses), so it may not open on this Wi-Fi. Try it on a phone on 4G before you share it.'
       : 'The router opened port ' + port + ' (' + i.method + '). ' + (i.tested ? 'The internet link works from anywhere.' : 'The link could not be tested from here: try it on a phone on 4G first.'),
     double:
       'Port ' + port + ' is open on this router (' + i.router + '), but there is another router in front of it (usually the internet provider\'s modem). ' +
@@ -177,7 +180,7 @@ function ReachPanel() {
     unknown:
       'Port ' + port + ' is open on this router (' + i.method + '), but it did not say its internet address, so it may not reach the internet. Test the internet link from a phone on 4G.',
     closed:
-      'The router did not open the port (' + (i.reachError || 'UPnP / NAT-PMP off') + '). Turn on UPnP in the router, or forward TCP port ' + port + ' to ' + (i.localIp || 'this Mac') + ' by hand in its settings' +
+      'The router did not open the port (' + (i.reachError || 'UPnP / NAT-PMP off').replace(/\.$/, '') + '). Turn on UPnP in the router, or forward TCP port ' + port + ' to ' + (i.localIp || 'this Mac') + ' by hand in its settings' +
       (i.router ? ' (http://' + i.router + ')' : '') + '.',
   }
   return (
@@ -185,7 +188,7 @@ function ReachPanel() {
       {s.via === 'relay' ? (
         <p className="lv-ok">Via RiddimX server: this network cannot be reached directly, so the set goes out through your server. Works from anywhere, and listeners do not use your upload.</p>
       ) : (
-        <p className={i.reach === 'open' ? 'lv-ok' : 'lv-warn'}>
+        <p className={i.reach === 'open' && i.tested ? 'lv-ok' : 'lv-warn'}>
           {i.link === 'failed' && i.tunnelError && 'The internet link did not open: ' + i.tunnelError + (/pause/.test(i.tunnelError) ? '. ' : '. An antivirus, a firewall or this network may be blocking it: try again, or try another network (a phone\'s 4G). ')}
           {text[i.reach] ?? ''}
           {i.reach !== 'open' && s.relayState === 'connecting' && ' Connecting to RiddimX server…'}

@@ -5,6 +5,7 @@ import { library } from '../library'
 import { musicFolder } from '../musicFolder'
 import { SpotifyFiles } from './SpotifyFiles'
 import { useStore } from '../store'
+import { copyText } from '../clipboard'
 import { ui } from '../ui'
 import { useToastError } from './Toaster'
 import { Tag } from './icons'
@@ -27,7 +28,8 @@ function CopyButton({ text }: { text: string }) {
     <button
       className="btn small"
       onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => {
+        void copyText(text).then((ok) => {
+          if (!ok) return
           setDone(true)
           window.setTimeout(() => setDone(false), 1400)
         })
