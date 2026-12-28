@@ -27,8 +27,11 @@ O código vem dentro do app; o que é pesado (modelos de IA) baixa ao instalar. 
 - `src/karaoke.ts` (busca, tempos, o que fica guardado) e `src/components/KaraokeStage.tsx` (janela). Nada disso é importado pelo núcleo.
 - Letras do LRCLIB: só título e artista são enviados. Muitas vêm com o tempo de cada palavra (campo `lyricsfile`, com `hasWordSync`); as outras acendem linha por linha. Entre as versões, ganha a que tem a duração da música.
 - Clique na linha: JUMP, LOOP (compassos inteiros, `deck.loopRange`) ou SYNC (a letra inteira anda até a linha clicada; volta para JUMP depois de um clique).
+- AI SYNC (`src/engine/lyricfit.ts`, em um worker): com os stems prontos, põe a letra na voz da música, sozinho. Tenta até 8 versões do catálogo; resolve atraso, outra velocidade e um corte. Se a voz não basta e o modelo do whisper está no Mac, confere com as palavras transcritas (15 a 25 s). Sem certeza, não mexe e avisa. Ajuste feito à mão nunca é trocado.
+- Medido em 23 músicas com letra palavra por palavra: letra fora por 4 a 9 s volta para o lugar, erro típico de 0,1 s. Outra velocidade: cerca de 8 em 10. Letra com um corte: cerca de metade das músicas.
+- O tempo por palavra do whisper é impreciso (perto de 0,5 s): serve para achar o lugar, e a voz faz o acerto fino.
 - Letra sem tempo: TIME IT BY TAPPING, um toque por linha.
-- Sem letra no catálogo: transcrição no Mac com o modelo do whisper (547 MB, baixado só se o DJ pedir). Ainda não testada nesta tela.
+- Sem letra no catálogo: transcrição no Mac com o modelo do whisper (547 MB, baixado só se o DJ pedir).
 - Letras e ajustes ficam no IndexedDB `vx-karaoke`, não no localStorage (o espaço de lá é da biblioteca).
 - `LYRICS_ON` (letra na waveform) continua desligado e é outra coisa.
 - Ideia para depois: a letra em uma segunda tela, com o app livre na primeira.

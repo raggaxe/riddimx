@@ -2,6 +2,8 @@ import { Store } from './store'
 import { parseTitle } from './engine/lookup'
 import { lyrics, to16kMono } from './engine/lyrics'
 import { desktop } from './engine/ytremote'
+import { SURE, type Heard, type Placed } from './engine/lyricfit'
+import type { FitJob } from './engine/lyricfit.worker'
 import type { Deck, DeckState } from './engine/deck'
 
 /**
@@ -40,8 +42,14 @@ export interface Song {
   longer?: number
   /** The DJ timed the lines by hand. */
   byHand?: boolean
-  /** Seconds the lines are moved by. */
+  /** Seconds the lines are moved by, by hand. */
   offset: number
+  /** This version was picked by the DJ: no other takes its place. */
+  chosen?: boolean
+  /** AI SYNC: how the lines were put on the voice (`by`: typical move, 0 when they were in time already). False: turned off. */
+  auto?: { how: Placed['how']; by: number } | false
+  /** The lines as they came, while AI SYNC is on. */
+  raw?: Line[]
 }
 
 /** 'none': looked for and not found. 'offline': the catalogue did not answer. */
@@ -59,6 +67,10 @@ interface KaraokeState {
   songs: Record<string, Found>
   /** Track being transcribed, and how far (0..1). One at a time. */
   listening: { key: string; part: number } | null
+  /** AI SYNC at work: on the voice, or on the words (0..1). One at a time. */
+  syncing: { key: string; words: number | null } | null
+  /** Tracks the AI could not place for sure. */
+  unsure: Record<string, boolean>
   /** Why a transcription gave nothing. */
   problem: Record<string, string>
 }
@@ -208,9 +220,40 @@ function kept(): Kept {
   }
 }
 
+const songOf = (track: Track, v: Version): Song => ({ lines: v.lines, timing: v.timing, source: 'catalogue', version: v.id, longer: Math.round(v.duration - track.duration), offset: 0 })
+
+/** What to ask the catalogue for. "Song - 2002 Remaster" is the song, not an artist called Song. */
+export function asked(track: Pick<Track, 'title' | 'artist'>): { title: string; artist: string } {
+  const plain = track.title.replace(/\s+[-–—]\s+[^-–—]*\b(remaster(ed)?|version|vers[aã]o|mix|remix|edit|mono|stereo|live|ao vivo)\b[^-–—]*$/i, '')
+  const p = parseTitle(plain, track.artist)
+  return { title: p.track, artist: p.artist }
+}
+
+function fit(job: FitJob): Promise<(Placed | null)[]> {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./engine/lyricfit.worker.ts', import.meta.url), { type: 'module' })
+    w.onmessage = (e) => (w.terminate(), resolve(e.data))
+    w.onerror = (e) => (w.terminate(), reject(new Error(e.message)))
+    w.postMessage(job)
+  })
+}
+
+/** The lines where the voice sings them. */
+function place(lines: Line[], { moves }: Placed): Line[] {
+  return lines.map((l, i) => {
+    const at = (t: number) => Math.max(0, t * moves[i].scale + moves[i].by)
+    return { time: at(l.time), end: l.end === undefined ? undefined : at(l.end), text: l.text, words: l.words?.map((w) => ({ time: at(w.time), text: w.text })) }
+  })
+}
+
 class Karaoke extends Store<KaraokeState> {
+  /** What the catalogue had for a track, this session. */
+  private versions = new Map<string, Version[]>()
+  private tried = new Set<string>()
+  private queue: Promise<void> = Promise.resolve()
+
   constructor() {
-    super({ open: false, click: 'jump', songs: {}, listening: null, problem: {}, ...kept() })
+    super({ open: false, click: 'jump', songs: {}, listening: null, syncing: null, unsure: {}, problem: {}, ...kept() })
   }
 
   toggle(): void {
@@ -257,20 +300,22 @@ class Karaoke extends Store<KaraokeState> {
     this.put(key, 'looking')
     const known = await recall(key).catch(() => undefined)
     if (known) return this.put(key, known)
-    const { track: title, artist } = parseTitle(track.title, track.artist)
+    const { title, artist } = asked(track)
     try {
-      const [best] = title ? await search(title, artist, track.duration) : []
+      const found = title ? await search(title, artist, track.duration) : []
+      const [best] = found
+      this.versions.set(key, found)
       if (this.state.songs[key] !== 'looking') return // picked by hand meanwhile
       // With no artist, a title alone finds other songs: only the same length is believed.
       if (!best || Math.abs(best.duration - track.duration) > (artist ? FITS : 2)) return this.put(key, 'none')
-      this.pick(track, best)
+      this.save(key, songOf(track, best))
     } catch {
       if (this.state.songs[key] === 'looking') this.put(key, 'offline')
     }
   }
 
   pick(track: Track, v: Version): void {
-    this.save(trackKey(track), { lines: v.lines, timing: v.timing, source: 'catalogue', version: v.id, longer: Math.round(v.duration - track.duration), offset: 0 })
+    this.save(trackKey(track), { ...songOf(track, v), chosen: true })
   }
 
   // ───────────── timing ─────────────
@@ -294,38 +339,117 @@ class Karaoke extends Store<KaraokeState> {
   setTimes(key: string, times: number[]): void {
     const s = this.song(key)
     if (!s || times.length !== s.lines.length) return
-    this.save(key, { ...s, lines: s.lines.map((l, i) => ({ time: Math.max(0, times[i] - 0.15), text: l.text })), timing: 'lines', byHand: true, offset: 0 })
+    this.save(key, { ...s, lines: s.lines.map((l, i) => ({ time: Math.max(0, times[i] - 0.15), text: l.text })), timing: 'lines', byHand: true, offset: 0, auto: undefined, raw: undefined })
   }
   /** Back to untimed text, to tap it again. */
   clearTimes(key: string): void {
     const s = this.song(key)
-    if (s) this.save(key, { ...s, lines: s.lines.map((l) => ({ time: NaN, text: l.text })), timing: 'text', byHand: false, offset: 0 })
+    if (s) this.save(key, { ...s, lines: s.lines.map((l) => ({ time: NaN, text: l.text })), timing: 'text', byHand: false, offset: 0, auto: undefined, raw: undefined })
+  }
+
+  // ───────────── AI SYNC ─────────────
+
+  /**
+   * Puts the lyrics on the voice of this very file, from its vocal stem. By itself once per track, when the
+   * stems are ready and the DJ has not timed it by hand; `now` is the DJ asking.
+   */
+  sync(deck: Deck, now = false): void {
+    const track = deck.get()
+    const key = trackKey(track)
+    const song = this.song(key)
+    if (!song || song.timing === 'text' || track.aiStems !== 'ready') return
+    const once = key + '#' + song.version
+    if (!now && (song.auto !== undefined || song.byHand || song.offset || this.tried.has(once))) return
+    this.tried.add(once)
+    this.queue = this.queue.then(() => this.syncNow(deck, track, key)).catch((e) => console.warn('karaoke: sync failed', e)).finally(() => this.set({ syncing: null }))
+  }
+  /** The times as they came. */
+  unsync(key: string): void {
+    const s = this.song(key)
+    if (s?.auto) this.save(key, { ...s, lines: s.raw ?? s.lines, raw: undefined, auto: false })
+  }
+
+  private async syncNow(deck: Deck, track: DeckState, key: string): Promise<void> {
+    const song = this.song(key)
+    const voice = trackKey(deck.get()) === key ? deck.clipSource('vocals') : null
+    if (!song || !voice) return
+    this.set({ syncing: { key, words: null }, unsure: { ...this.state.unsure, [key]: false } })
+    const lines = song.raw ?? song.lines
+    // The version shown first; the others of the catalogue only take its place when they clearly fit better.
+    // (The catalogue has the same one many times over.)
+    const same = (l: Line[]) => [l.length, Math.round(l[0].time * 5), Math.round(l[l.length - 1].time)].join()
+    const seen = new Set([same(lines)])
+    const others = (song.chosen || song.source === 'mac' ? [] : (this.versions.get(key) ?? []))
+      .filter((v) => v.timing !== 'text' && !seen.has(same(v.lines)) && !!seen.add(same(v.lines)))
+      .slice(0, 7)
+    const versions = [lines, ...others.map((v) => v.lines)]
+    const rate = 8000
+    const pcm = await to16kMono(voice, rate)
+    const choose = (placed: (Placed | null)[]): number => {
+      const sure = placed.map((p) => p?.sure ?? 0)
+      if (sure[0] >= 0.3) return 0
+      const top = sure.indexOf(Math.max(...sure))
+      return sure[top] > sure[0] + 0.1 ? top : 0
+    }
+    let placed = await fit({ pcm, rate, versions })
+    let at = choose(placed)
+    // Nothing moves on the voice alone unless it is plain: the words are the second opinion, when the model is here.
+    const first = placed[at]
+    const stays = first?.how === 'whole' && Math.abs(first.moves[0].by) < 0.25
+    if ((first?.sure ?? 0) < (stays ? SURE + 0.05 : 0.45) && song.source !== 'mac' && lyrics.get().model === 'ready') {
+      const heard = await this.hear(voice, 'auto', (words) => this.set({ syncing: { key, words } })).catch(() => null)
+      if (heard?.length) {
+        const by = await fit({ pcm, rate, versions, heard })
+        const best = choose(by)
+        if (by[best]) {
+          placed = by
+          at = best
+        }
+      }
+    }
+    if (this.song(key) !== song) return // changed by hand meanwhile
+    const p = placed[at]
+    if (!p || p.sure < SURE) return this.set({ unsure: { ...this.state.unsure, [key]: true } })
+    const base: Song = at ? songOf(track, others[at - 1]) : { ...song, lines, raw: undefined, offset: 0 }
+    const moved = base.lines.map((l, i) => l.time * p.moves[i].scale + p.moves[i].by - l.time).sort((x, y) => x - y)
+    const by = Math.round(moved[moved.length >> 1] * 10) / 10
+    // Closer than the voice can tell: the times that came are as good.
+    const inTime = p.how === 'whole' && Math.abs(by) < 0.25
+    this.save(key, { ...base, lines: inTime ? base.lines : place(base.lines, p), raw: base.lines, auto: { how: p.how, by: inTime ? 0 : by } })
   }
 
   // ───────────── transcribed on this Mac ─────────────
 
-  /** Writes down what is sung on a deck, from its vocal stem when there is one. */
-  async listen(deck: Deck): Promise<void> {
-    const track = deck.get()
-    const key = trackKey(track)
-    const voice = deck.clipSource('vocals')
-    if (!voice || !desktop?.transcribe || this.state.listening) return
-    this.set({ listening: { key, part: 0 }, problem: { ...this.state.problem, [key]: '' } })
+  private async hear(voice: AudioBuffer, lang: string, progress: (part: number) => void): Promise<Heard[] | null> {
+    if (!desktop?.transcribe) return null
     let id = ''
-    const stop = desktop.onLyricsProgress?.((job, part) => job === id && this.set({ listening: { key, part } }))
-    let problem = ''
+    const stop = desktop.onLyricsProgress?.((job, part) => job === id && progress(part))
     try {
       const pcm = await to16kMono(voice)
       const hash = await crypto.subtle.digest('SHA-1', pcm.buffer as ArrayBuffer)
       id = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
-      const lines = await desktop.transcribe(id, pcm, lyrics.get().lang)
+      progress(0)
+      return await desktop.transcribe(id, pcm, lang)
+    } finally {
+      stop?.()
+    }
+  }
+
+  /** Writes down what is sung on a deck, from its vocal stem when there is one. */
+  async listen(deck: Deck): Promise<void> {
+    const key = trackKey(deck.get())
+    const voice = deck.clipSource('vocals')
+    if (!voice || this.state.listening) return
+    this.set({ listening: { key, part: 0 }, problem: { ...this.state.problem, [key]: '' } })
+    let problem = ''
+    try {
+      const lines = await this.hear(voice, lyrics.get().lang, (part) => this.set({ listening: { key, part } }))
       if (lines?.length) this.save(key, { lines, timing: 'lines', source: 'mac', offset: 0 })
       else problem = 'No singing found in this track'
     } catch (e) {
       console.warn('karaoke: transcription failed', e)
       problem = 'The transcription failed'
     } finally {
-      stop?.()
       this.set({ listening: null, problem: { ...this.state.problem, [key]: problem } })
     }
   }
