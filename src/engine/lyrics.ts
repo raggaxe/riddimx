@@ -454,9 +454,9 @@ export function fitLines(act: Float32Array, starts: number[]): number[] | null {
   return out
 }
 
-/** What whisper reads: one channel at 16 kHz. */
-export async function to16kMono(buffer: AudioBuffer): Promise<Float32Array> {
-  const ctx = new OfflineAudioContext(1, Math.ceil(buffer.duration * 16000), 16000)
+/** What whisper reads: one channel at 16 kHz (or another rate, for the fitting). */
+export async function to16kMono(buffer: AudioBuffer, rate = 16000): Promise<Float32Array> {
+  const ctx = new OfflineAudioContext(1, Math.ceil(buffer.duration * rate), rate)
   const src = ctx.createBufferSource()
   src.buffer = buffer
   src.connect(ctx.destination)

@@ -1,10 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { deckA, deckB, liveDeck, mixer } from '../desk'
 import type { Deck, DeckState } from '../engine/deck'
-import { parseTitle } from '../engine/lookup'
 import { LYRICS_LANGS, lyrics, type LyricsLang } from '../engine/lyrics'
 import { mic } from '../engine/mic'
-import { karaoke, search, trackKey, type Click, type Line, type Size, type Song, type Version } from '../karaoke'
+import { asked, karaoke, search, trackKey, type Click, type Line, type Size, type Song, type Version } from '../karaoke'
 import { loadGuard } from '../loadguard'
 import { useStore } from '../store'
 import { ui } from '../ui'
@@ -229,23 +228,23 @@ const TIMING = { words: 'WORD BY WORD', lines: 'LINE BY LINE', text: 'NOT TIMED'
 
 /** Another version from the catalogue, or written down on this Mac. */
 function Finder({ deck, s, song, close }: { deck: Deck; s: DeckState; song: Song | null; close: () => void }) {
-  const guess = useMemo(() => parseTitle(s.title, s.artist), [s.title, s.artist])
-  const [title, setTitle] = useState(guess.track)
+  const guess = useMemo(() => asked(s), [s.title, s.artist])
+  const [title, setTitle] = useState(guess.title)
   const [artist, setArtist] = useState(guess.artist)
   const [list, setList] = useState<Version[] | 'looking' | 'offline' | null>(null)
-  const asked = useRef(0)
+  const turns = useRef(0)
   const look = async (t: string, a: string) => {
     if (!t.trim()) return
-    const turn = ++asked.current
+    const turn = ++turns.current
     setList('looking')
     const found = await search(t.trim(), a.trim(), s.duration).catch(() => 'offline' as const)
-    if (turn === asked.current) setList(found)
+    if (turn === turns.current) setList(found)
   }
   useEffect(() => {
-    setTitle(guess.track)
+    setTitle(guess.title)
     setArtist(guess.artist)
-    void look(guess.track, guess.artist)
-    return () => void asked.current++
+    void look(guess.title, guess.artist)
+    return () => void turns.current++
   }, [guess])
 
   return (
@@ -361,6 +360,11 @@ function Stage() {
   useEffect(() => void karaoke.find(deckA.get()), [a.title, a.artist, a.ref, a.duration])
   useEffect(() => void karaoke.find(deckB.get()), [b.title, b.artist, b.ref, b.duration])
   useEffect(() => setTaps(null), [key])
+  // The lyrics go onto the voice by themselves, once the lyrics and the stems of a track are both here.
+  const songA = k.songs[trackKey(a)]
+  const songB = k.songs[trackKey(b)]
+  useEffect(() => karaoke.sync(deckA), [songA, a.aiStems])
+  useEffect(() => karaoke.sync(deckB), [songB, b.aiStems])
 
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -414,7 +418,29 @@ function Stage() {
   const file = s.kind === 'local'
   const voices = deck.canStems
   const ai = s.aiStems === 'ready'
-  const drift = song?.longer && Math.abs(song.longer) > 3 && !song.byHand && !song.offset ? song.longer : 0
+  const drift = song?.longer && Math.abs(song.longer) > 3 && !song.byHand && !song.offset && !song.auto ? song.longer : 0
+
+  const syncing = k.syncing?.key === key ? k.syncing : null
+  const said = syncing
+    ? syncing.words === null
+      ? 'AI SYNC: listening to the voice…'
+      : 'AI SYNC: reading the words ' + Math.round(syncing.words * 100) + '%'
+    : song?.auto
+      ? 'AI SYNC: ' + (song.auto.how === 'speed' ? 'fitted to this speed' : song.auto.how === 'cut' ? 'fitted in two parts' : song.auto.by ? 'moved ' + signed(song.auto.by, 1) + ' s' : 'in time')
+      : timed && k.unsure[key]
+        ? 'AI SYNC is not sure of this one: press SYNC and click the line being sung'
+        : ''
+  const noSync = !timed
+    ? 'Needs timed lyrics'
+    : !file
+      ? 'Needs a file on the deck'
+      : s.aiStems === 'working'
+        ? 'Waiting for the AI stems, ' + Math.round(s.aiProgress * 100) + '%'
+        : !ai
+          ? 'Needs AI Stems (Settings → Extensions)'
+          : !deck.clipSource()
+            ? "Only on the host's app"
+            : ''
 
   return (
     <div className="sm-backdrop kk-backdrop" onPointerDown={(e) => e.target === e.currentTarget && karaoke.close()}>
@@ -431,7 +457,8 @@ function Stage() {
             <small>
               {s.artist && <span>{s.artist}</span>}
               {song && <span>{song.byHand ? 'TIMED BY YOU' : TIMING[song.timing]}</span>}
-              {timed && drift !== 0 && <span title="Another recording: press SYNC and click the line being sung">Lyrics of a version {Math.abs(drift)} s {drift > 0 ? 'longer' : 'shorter'}: SYNC them</span>}
+              {said && <span role="status">{said}</span>}
+              {timed && !said && drift !== 0 && <span title="Another recording: press SYNC and click the line being sung">Lyrics of a version {Math.abs(drift)} s {drift > 0 ? 'longer' : 'shorter'}: SYNC them</span>}
             </small>
           </div>
           <Segment
@@ -566,6 +593,17 @@ function Stage() {
                 <Key disabled={!timed} title={timed ? 'Lyrics 0.1 s later' : 'Needs timed lyrics'} aria-label="Lyrics later" onClick={() => karaoke.nudge(key, 0.1)}>
                   +
                 </Key>
+                {!song?.byHand && (
+                  <Key
+                    icon="spark"
+                    on={!!song?.auto}
+                    disabled={!!noSync || !!syncing}
+                    title={noSync || (song?.auto ? 'Lyrics put on the voice of this track. Click for the times they came with' : 'Listens to the voice and puts the lyrics on it')}
+                    onClick={() => (song?.auto ? karaoke.unsync(key) : karaoke.sync(deck, true))}
+                  >
+                    AI SYNC
+                  </Key>
+                )}
                 {song?.byHand && (
                   <Key title="Throws your taps away, to tap again" onClick={() => karaoke.clearTimes(key)}>
                     TAP AGAIN

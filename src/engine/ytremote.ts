@@ -161,7 +161,7 @@ interface DesktopBridge {
   lyricsInstall?(): Promise<boolean>
   onLyricsInstallProgress?(callback: (progress: number) => void): () => void
   lyricsCached?(id: string, lang: string): Promise<{ time: number; text: string }[] | null>
-  transcribe?(id: string, pcm: Float32Array, lang: string): Promise<{ time: number; text: string }[] | null>
+  transcribe?(id: string, pcm: Float32Array, lang: string): Promise<{ time: number; end?: number; text: string }[] | null>
   onLyricsProgress?(callback: (id: string, progress: number) => void): () => void
   voices?(): Promise<{ name: string; lang: string }[]>
   speak?(text: string, voice: string, rate: number): Promise<Uint8Array | null>

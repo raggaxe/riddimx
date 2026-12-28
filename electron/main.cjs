@@ -765,12 +765,12 @@ const JUNK = /legenda|transcri[çc][ãa]o|subt[ií]tulo|amara\.org|obrigad|tchau
 function cleanLines(segments) {
   const rows = segments.map((s) => {
     const p = (s.tokens || []).filter((t) => !String(t.text).startsWith('[_')).map((t) => t.p)
-    return { time: s.offsets.from / 1000, text: String(s.text).trim(), low: p.length ? Math.min(...p) : 0 }
+    return { time: s.offsets.from / 1000, end: s.offsets.to / 1000, text: String(s.text).trim(), low: p.length ? Math.min(...p) : 0 }
   })
   const count = {}
   rows.forEach((r) => (count[r.text.toLowerCase()] = (count[r.text.toLowerCase()] || 0) + 1))
   const kept = rows.filter((r) => !JUNK.test(r.text) && !(count[r.text.toLowerCase()] >= 3 && r.low < 0.15))
-  return kept.length >= 3 ? kept.map(({ time, text }) => ({ time, text })) : [] // two stray lines = instrumental
+  return kept.length >= 3 ? kept.map(({ time, end, text }) => ({ time, end, text })) : [] // two stray lines = instrumental
 }
 
 async function transcribe(id, pcm, lang, progress) {
